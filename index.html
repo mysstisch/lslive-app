@@ -5431,11 +5431,12 @@
        function renderRoomsList() {
             const me = state.currentUser;
             const followedIds = state.favoriteRooms[me.id] || [];
-            const filtered = state.rooms.filter(r => {
+          const filtered = state.rooms.filter(r => {
                 if (state.roomCategoryFilter === 'followed') return followedIds.includes(r.id);
                 if (state.roomCategoryFilter === 'personal') return r.category === 'personal' && (r.ownerId === me.id || isInfiniteEconomy(me));
                 return r.category === 'streamer';
             });
+            filtered.sort((a, b) => getRoomActiveUsers(b).length - getRoomActiveUsers(a).length);
 
             return `
                 <div class="p-3.5 space-y-3 min-h-full">
