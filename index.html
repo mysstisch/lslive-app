@@ -2012,16 +2012,6 @@
             if (btnEl) btnEl.textContent = show ? '🙈' : '👁️';
         }
 
-        function quickFounderLogin(founderId) {
-            const found = state.users.find(u => u.id === founderId);
-            if (!found) return;
-            state.currentUser = found;
-            saveLocalState();
-            showToast(`👑 Kurucu girişi yapıldı: ${found.name}`);
-            renderApp();
-            checkAndShowDailyLoginModal();
-        }
-
         function handleAuthSubmit(e) {
             e.preventDefault();
             if (state.authMode === 'login') {
@@ -5346,18 +5336,6 @@
                             <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-sky-400 to-emerald-400 text-zinc-950 font-black text-xs shadow-lg">
                                 🚀 Giriş Yap
                             </button>
-
-                            <div class="pt-2 border-t border-zinc-800/80 space-y-1.5">
-                                <div class="text-[10px] text-center text-zinc-400 font-bold">⚡ Hızlı Kurucu Girişi</div>
-                                <div class="grid grid-cols-2 gap-1.5">
-                                    <button type="button" onclick="quickFounderLogin('10001')" class="py-2 px-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 font-black text-[11px]">
-                                        👑 mystisch
-                                    </button>
-                                    <button type="button" onclick="quickFounderLogin('10002')" class="py-2 px-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 font-black text-[11px]">
-                                        🌹 moulinrouge
-                                    </button>
-                                </div>
-                            </div>
                         </form>
                     ` : `
                         <form onsubmit="handleAuthSubmit(event)" class="space-y-2.5 bg-zinc-900/90 border border-zinc-800 p-3.5 rounded-3xl">
