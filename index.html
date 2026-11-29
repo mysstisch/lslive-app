@@ -5436,7 +5436,7 @@ if (state.rooms.some(r => r.ownerId === me.id && r.category === cat)) {
             const followedIds = state.favoriteRooms[me.id] || [];
           const filtered = state.rooms.filter(r => {
                 if (state.roomCategoryFilter === 'followed') return followedIds.includes(r.id);
-                if (state.roomCategoryFilter === 'personal') return r.category === 'personal' && (r.ownerId === me.id || isInfiniteEconomy(me));
+                if (state.roomCategoryFilter === 'personal') return r.ownerId === me.id;
                 return r.category === 'streamer';
             });
             filtered.sort((a, b) => getRoomActiveUsers(b).length - getRoomActiveUsers(a).length);
