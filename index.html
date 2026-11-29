@@ -3,6 +3,7 @@
     margin: 0 !important;
     padding: 0 !important;
     background: #0b0b10 !important;
+    overflow-x: hidden !important;
   }
   body > div:first-of-type {
     width: 100% !important;
@@ -12,6 +13,24 @@
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
+  }
+  /* Sağa taşırmadan sadece yazıları ve okunabilirliği büyütür */
+  .text-\[8px\], .text-\[9px\], .text-\[10px\] {
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+  }
+  .text-\[11px\], .text-xs {
+    font-size: 13.5px !important;
+    line-height: 1.4 !important;
+  }
+  .text-sm {
+    font-size: 15.5px !important;
+  }
+  .text-zinc-400, .text-zinc-500 {
+    color: #e4e4e7 !important;
+  }
+  button, input, select {
+    min-height: 34px !important;
   }
 </style>
 <script>
