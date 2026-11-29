@@ -29,18 +29,56 @@
   }
 </style>
 <script>
-  // Sayfa sonradan çizilse bile IFRUIT 5G / saat çubuğunu sürekli kontrol edip gizler
-  const hideFakeStatusBar = () => {
-    document.querySelectorAll('div, header, nav, section').forEach(el => {
-      const txt = (el.innerText || '').toUpperCase();
-      if ((txt.includes('IFRUIT') || txt.includes('LTE')) && el.offsetHeight > 0 && el.offsetHeight < 75) {
-        el.style.setProperty('display', 'none', 'important');
-      }
+  // Evrensel HTML Fotoğraf Seçici (Tüm resim/avatar/link kutularına otomatik buton ekler)
+  function attachHtmlFilePickers() {
+    document.querySelectorAll('input[type="url"], input[placeholder*="http"], input[placeholder*="Link"], input[placeholder*="link"], input[placeholder*="URL"], input[placeholder*="Fotoğraf"], input[placeholder*="Görsel"], input[placeholder*="Avatar"]').forEach(input => {
+      if (input.dataset.htmlPickerAttached) return;
+      input.dataset.htmlPickerAttached = "true";
+
+      const wrapper = document.createElement('div');
+      wrapper.style.cssText = 'display:flex; gap:6px; align-items:center; width:100%; margin-top:4px;';
+
+      const fileBtn = document.createElement('label');
+      fileBtn.innerHTML = '📁 Dosya Seç';
+      fileBtn.style.cssText = 'padding:6px 10px; border-radius:10px; background:#f59e0b; color:#09090b; font-weight:800; font-size:11px; cursor:pointer; white-space:nowrap; flex-shrink:0;';
+
+      const hiddenFile = document.createElement('input');
+      hiddenFile.type = 'file';
+      hiddenFile.accept = 'image/*';
+      hiddenFile.style.display = 'none';
+
+      hiddenFile.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const max = 600;
+            let w = img.width, h = img.height;
+            if (w > h && w > max) { h *= max / w; w = max; }
+            else if (h > max) { w *= max / h; h = max; }
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            input.value = canvas.toDataURL('image/jpeg', 0.75);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      fileBtn.appendChild(hiddenFile);
+      input.parentNode.insertBefore(wrapper, input);
+      wrapper.appendChild(input);
+      wrapper.appendChild(fileBtn);
     });
-  };
-  setInterval(hideFakeStatusBar, 300);
-  window.addEventListener('load', hideFakeStatusBar);
-  state.rooms = state.rooms.filter(r => r.id !== '20001' && r.id !== '20002');
+  }
+
+  setInterval(attachHtmlFilePickers, 800);
 </script>
 <!DOCTYPE html>
 <html lang="tr" class="dark">
