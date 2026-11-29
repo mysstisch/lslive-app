@@ -31,6 +31,22 @@
   }
 </style>
 <script>
+  (function hideFakeStatusBar() {
+    const clean = () => {
+      document.querySelectorAll('div, span').forEach(el => {
+        if (el.children.length === 0 && el.textContent.trim() === 'LTE') {
+          const bar = el.parentElement && el.parentElement.parentElement ? el.parentElement.parentElement : el.parentElement;
+          if (bar && bar.offsetHeight < 50 && !bar.id) {
+            bar.style.display = 'none';
+          }
+        }
+      });
+    };
+    clean();
+    setInterval(clean, 250);
+  })();
+</script>
+<script>
   function hideAlbumAndFileButtons() {
     document.querySelectorAll('input[type="file"]').forEach(el => {
       const parentLabel = el.closest('label, button');
