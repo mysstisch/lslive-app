@@ -3359,6 +3359,11 @@ if (state.rooms.some(r => r.ownerId === me.id && r.category === cat)) {
                         s.userId = null;
                         s.muted = false;
                     }
+                  if (room.music && (room.music.startedBy === state.currentUser.id || !room.seats.some(s => s.userId))) {
+         room.music.playing = false;
+         room.music.queue = [];
+         room.music.currentIndex = 0;
+     }
                 });
                 room.presentUsers = (room.presentUsers || []).filter(id => id !== state.currentUser.id);
                 room.listenersCount = Math.max(0, (room.listenersCount || 1) - 1);
