@@ -117,4 +117,616 @@
             inset: -4px;
             border-radius: inherit;
             border: 2px dashed #38bdf8;
-            box-shadow: 0 0 16px #22d3ee, 0 0 8px #
+            box-shadow: 0 0 16px #22d3ee, 0 0 8px #fde047;
+            animation: spinFrameGlow 1.7s linear reverse infinite;
+        }
+        .cframe-10 { border: 4px solid transparent; background: conic-gradient(from 0deg, #ffffff, #fbbf24, #f43f5e, #38bdf8, #a855f7, #ffffff) border-box; -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; box-shadow: 0 0 28px rgba(251,191,36,1), 0 0 16px rgba(56,189,248,0.95); animation: spinFrameGlow 1.5s linear infinite; }
+
+        .tiered-badge-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 19px;
+            height: 19px;
+            border-radius: 9999px;
+            vertical-align: middle;
+        }
+        .tiered-badge-lvl-2 {
+            border: 1px solid #38bdf8;
+            box-shadow: 0 0 5px rgba(56, 189, 248, 0.75);
+        }
+        .tiered-badge-lvl-3 {
+            border: 1.5px solid #fbbf24;
+            box-shadow: 0 0 0 1.5px #18181b, 0 0 0 2.8px #f472b6, 0 0 8px rgba(251, 191, 36, 0.85);
+        }
+        .tiered-badge-lvl-4 {
+            border: 1.5px solid #22d3ee;
+            box-shadow: 0 0 0 1.5px #18181b, 0 0 0 2.8px #fbbf24, 0 0 0 4.2px #f43f5e, 0 0 10px rgba(34, 211, 238, 0.95);
+        }
+
+        .room-theme-default { background: linear-gradient(180deg, #1e1035 0%, #130c24 55%, #09090b 100%); }
+        .room-theme-1 { background: radial-gradient(circle at top, #451a03 0%, #1c1917 55%, #09090b 100%); }
+        .room-theme-2 { background: radial-gradient(circle at top, #0c4a6e 0%, #0f172a 55%, #09090b 100%); }
+        .room-theme-3 { background: radial-gradient(circle at top, #831843 0%, #1f1024 55%, #09090b 100%); }
+        .room-theme-4 { background: radial-gradient(circle at top, #064e3b 0%, #091e1a 55%, #09090b 100%); }
+        .room-theme-5 { background: radial-gradient(circle at top, #581c87 0%, #311042 45%, #09090b 100%); }
+
+        .room-banner-default { border: 1.5px solid rgba(63, 63, 70, 0.9); }
+        .room-banner-1 {
+            border: 2px solid #fbbf24;
+            background: linear-gradient(125deg, rgba(120, 53, 15, 0.65), rgba(24, 24, 27, 0.96), rgba(217, 119, 6, 0.5));
+            box-shadow: 0 0 18px rgba(251, 191, 36, 0.35), inset 0 0 12px rgba(251, 191, 36, 0.18);
+        }
+        .room-banner-2 {
+            border: 2px solid #38bdf8;
+            background: linear-gradient(125deg, rgba(12, 74, 110, 0.7), rgba(15, 23, 42, 0.96), rgba(2, 132, 199, 0.5));
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.35), inset 0 0 12px rgba(56, 189, 248, 0.18);
+        }
+        .room-banner-3 {
+            border: 2px solid #f472b6;
+            background: linear-gradient(125deg, rgba(131, 24, 67, 0.7), rgba(24, 24, 27, 0.96), rgba(219, 39, 119, 0.5));
+            box-shadow: 0 0 18px rgba(244, 114, 182, 0.38), inset 0 0 12px rgba(244, 114, 182, 0.18);
+        }
+        .room-banner-4 {
+            border: 2px solid #34d399;
+            background: linear-gradient(125deg, rgba(6, 78, 59, 0.7), rgba(9, 30, 26, 0.96), rgba(16, 185, 129, 0.48));
+            box-shadow: 0 0 18px rgba(52, 211, 153, 0.35), inset 0 0 12px rgba(52, 211, 153, 0.18);
+        }
+        .room-banner-5 {
+            border: 2px solid #c084fc;
+            background: linear-gradient(125deg, rgba(88, 28, 135, 0.75), rgba(24, 24, 27, 0.96), rgba(168, 85, 247, 0.55));
+            box-shadow: 0 0 20px rgba(192, 132, 252, 0.42), inset 0 0 14px rgba(192, 132, 252, 0.2);
+        }
+
+        .royal-seat-ring {
+            position: relative;
+            box-shadow: 0 0 10px rgba(251, 191, 36, 0.45), inset 0 0 5px rgba(244, 114, 182, 0.25);
+        }
+        .royal-seat-ring::before {
+            content: '👑';
+            position: absolute;
+            top: -7px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 8px;
+            filter: drop-shadow(0 0 3px rgba(251, 191, 36, 0.9));
+        }
+        @keyframes comboSlideIn {
+            0% { transform: translateX(-110%) scale(0.9); opacity: 0; }
+            15% { transform: translateX(0) scale(1.04); opacity: 1; }
+            85% { transform: translateX(0) scale(1); opacity: 1; }
+            100% { transform: translateX(-30%) scale(0.95); opacity: 0; }
+        }
+        .combo-gift-pill { animation: comboSlideIn 3.8s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+        @keyframes carZoomIn {
+            0% { transform: translate(60px, 40px) scale(0.5) rotate(-8deg); opacity: 0; }
+            25% { transform: translate(0, 0) scale(1.06) rotate(0deg); opacity: 1; }
+            80% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+            100% { transform: translate(-40px, -20px) scale(0.85); opacity: 0; }
+        }
+        .hero-gift-vehicle { animation: carZoomIn 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+        @keyframes roomWaveShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .room-wave-1 { background: linear-gradient(120deg, rgba(120, 53, 15, 0.55), rgba(24, 24, 27, 0.95), rgba(180, 83, 9, 0.45)); background-size: 220% 220%; animation: roomWaveShift 5s ease infinite; }
+        .room-wave-2 { background: linear-gradient(120deg, rgba(112, 26, 117, 0.6), rgba(24, 24, 27, 0.95), rgba(190, 24, 93, 0.5)); background-size: 220% 220%; animation: roomWaveShift 4.2s ease infinite; }
+        .room-wave-3 { background: linear-gradient(120deg, rgba(12, 74, 110, 0.68), rgba(88, 28, 135, 0.55), rgba(6, 95, 70, 0.55)); background-size: 240% 240%; animation: roomWaveShift 3.5s ease infinite; }
+
+        @keyframes ringHaloSpin {
+            0% { transform: rotate(0deg) scale(1); filter: brightness(1.05); }
+            50% { transform: rotate(180deg) scale(1.08); filter: brightness(1.55); }
+            100% { transform: rotate(360deg) scale(1); filter: brightness(1.05); }
+        }
+        @keyframes ringJewelShine {
+            0%, 100% { transform: scale(1) rotate(-4deg); filter: brightness(1); }
+            50% { transform: scale(1.12) rotate(4deg); filter: brightness(1.45); }
+        }
+        .ring-jewel-anim { animation: ringJewelShine 2.1s infinite ease-in-out; }
+        .ring-halo { position: relative; display: inline-flex; align-items: center; justify-content: center; border-radius: 9999px; }
+        .ring-halo::before {
+            content: ''; position: absolute; inset: -4px; border-radius: 9999px; padding: 2.5px;
+            background: conic-gradient(from 0deg, transparent, currentColor, #ffffff, currentColor, transparent);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor; mask-composite: exclude; animation: ringHaloSpin 2.6s linear infinite;
+        }
+        .ring-halo::after {
+            content: ''; position: absolute; inset: -7px; border-radius: 9999px;
+            border: 1.5px dashed currentColor; opacity: 0.55; animation: ringHaloSpin 5s linear reverse infinite;
+        }
+
+        @keyframes pulseRing {
+            0% { transform: scale(0.95); opacity: 0.75; }
+            70% { transform: scale(1.25); opacity: 0; }
+            100% { transform: scale(1.25); opacity: 0; }
+        }
+        .speaking-ring { animation: pulseRing 1.5s infinite cubic-bezier(0.215, 0.61, 0.355, 1); }
+
+        @keyframes tickerSlide {
+            0% { transform: translateX(0%); }
+            100% { transform: translateX(-50%); }
+        }
+        .ticker-track { display: flex; width: max-content; animation: tickerSlide 24s linear infinite; }
+        .ticker-track:hover { animation-play-state: paused; }
+
+        @keyframes floatParticle {
+            0% { transform: translateY(12px) scale(0.7); opacity: 0; }
+            30% { opacity: 1; }
+            100% { transform: translateY(-54px) scale(1.15); opacity: 0; }
+        }
+        .float-particle { animation: floatParticle 2.2s ease-out forwards; }
+
+        @keyframes heartSparklePulse {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px currentColor); }
+            50% { transform: scale(1.16); filter: drop-shadow(0 0 11px currentColor); }
+        }
+        .heart-rank-badge { animation: heartSparklePulse 1.5s infinite ease-in-out; }
+
+        @keyframes frameOrnamentFloat {
+            0%, 100% { transform: scale(1) rotate(0deg); filter: brightness(1.05); }
+            50% { transform: scale(1.04) rotate(2deg); filter: brightness(1.25); }
+        }
+        .ornate-frame-svg {
+            position: absolute;
+            inset: -22%;
+            width: 144%;
+            height: 144%;
+            max-width: none;
+            pointer-events: none;
+            z-index: 8;
+            animation: frameOrnamentFloat 3.2s infinite ease-in-out;
+        }
+    </style>
+    <script>
+        window.addEventListener("error", (e) => {
+            try { parent.postMessage({ rinaPhone: "log", text: e.message + " @ " + e.filename + ":" + e.lineno }, "https://cfx-nui-rina"); } catch (_) {}
+        });
+        window.addEventListener("unhandledrejection", (e) => {
+            try { parent.postMessage({ rinaPhone: "log", text: String(e.reason) }, "https://cfx-nui-rina"); } catch (_) {}
+        });
+        window.addEventListener("DOMContentLoaded", () => {
+            try { parent.postMessage({ rinaPhone: "log", level: "info", text: "ready" }, "https://cfx-nui-rina"); } catch (_) {}
+        });
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                try { parent.postMessage({ rinaPhone: "esc" }, "https://cfx-nui-rina"); } catch (_) {}
+            }
+        });
+    </script>
+</head>
+<body class="h-screen w-screen overflow-hidden m-0 p-0 text-zinc-100">
+
+    <div id="phoneFrame" class="relative w-full h-full bg-zinc-950 overflow-hidden flex flex-col">
+        
+        <!-- Gizli Durum Çubuğu -->
+        <div id="fakeStatusBar" class="hidden">
+            <span id="clockDisplay">04:21</span>
+        </div>
+
+        <!-- Uygulama Üst Barı: Açık Mavi & Yeşil LSLive Logosu -->
+        <header id="appHeader" class="relative z-20 px-3.5 py-1.5 bg-zinc-900/90 border-b border-zinc-800/80 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 via-cyan-400 to-emerald-400 flex items-center justify-center shadow-lg shadow-cyan-500/25 shrink-0 border border-white/25">
+                    <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
+                        <rect x="12" y="5" width="8" height="13" rx="4" fill="#09090b"/>
+                        <path d="M8 14C8 18.4183 11.5817 22 16 22C20.4183 22 24 18.4183 24 14" stroke="#09090b" stroke-width="2.4" stroke-linecap="round"/>
+                        <line x1="16" y1="22" x2="16" y2="27" stroke="#09090b" stroke-width="2.4" stroke-linecap="round"/>
+                        <line x1="12" y1="27" x2="20" y2="27" stroke="#09090b" stroke-width="2.4" stroke-linecap="round"/>
+                        <path d="M4 11V17M28 11V17" stroke="#09090b" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="font-black text-sm tracking-tight bg-gradient-to-r from-sky-300 via-cyan-300 to-emerald-300 bg-clip-text text-transparent">LSLive</h1>
+                    </div>
+                    <p id="headerUserSubtitle" class="text-[10px] text-zinc-400 truncate max-w-[175px]">Canlı Sohbet Uygulaması</p>
+                </div>
+            </div>
+
+            <div id="headerBalances" class="hidden items-center gap-1.5">
+                <button onclick="switchTab('store')" title="Elmas Satın Al" class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-500/35 text-sky-300 text-xs font-black hover:bg-sky-500/25 transition shadow-sm">
+                    <span>💎</span>
+                    <span id="headerDiamonds">0</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Üst Şerit: Reklam Şeridi -->
+        <div id="adBannerBar" class="hidden relative z-20 bg-gradient-to-r from-amber-950/90 via-zinc-900 to-amber-950/90 border-b border-amber-500/25 px-3 py-1 shrink-0">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="px-1.5 py-0.5 rounded bg-amber-500 text-zinc-950 font-black text-[9px] shrink-0">REKLAM</span>
+                    <div id="adBannerTitle" class="text-[10.5px] font-bold text-amber-200 truncate"></div>
+                </div>
+                <button id="adBannerActionBtn" onclick="triggerActiveAdAction()" class="px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[9px] font-black shrink-0">
+                    📍 GPS
+                </button>
+            </div>
+        </div>
+
+        <!-- VIP Hediye Akış Şeridi -->
+        <div id="vipTickerBar" class="hidden relative z-20 bg-zinc-950 border-b border-zinc-800/80 py-1 overflow-hidden shrink-0">
+            <div id="vipTickerTrack" class="ticker-track text-[10px] font-semibold text-zinc-300 gap-6 px-3">
+                <span>✨ LSLive VIP Hediye Akışı aktif! 3.000 💎 ve üzeri hediyeler burada duyurulur.</span>
+            </div>
+        </div>
+
+        <!-- Tüm Yayıncı Odalarında Ekrana Düşen Duyuru Katmanı -->
+        <div id="globalMilestoneLayer" class="pointer-events-none absolute top-24 left-0 right-0 z-40 px-3 flex justify-center"></div>
+
+        <!-- Ana İçerik Ekranı -->
+        <main id="mainContent" class="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-zinc-950"></main>
+
+        <!-- Küçültülmüş Mini Oda Sekmesi -->
+        <div id="minimizedRoomDock" class="hidden relative z-25 bg-gradient-to-r from-purple-950 via-zinc-900 to-fuchsia-950 border-t border-amber-400/40 px-3 py-1.5 flex items-center justify-between gap-2 shrink-0">
+            <button onclick="expandMinimizedRoom()" class="flex items-center gap-2 min-w-0 flex-1 text-left">
+                <span class="w-6 h-6 rounded-full bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-xs animate-pulse shrink-0">🎙️</span>
+                <div class="min-w-0">
+                    <div id="miniRoomTitle" class="text-[11px] font-black text-amber-200 truncate">Aktif Oda</div>
+                    <div class="text-[9px] text-zinc-300 truncate">Oda açık • Geri dönmek için dokun</div>
+                </div>
+            </button>
+            <button onclick="leaveRoom(false)" class="px-2.5 py-1 rounded-xl bg-rose-500/25 border border-rose-500/40 text-rose-200 font-black text-[10px] shrink-0">
+                Odadan Çık
+            </button>
+        </div>
+
+        <!-- Alt Navigasyon Çubuğu -->
+        <nav id="bottomNav" class="hidden relative z-20 bg-zinc-900/95 border-t border-zinc-800 px-2 py-1 grid grid-cols-5 gap-1 shrink-0">
+            <button onclick="switchTab('rooms')" data-tab="rooms" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-amber-400">
+                <span class="text-base">🎙️</span>
+                <span class="text-[10px] font-bold">Odalar</span>
+            </button>
+            <button onclick="switchTab('feed')" data-tab="feed" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-zinc-400 hover:text-zinc-200">
+                <span class="text-base">📸</span>
+                <span class="text-[10px] font-bold">Akış</span>
+            </button>
+            <button onclick="switchTab('social')" data-tab="social" class="nav-btn relative flex flex-col items-center justify-center py-1 rounded-xl text-zinc-400 hover:text-zinc-200">
+                <span class="text-base">💬</span>
+                <span class="text-[10px] font-bold">Sosyal</span>
+                <span id="socialUnreadDot" class="hidden absolute top-1 right-4 w-2 h-2 rounded-full bg-rose-500"></span>
+            </button>
+            <button onclick="switchTab('store')" data-tab="store" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-zinc-400 hover:text-zinc-200">
+                <span class="text-base">💎</span>
+                <span class="text-[10px] font-bold">Mağaza</span>
+            </button>
+            <button onclick="switchTab('profile')" data-tab="profile" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-zinc-400 hover:text-zinc-200">
+                <span class="text-base">👤</span>
+                <span class="text-[10px] font-bold">Profil</span>
+            </button>
+        </nav>
+
+        <!-- Hediye Efekt Katmanı -->
+        <div id="giftBurstLayer" class="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-hidden"></div>
+
+        <!-- Modal Katmanı -->
+        <div id="modalOverlay" class="hidden absolute inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+            <div id="modalContent" class="w-full max-h-[86%] overflow-y-auto bg-zinc-900 border border-zinc-700/80 rounded-3xl p-4 shadow-2xl"></div>
+        </div>
+
+        <!-- Toast Bildirim -->
+        <div id="toastBox" class="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-300">
+            <div id="toastText" class="px-3.5 py-2 rounded-2xl bg-zinc-900/95 border border-amber-500/40 text-amber-200 text-xs font-bold shadow-xl whitespace-nowrap"></div>
+        </div>
+    </div>
+
+    <!-- Gizli YouTube Oynatıcı -->
+    <div id="ytHiddenHost" style="position:fixed; left:-9999px; top:-9999px; width:200px; height:200px; opacity:0.01; pointer-events:none;">
+        <div id="ytPlayerFrame"></div>
+    </div>
+
+    <script>
+        const ACTIVITY_BOX_SECONDS = 600;
+        const AFK_TIMEOUT_MS = 10 * 60 * 1000;
+        const MAX_ROOM_ADMINS = 5;
+        const DAILY_MAX_BOXES = 18;
+        const DOLLAR_PER_DIAMOND = 2;
+        const WEEKLY_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+        const CUSTOM_ID_PRICE = 50000;
+        const CUSTOM_ROOM_ID_PRICE = 50000;
+        const PERSONAL_ROOM_CAPACITY = 6;
+        const AVATAR_OPTIONS = ['🕶️', '🎧', '🏎️', '💃', '🔥', '🎩', '💎', '👑', '🎤', '🦊', '🐺', '🦋', '🌹', '⚡', '🎭', '🍸'];
+
+        function getRoomCommissionRates(room) {
+            const lvl = room && room.category === 'streamer' ? (room.roomVip || 0) : 0;
+            if (lvl === 1) return { recipientRate: 0.30, roomRate: 0.02, systemRate: 0.68 };
+            if (lvl === 2) return { recipientRate: 0.40, roomRate: 0.03, systemRate: 0.57 };
+            if (lvl >= 3) return { recipientRate: 0.50, roomRate: 0.05, systemRate: 0.45 };
+            return { recipientRate: 0.20, roomRate: 0.00, systemRate: 0.80 };
+        }
+
+        function getTodayKey() {
+            return new Date().toISOString().slice(0, 10);
+        }
+
+        function getCurrentWeekKey() {
+            const now = new Date();
+            const day = now.getDay();
+            const diffToMonday = day === 0 ? -6 : 1 - day;
+            const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+            const y = monday.getFullYear();
+            const m = String(monday.getMonth() + 1).padStart(2, '0');
+            const d = String(monday.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function isIdTakenAnywhere(candidateId) {
+            const idStr = String(candidateId);
+            if (state.users.some(u => String(u.id) === idStr)) return true;
+            if (state.rooms.some(r => String(r.id) === idStr)) return true;
+            return false;
+        }
+
+        function generateRandomFiveDigitId() {
+            for (let i = 0; i < 300; i++) {
+                const candidate = String(Math.floor(10000 + Math.random() * 90000));
+                if (!isIdTakenAnywhere(candidate)) return candidate;
+            }
+            return String(Math.floor(10000 + (Date.now() % 90000)));
+        }
+
+        const _rngHistory = { dice: [], rps: [] };
+        function getEntropyRandomInt(maxExclusive) {
+            let randVal = Math.random();
+            try {
+                if (window.crypto && window.crypto.getRandomValues) {
+                    const arr = new Uint32Array(2);
+                    window.crypto.getRandomValues(arr);
+                    randVal = ((arr[0] ^ (arr[1] >>> 5) ^ (Date.now() & 0xffff)) >>> 0) / 4294967296;
+                }
+            } catch (e) {}
+            return Math.floor(randVal * maxExclusive);
+        }
+
+        function rollSmartDice() {
+            const hist = _rngHistory.dice;
+            let val = getEntropyRandomInt(6) + 1;
+            if (hist.length >= 2 && hist[hist.length - 1] === val && hist[hist.length - 2] === val) {
+                val = ((val + getEntropyRandomInt(5)) % 6) + 1;
+            } else if (hist.length >= 1 && hist[hist.length - 1] === val && Math.random() < 0.55) {
+                val = ((val + getEntropyRandomInt(5)) % 6) + 1;
+            }
+            hist.push(val);
+            if (hist.length > 6) hist.shift();
+            return val;
+        }
+
+        function rollSmartRps() {
+            const choices = [
+                { id: 'rock', label: 'Taş', icon: '✊' },
+                { id: 'paper', label: 'Kağıt', icon: '✋' },
+                { id: 'scissors', label: 'Makas', icon: '✌️' }
+            ];
+            const hist = _rngHistory.rps;
+            let idx = getEntropyRandomInt(3);
+            if (hist.length >= 2 && hist[hist.length - 1] === idx && hist[hist.length - 2] === idx) {
+                idx = (idx + 1 + getEntropyRandomInt(2)) % 3;
+            } else if (hist.length >= 1 && hist[hist.length - 1] === idx && Math.random() < 0.5) {
+                idx = (idx + 1 + getEntropyRandomInt(2)) % 3;
+            }
+            hist.push(idx);
+            if (hist.length > 6) hist.shift();
+            return choices[idx];
+        }
+
+        const PROFILE_FRAMES = [
+            { id: 'f1', name: 'Gümüş Hale', price: 2000, cls: 'cframe-1', svgType: 'silver_ring', desc: 'İnce parlak gümüş yıldız çerçevesi' },
+            { id: 'f2', name: 'Zümrüt Yaprak', price: 2000, cls: 'cframe-2', svgType: 'emerald_vine', desc: 'Zümrüt yapraklı dönen ışık çemberi' },
+            { id: 'f3', name: 'Kalpli Aşk Halesi', price: 2000, cls: 'cframe-3', svgType: 'pink_hearts', desc: 'Pembe kristal kalp taçlı çerçeve' },
+            { id: 'f4', name: 'Elektrik Dalgaları', price: 2000, cls: 'cframe-4', svgType: 'electric_wave', desc: 'Mavi elektrik şimşek halkası' },
+            { id: 'f5', name: 'Melek Kanatları', price: 2000, cls: 'cframe-5', svgType: 'angel_wings', desc: 'Altın-beyaz çift melek kanatlı aura' },
+            { id: 'f6', name: 'Bahar Çiçek Tacı', price: 2000, cls: 'cframe-6', svgType: 'floral_crown', desc: 'Pembe-turuncu çiçekli masal çelengi' },
+            { id: 'f7', name: 'Buz Kristal Kanat', price: 2000, cls: 'cframe-7', svgType: 'ice_crystal', desc: 'Buz mavisi kristal taç ve kanatlar' },
+            { id: 'f8', name: 'Kuzey Işıkları', price: 2000, cls: 'cframe-8', svgType: 'aurora_ring', desc: 'Turkuaz-mor kozmik aurora halkası' },
+            { id: 'f9', name: 'Neon Elektrik İmparatorluk', price: 2000, cls: 'cframe-9', svgType: 'emperor_crown', desc: 'Dönen neon elektrik akımlı imparatorluk tacı' },
+            { id: 'f10', name: 'Kızıl Anka Kanatları', price: 2000, cls: 'cframe-10', svgType: 'phoenix_wings', desc: 'Ateş kanatlı ve elmas taçlı efsanevi çerçeve' }
+        ];
+
+        function getOrnateFrameSvg(svgType) {
+            if (!svgType) return '';
+            const frames = {
+                silver_ring: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="41" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="6 3"/><polygon points="50,4 52,9 57,9 53,12 54,17 50,14 46,17 47,12 43,9 48,9" fill="#f8fafc"/></svg>`,
+                emerald_vine: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="41" stroke="#34d399" stroke-width="2.5"/><path d="M22 72 Q12 52 24 30 M78 72 Q88 52 76 30" stroke="#6ee7b7" stroke-width="2.5" stroke-linecap="round"/><circle cx="50" cy="9" r="3.5" fill="#10b981"/></svg>`,
+                pink_hearts: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="41" stroke="#f472b6" stroke-width="2.5"/><path d="M50 16 C45 10 38 13 42 19 L50 26 L58 19 C62 13 55 10 50 16 Z" fill="#fb7185"/><circle cx="15" cy="50" r="3" fill="#f9a8d4"/><circle cx="85" cy="50" r="3" fill="#f9a8d4"/></svg>`,
+                electric_wave: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="41" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="10 4"/><polyline points="48,3 44,12 52,12 47,21" stroke="#e0f2fe" stroke-width="2.5" fill="none"/><polyline points="12,48 4,52 10,56 3,61" stroke="#7dd3fc" stroke-width="2" fill="none"/><polyline points="88,48 96,52 90,56 97,61" stroke="#7dd3fc" stroke-width="2" fill="none"/></svg>`,
+                angel_wings: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="40" stroke="#fde047" stroke-width="2.5"/><path d="M12 58 C2 44 6 26 22 34 C14 42 16 50 22 56 Z" fill="#fef9c3" stroke="#facc15" stroke-width="1.2"/><path d="M88 58 C98 44 94 26 78 34 C86 42 84 50 78 56 Z" fill="#fef9c3" stroke="#facc15" stroke-width="1.2"/><ellipse cx="50" cy="8" rx="9" ry="2.5" stroke="#fef08a" stroke-width="2"/></svg>`,
+                floral_crown: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="41" stroke="#fb923c" stroke-width="2.8"/><circle cx="22" cy="74" r="5" fill="#fb7185"/><circle cx="34" cy="83" r="4.5" fill="#f472b6"/><circle cx="50" cy="88" r="5.5" fill="#fbbf24"/><circle cx="66" cy="83" r="4.5" fill="#f472b6"/><circle cx="78" cy="74" r="5" fill="#fb7185"/><path d="M16 62 Q10 48 18 36 M84 62 Q90 48 82 36" stroke="#4ade80" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+                ice_crystal: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="40" stroke="#7dd3fc" stroke-width="2.8"/><polygon points="50,2 56,10 50,18 44,10" fill="#bae6fd" stroke="#0284c7" stroke-width="1.2"/><path d="M13 60 C4 48 8 30 22 36 L19 56 Z" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.2"/><path d="M87 60 C96 48 92 30 78 36 L81 56 Z" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.2"/><circle cx="50" cy="90" r="3.5" fill="#38bdf8"/></svg>`,
+                aurora_ring: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="41" stroke="#2dd4bf" stroke-width="3"/><circle cx="50" cy="50" r="37" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="8 4"/><polygon points="50,4 53,10 59,10 54,14 56,20 50,16 44,20 46,14 41,10 47,10" fill="#5eead4"/></svg>`,
+                emperor_crown: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="42" stroke="#22d3ee" stroke-width="2.6" stroke-dasharray="9 4"/><circle cx="50" cy="50" r="38" stroke="#fbbf24" stroke-width="2.2"/><polygon points="31,16 37,4 44,12 50,2 56,12 63,4 69,16" fill="#fde047" stroke="#f43f5e" stroke-width="1.3"/><circle cx="50" cy="10" r="2.3" fill="#22d3ee"/><polyline points="10,43 2,48 8,52 1,57" stroke="#38bdf8" stroke-width="2.4" fill="none"/><polyline points="90,43 98,48 92,52 99,57" stroke="#38bdf8" stroke-width="2.4" fill="none"/><polyline points="35,91 41,97 47,91 53,97 59,91 65,97" stroke="#22d3ee" stroke-width="2.1" fill="none"/><path d="M15 67 Q28 89 50 91 Q72 89 85 67" stroke="#fbbf24" stroke-width="2.8" stroke-linecap="round"/></svg>`,
+                phoenix_wings: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="40" stroke="#f43f5e" stroke-width="3.2"/><path d="M14 66 C1 52 3 28 21 34 C13 43 15 53 23 62 Z" fill="#fb7185" stroke="#fde047" stroke-width="1.3"/><path d="M86 66 C99 52 97 28 79 34 C87 43 85 53 77 62 Z" fill="#fb7185" stroke="#fde047" stroke-width="1.3"/><polygon points="50,2 56,9 50,16 44,9" fill="#38bdf8" stroke="#fef08a" stroke-width="1.2"/><path d="M26 82 Q50 95 74 82" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/></svg>`,
+                vip_1_frame: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="41" stroke="#34d399" stroke-width="2.5"/><polygon points="42,13 46,6 50,11 54,6 58,13" fill="#34d399"/></svg>`,
+                vip_2_frame: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="41" stroke="#38bdf8" stroke-width="2.6"/><polygon points="40,13 45,5 50,11 55,5 60,13" fill="#38bdf8"/><circle cx="14" cy="50" r="2.5" fill="#7dd3fc"/><circle cx="86" cy="50" r="2.5" fill="#7dd3fc"/></svg>`,
+                vip_3_frame: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="41" stroke="#facc15" stroke-width="2.8"/><polygon points="39,14 44,5 50,11 56,5 61,14" fill="#facc15"/><path d="M20 75 Q50 92 80 75" stroke="#fde047" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+                vip_4_frame: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="41" stroke="#e879f9" stroke-width="3"/><polygon points="38,14 44,4 50,11 56,4 62,14" fill="#f0abfc"/><path d="M14 56 C6 45 10 32 21 36 Z" fill="#e879f9"/><path d="M86 56 C94 45 90 32 79 36 Z" fill="#e879f9"/></svg>`,
+                vip_5_frame: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="41" stroke="#fb7185" stroke-width="3.2"/><polygon points="37,14 43,4 50,11 57,4 63,14" fill="#fbbf24"/><path d="M13 60 C3 47 7 30 21 35 Z" fill="#fda4af"/><path d="M87 60 C97 47 93 30 79 35 Z" fill="#fda4af"/></svg>`,
+                vip_6_frame: `<svg class="ornate-frame-svg" viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="41" stroke="#fbbf24" stroke-width="3.4"/><polygon points="35,14 42,3 50,11 58,3 65,14" fill="#fde047" stroke="#f43f5e" stroke-width="1"/><path d="M12 64 C1 50 5 28 21 34 Z" fill="#38bdf8"/><path d="M88 64 C99 50 95 28 79 34 Z" fill="#f472b6"/><path d="M24 82 Q50 96 76 82" stroke="#fde047" stroke-width="3" stroke-linecap="round"/></svg>`
+            };
+            return frames[svgType] || '';
+        }
+
+        function getActiveUserFrameSvg(user) {
+            if (!user) return '';
+            if (user.equippedFrameId) {
+                const customFrame = PROFILE_FRAMES.find(f => f.id === user.equippedFrameId);
+                if (customFrame && customFrame.svgType) return getOrnateFrameSvg(customFrame.svgType);
+            }
+            const vipLvl = getEffectiveVipLevel(user);
+            if (vipLvl >= 1 && vipLvl <= 6) {
+                return getOrnateFrameSvg(`vip_${vipLvl}_frame`);
+            }
+            return '';
+        }
+
+        const ROOM_THEMES = [
+            { id: 'default', name: 'Varsayılan Mor Sahne', price: 0, cls: 'room-theme-default', preview: 'from-purple-900 to-zinc-950' },
+            { id: 't1', name: 'Altın Kraliyet Sarayı', price: 1000, cls: 'room-theme-1', preview: 'from-amber-800 to-stone-950' },
+            { id: 't2', name: 'Okyanus Gece Mavisi', price: 1000, cls: 'room-theme-2', preview: 'from-sky-800 to-slate-950' },
+            { id: 't3', name: 'Aşk & Gül Bahçesi', price: 1000, cls: 'room-theme-3', preview: 'from-rose-800 to-zinc-950' },
+            { id: 't4', name: 'Zümrüt VIP Kulüp', price: 1000, cls: 'room-theme-4', preview: 'from-emerald-800 to-zinc-950' },
+            { id: 't5', name: 'Kozmik Galaksi Gecesi', price: 1000, cls: 'room-theme-5', preview: 'from-fuchsia-800 to-zinc-950' }
+        ];
+
+        const ROOM_BANNERS = [
+            { id: 'default', name: 'Standart Oda Şeridi', price: 0, cls: 'room-banner-default', badge: '', preview: 'from-zinc-800 to-zinc-950' },
+            { id: 'b1', name: 'Altın Kraliyet Şeridi', price: 2000, cls: 'room-banner-1', badge: '👑 ALTIN ŞERİT', preview: 'from-amber-600 to-yellow-500' },
+            { id: 'b2', name: 'Okyanus Neon Şeridi', price: 2000, cls: 'room-banner-2', badge: '🌊 OKYANUS ŞERİT', preview: 'from-sky-500 to-cyan-400' },
+            { id: 'b3', name: 'Gül & Yakut Şeridi', price: 2000, cls: 'room-banner-3', badge: '🌹 YAKUT ŞERİT', preview: 'from-rose-500 to-pink-500' },
+            { id: 'b4', name: 'Zümrüt VIP Şeridi', price: 2000, cls: 'room-banner-4', badge: '💚 ZÜMRÜT ŞERİT', preview: 'from-emerald-500 to-teal-400' },
+            { id: 'b5', name: 'Kozmik Galaksi Şeridi', price: 2000, cls: 'room-banner-5', badge: '🌌 GALAKSİ ŞERİT', preview: 'from-purple-500 to-fuchsia-500' }
+        ];
+
+        const KICK_DURATIONS = [
+            { label: '2 Dk', ms: 2 * 60 * 1000 },
+            { label: '10 Dk', ms: 10 * 60 * 1000 },
+            { label: '30 Dk (Yarım Saat)', ms: 30 * 60 * 1000 },
+            { label: '1 Saat', ms: 60 * 60 * 1000 },
+            { label: '24 Saat', ms: 24 * 60 * 60 * 1000 },
+            { label: '48 Saat', ms: 48 * 60 * 60 * 1000 }
+        ];
+
+        const DAILY_LOGIN_REWARDS = [
+            { day: 1, label: '+250 💎', title: '1. Gün', diamonds: 250, icon: '🎁' },
+            { day: 2, label: '+350 💎', title: '2. Gün', diamonds: 350, icon: '🎁' },
+            { day: 3, label: '+500 💎', title: '3. Gün', diamonds: 500, icon: '🎁' },
+            { day: 4, label: '+650 💎', title: '4. Gün', diamonds: 650, icon: '🎁' },
+            { day: 5, label: '+850 💎', title: '5. Gün', diamonds: 850, icon: '🎁' },
+            { day: 6, label: '+1.100 💎', title: '6. Gün', diamonds: 1100, icon: '🎁' },
+            { day: 7, label: '+2.000 💎', title: '7. Gün', diamonds: 2000, icon: '🏆' }
+        ];
+
+        const VIP_LEVELS = {
+            0: { name: 'Standart', badge: '', bonusPercent: 0, boxDiamonds: 100, diamondPrice: 0, textClass: 'text-zinc-200 font-semibold', chatBannerClass: '', borderClass: 'border-zinc-800', frameClass: 'vip-frame-0', perks: '10 Dk Kutu: 100 💎 (%0 Bonus)' },
+            1: { name: 'VIP 1', badge: '👑 VIP 1', bonusPercent: 5, boxDiamonds: 105, diamondPrice: 500, textClass: 'text-emerald-400 font-bold', chatBannerClass: 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200', borderClass: 'border-emerald-400/50', frameClass: 'vip-frame-1', perks: '7 Gün • 👑 VIP 1 tacı (Yeşil), özel çerçeve, giriş yazısı • 10 Dk Kutu +%5 Bonus (105 💎)' },
+            2: { name: 'VIP 2', badge: '👑 VIP 2', bonusPercent: 10, boxDiamonds: 110, diamondPrice: 1000, textClass: 'text-sky-300 font-bold', chatBannerClass: 'bg-sky-500/20 border-sky-400/50 text-sky-200', borderClass: 'border-sky-400/50', frameClass: 'vip-frame-2', perks: '7 Gün • 👑 VIP 2 tacı (Mavi), özel çerçeve, giriş yazısı • 10 Dk Kutu +%10 Bonus (110 💎)' },
+            3: { name: 'VIP 3', badge: '👑 VIP 3', bonusPercent: 15, boxDiamonds: 115, diamondPrice: 1500, textClass: 'text-yellow-300 font-extrabold vip-blink', chatBannerClass: 'bg-yellow-500/20 border-yellow-400/60 text-yellow-200', borderClass: 'border-yellow-400/60', frameClass: 'vip-frame-3', perks: '7 Gün • 👑 VIP 3 tacı (Sarı), özel çerçeve, giriş yazısı • 10 Dk Kutu +%15 Bonus (115 💎)' },
+            4: { name: 'VIP 4', badge: '👑 VIP 4', bonusPercent: 20, boxDiamonds: 120, diamondPrice: 2000, textClass: 'text-fuchsia-300 font-extrabold vip-blink', chatBannerClass: 'bg-gradient-to-r from-fuchsia-600/35 via-purple-500/30 to-pink-500/35 border-fuchsia-300 text-fuchsia-100 vip-blink shadow-lg', borderClass: 'border-fuchsia-400/60', frameClass: 'vip-frame-4', perks: '7 Gün • 👑 VIP 4 tacı, kanatlı çerçeve, giriş efekti ✨ • 10 Dk Kutu +%20 Bonus (120 💎)' },
+            5: { name: 'VIP 5', badge: '👑 VIP 5', bonusPercent: 30, boxDiamonds: 130, diamondPrice: 3000, textClass: 'text-rose-300 font-black vip-blink', chatBannerClass: 'bg-gradient-to-r from-rose-600/40 via-amber-500/35 to-rose-600/40 border-amber-300 text-white vip-blink shadow-xl', borderClass: 'border-rose-400/70', frameClass: 'vip-frame-5', perks: '7 Gün • 👑 VIP 5 tacı, kraliyet çerçevesi, giriş efekti ✨ • 10 Dk Kutu +%30 Bonus (130 💎)' },
+            6: { name: 'VIP 6', badge: '👑 VIP 6', bonusPercent: 40, boxDiamonds: 140, diamondPrice: 5000, textClass: 'bg-gradient-to-r from-amber-300 via-pink-400 to-sky-400 bg-clip-text text-transparent font-black vip-rainbow', chatBannerClass: 'bg-gradient-to-r from-amber-500/40 via-pink-500/40 to-sky-500/40 border-amber-200 text-white vip-rainbow shadow-2xl', borderClass: 'border-amber-300/80', frameClass: 'vip-frame-6', perks: '7 Gün • 👑 VIP 6 tacı, efsanevi kanatlı çerçeve ✨ • 10 Dk Kutu +%40 Bonus (140 💎)' }
+        };
+
+        const ROOM_VIP_LEVELS = {
+            0: { name: 'Standart Oda', badge: '', price: 0, capacity: 10, recipientRate: 0.20, bonusRate: 0, cardClass: 'bg-zinc-900/90 border-zinc-800/90', titleClass: 'text-white font-bold', perks: '10 Kişi • Alıcıya %20 komisyon • Yayıncı bonusu yok (%80 sistem)' },
+            1: { name: 'ODA VIP 1', badge: '✨ ODA VIP 1', price: 2500, capacity: 20, recipientRate: 0.30, bonusRate: 0.02, cardClass: 'room-wave-1 border-amber-500/50', titleClass: 'text-amber-200 font-extrabold', perks: '20 Kişi • Alıcıya %30 • Yayıncı odasına %2 bonus (Pazartesi çekilir)' },
+            2: { name: 'ODA VIP 2', badge: '💫 ODA VIP 2', price: 5000, capacity: 100, recipientRate: 0.40, bonusRate: 0.03, cardClass: 'room-wave-2 border-fuchsia-500/60', titleClass: 'text-fuchsia-200 font-black vip-blink', perks: '100 Kişi • Alıcıya %40 • Yayıncı odasına %3 bonus + Duyuru Botu' },
+            3: { name: 'ODA VIP 3', badge: '🌌 ODA VIP 3', price: 10000, capacity: 500, recipientRate: 0.50, bonusRate: 0.05, cardClass: 'room-wave-3 border-sky-400/70', titleClass: 'bg-gradient-to-r from-amber-200 via-fuchsia-300 to-sky-300 bg-clip-text text-transparent font-black vip-rainbow', perks: '500 Kişi • Alıcıya %50 • Yayıncı odasına %5 bonus + Duyuru Botu' }
+        };
+
+        function getRoomCapacity(room) {
+            if (!room) return 10;
+            if (room.category === 'personal') return PERSONAL_ROOM_CAPACITY;
+            const rVip = ROOM_VIP_LEVELS[room.roomVip || 0] || ROOM_VIP_LEVELS[0];
+            return rVip.capacity || 10;
+        }
+
+        const GIFT_TIERS = [50, 100, 150, 200, 250, 300, 500, 1000, 1500, 3000, 3500, 4000, 5000, 10000, 50000, 100000];
+
+        const NORMAL_GIFT_PAIRS = {
+            50: [{ name: 'Kırmızı Gül', icon: '🌹' }, { name: 'Şans Yoncası', icon: '🍀' }],
+            100: [{ name: 'Kahve Keyfi', icon: '☕' }, { name: 'Neon Yıldız', icon: '⭐' }],
+            150: [{ name: 'Büyülü Fırıldak', icon: '🪁' }, { name: 'Müzik Plağı', icon: '💿' }],
+            200: [{ name: 'Kırmızı Paket', icon: '🧧' }, { name: 'Altın Zar', icon: '🎲' }],
+            250: [{ name: 'Şampanya', icon: '🍾' }, { name: 'Kokteyl', icon: '🍸' }],
+            300: [{ name: 'Şölen Rozeti', icon: '🔰' }, { name: 'Havai Fişek', icon: '🎆' }],
+            500: [{ name: 'Altın Mikrofon', icon: '🎤' }, { name: 'VIP Gözlük', icon: '🕶️' }],
+            1000: [{ name: 'Elmas Küpe', icon: '💎' }, { name: 'DJ Mikseri', icon: '🎧' }],
+            1500: [{ name: 'Kraliyet Tacı', icon: '👑' }, { name: 'Altın Külçe', icon: '🪙' }],
+            3000: [{ name: 'Spor Motosiklet', icon: '🏍️' }, { name: 'Neon Ejder', icon: '🐉' }],
+            3500: [{ name: 'Süper Spor Araba', icon: '🏎️' }, { name: 'Altın Anka', icon: '🦅' }],
+            4000: [{ name: 'Özel Helikopter', icon: '🚁' }, { name: 'Elmas Taht', icon: '🪑' }],
+            5000: [{ name: 'Lüks Yat', icon: '🛥️' }, { name: 'Vinewood Villası', icon: '🏛️' }],
+            10000: [{ name: 'Özel Jet', icon: '🛩️' }, { name: 'Kraliyet Şatosu', icon: '🏰' }],
+            50000: [{ name: 'Altın Galaksi Filosu', icon: '🚀' }, { name: 'İmparatorluk Tacı', icon: '🔱' }],
+            100000: [{ name: 'Efsanevi LS Gökdeleni', icon: '🏙️' }, { name: 'Kozmik Tanrıça Arabası', icon: '🌌' }]
+        };
+
+        const COUPLE_GIFT_PAIRS = {
+            50: [{ name: 'Tatlı Kalp', icon: '💗' }, { name: 'Aşk Mektubu', icon: '💌' }],
+            100: [{ name: 'Çifte Kuğu', icon: '🦢' }, { name: 'Pembe Buket', icon: '💐' }],
+            150: [{ name: 'Aşk Çikolatası', icon: '🍫' }, { name: 'Sevgi Balonu', icon: '🎈' }],
+            200: [{ name: 'Kalp Kilidi', icon: '🔐' }, { name: 'Ay Işığı', icon: '🌙' }],
+            250: [{ name: 'Aşk Şampanyası', icon: '🥂' }, { name: 'Kızıl Kurdele', icon: '🎀' }],
+            300: [{ name: 'Aşk Oku', icon: '💘' }, { name: 'İkili Yüzük Kutusu', icon: '💍' }],
+            500: [{ name: 'Romantik Akşam', icon: '🕯️' }, { name: 'Kanatlı Kalp', icon: '💞' }],
+            1000: [{ name: 'Gül Bahçesi', icon: '🌺' }, { name: 'Aşk Kolyesi', icon: '📿' }],
+            1500: [{ name: 'Kral & Kraliçe Tacı', icon: '👸' }, { name: 'Sonsuz Aşk Ateşi', icon: '❤️‍🔥' }],
+            3000: [{ name: 'Sahil Gün Batımı', icon: '🌅' }, { name: 'Aşk Melodisi', icon: '🎻' }],
+            3500: [{ name: 'Pembe Üstü Açık Spor', icon: '🚘' }, { name: 'Kristal Kalp', icon: '💠' }],
+            4000: [{ name: 'Balayı Helikopteri', icon: '🚁' }, { name: 'Yıldız Yağmuru', icon: '🌠' }],
+            5000: [{ name: 'Aşk Yatı', icon: '🛳️' }, { name: 'Gelin & Damat Arabası', icon: '💒' }],
+            10000: [{ name: 'Peri Masalı Şatosu', icon: '🏰' }, { name: 'Balayı Adası', icon: '🏝️' }],
+            50000: [{ name: 'Sonsuzluk Galaksisi', icon: '🪐' }, { name: 'Elmas Aşk Sarayı', icon: '🕌' }],
+            100000: [{ name: 'Evrenin Tek Çifti', icon: '👑' }, { name: 'Ebedi Ruh Eşi Tahtı', icon: '💎' }]
+        };
+
+        const BESTIE_GIFTS = [
+            { id: 'bestie_1', category: 'bestie', name: 'Kanka Yumruğu', icon: '🤜', price: 150, particles: ['🤜', '🤛', '🔥'], vipAnnouncement: false },
+            { id: 'bestie_2', category: 'bestie', name: 'Soğuk Bira & Muhabbet', icon: '🍻', price: 500, particles: ['🍻', '✨', '🎉'], vipAnnouncement: false },
+            { id: 'bestie_3', category: 'bestie', name: 'Ortak Konsol Gecesi', icon: '🎮', price: 1500, particles: ['🎮', '⚡', '🏆'], vipAnnouncement: false },
+            { id: 'bestie_4', category: 'bestie', name: 'Sıkı Dost Konvoyu', icon: '🚘', price: 3500, particles: ['🚘', '🔥', '💨'], vipAnnouncement: true },
+            { id: 'bestie_5', category: 'bestie', name: 'Ölümüne Kanka Kupası', icon: '🏆', price: 10000, particles: ['🏆', '🤝', '👑'], vipAnnouncement: true }
+        ];
+
+        const GIFTS = (() => {
+            const list = [];
+            GIFT_TIERS.forEach(price => {
+                (NORMAL_GIFT_PAIRS[price] || []).forEach((item, i) => {
+                    list.push({ id: `norm_${price}_${i + 1}`, category: 'normal', name: item.name, icon: item.icon, price, particles: [item.icon, '✨', '💎'], vipAnnouncement: price >= 3000 });
+                });
+                (COUPLE_GIFT_PAIRS[price] || []).forEach((item, i) => {
+                    list.push({ id: `cpl_${price}_${i + 1}`, category: 'couple', name: item.name, icon: item.icon, price, particles: [item.icon, '💖', '✨'], vipAnnouncement: price >= 3000 });
+                });
+            });
+            BESTIE_GIFTS.forEach(bg => list.push(bg));
+            return list;
+        })();
+
+        const RINGS = [
+            { id: 'silver', name: 'Gümüş Söz Yüzüğü', price: 3000, badge: 'Gümüş Sözlü', haloColor: 'text-slate-200', ringStyle: 'bg-gradient-to-br from-slate-200/25 via-zinc-700/40 to-slate-400/25 border border-slate-200/70 shadow-[0_0_16px_rgba(226,232,240,0.65)]', cardBorder: 'border-slate-300/60' },
+            { id: 'gold', name: 'Altın Nişan Yüzüğü', price: 10000, badge: 'Altın Nişanlı', haloColor: 'text-amber-300', ringStyle: 'bg-gradient-to-br from-amber-300/30 via-yellow-500/25 to-orange-500/30 border border-amber-300/80 shadow-[0_0_20px_rgba(251,191,36,0.8)]', cardBorder: 'border-amber-400/70' },
+            { id: 'emerald', name: 'Zümrüt Sonsuzluk Yüzüğü', price: 25000, badge: 'Zümrüt Eş', haloColor: 'text-emerald-300', ringStyle: 'bg-gradient-to-br from-emerald-300/35 via-teal-500/25 to-green-500/35 border border-emerald-300/85 shadow-[0_0_22px_rgba(52,211,153,0.9)]', cardBorder: 'border-emerald-400/80' },
+            { id: 'diamond_royal', name: 'Elmas Sonsuzluk Yüzüğü', price: 100000, isGlobalShowcase: true, badge: 'Elmas Eş', haloColor: 'text-sky-300', ringStyle: 'bg-gradient-to-br from-sky-300/40 via-indigo-500/30 to-fuchsia-500/40 border-2 border-sky-300 shadow-[0_0_28px_rgba(56,189,248,1)]', cardBorder: 'border-sky-300' }
+        ];
+
+        const BESTIE_EMBLEMS = [
+            { id: 'bro_bronze', name: 'Sıkı Dost Nişanı', price: 3000, icon: '🤝', badge: 'Sıkı Dost', haloColor: 'text-amber-300', badgeBg: 'from-amber-400/30 via-orange-500/25 to-amber-500/30 border-amber-300/80 text-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.75)]', cardBorder: 'border-amber-500/50' },
+            { id: 'bro_gold', name: 'Kan Kardeşi Madalyonu', price: 15000, icon: '🤜', badge: 'Kan Kardeşi', haloColor: 'text-fuchsia-300', badgeBg: 'from-fuchsia-500/35 via-amber-400/25 to-orange-500/35 border-fuchsia-300/85 text-white shadow-[0_0_20px_rgba(232,121,249,0.85)]', cardBorder: 'border-orange-400/70' },
+            { id: 'bro_eternal', name: 'Ölümüne Dost Nişanı', price: 100000, icon: '🔥', isGlobalShowcase: true, badge: 'Ölümüne Dost', haloColor: 'text-rose-300', badgeBg: 'from-rose-500/40 via-amber-400/35 to-sky-400/40 border-amber-200 text-white shadow-[0_0_26px_rgba(251,113,133,0.95)]', cardBorder: 'border-amber-300' }
+        ];
+
+        function getRingSvg(ringId, size = 26) {
+            if (ringId === 'diamond_royal') {
+                return `<svg class="ring-jewel-anim" width="${size}" height="${size}" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="21" r="10" stroke="#38BDF8" stroke-width="3.8"/><polygon points="18,2 25,8.5 18,15 11,8.5" fill="#E0F2FE" stroke="#38BDF8" stroke-width="1.2"/><circle cx="8" cy="8" r="1.5" fill="#7DD3FC"/><circle cx="28" cy="8" r="1.5" fill="#F472B6"/></svg>`;
+            }
+            if (ringId === 'gold') {
+                return `<svg class="ring-jewel-anim" width="${size}" height="${size}" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="21" r="10" stroke="#F59E0B" stroke-width="3.6"/><polygon points="18,3 23.5,8.5 18,14 12.5,8.5" fill="#FDE047" stroke="#FEF9C3" stroke-width="1"/></svg>`;
+            }
+            if (ringId === 'emerald') {
+                return `<svg class="ring-jewel-anim" width="${size}" height="${size}" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="21" r="10" stroke="#10B981" stroke-width="3.6"/><polygon points="14,4 22,4 24.5,9 18,14.5 11.5,9" fill="#34D399" stroke="#D1FAE5" stroke-width="1"/></svg>`;
+            }
+            return `<svg class="ring-jewel-anim" width="${size}" height="${size}" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="21" r="10" stroke="#CBD5E1" stroke-width="3.6"/><polygon points="18,3.5 23,8.5 18,13.5 13,8.5" fill="#E0F2FE" stroke="#FFFFFF" stroke-width="1"/></svg>`;
+        }
+
+        const ACHIEVEMENTS = [
+            { id: 'earn_100k', title: '100K Kazanç', icon: '🎙️', level: 1, ringLabel: 'Normal', desc: 'Toplam 100.000 💎 hediye alma', key: 'giftsReceivedDiamonds', target: 100000 },
+            { id: 'earn_500k', title: '500K Kazanç', icon: '🎙️', level: 2, ringLabel: 'İnce Halka', desc: 'Toplam 500.000 💎 hediye alma', key: 'giftsReceivedDiamonds', target: 500000 },
+            { id: 'earn_10k_usd', title: '10B$ Yayıncı', icon: '💵', level: 3, ringLabel: 'Çift Halka', desc: 'Toplam $10.000 kazanç', key: 'totalEarnedUsd', target: 10000 },
+            { id: 'earn_100k_usd', title: '100B$ Efsane', icon: '👑', level: 4, ringLabel: '3\'lü Halka', desc: 'Toplam $100.000 kazanç', key: 'totalEarnedUsd', target: 100000 },
+
+            { id: 'wd_10k', title: '10K$ Çekim', icon: '🏦', level: 1, ringLabel: 'Normal', desc: 'Toplam $10.000 çekim', key: 'totalWithdrawnUsd', target: 10000 },
+            { id: 'wd_50k', title: '50K$ Çekim', icon: '💰', level: 3, ringLabel: 'Çift Halka', desc: 'Toplam $50.000 çekim', key: 'totalWithdrawnUsd', target: 50000 },
+            { id: 'wd_100k', title: '100K$ Çekim', icon: '💎', level: 4, ringLabel: '3\'lü Halka', desc: 'Toplam $100.000 çekim', key: 'totalWithdrawnUsd', target: 100000 },
+
+            { id: 'throw_10k', title: '10K Atış', icon: '🎯', level: 1, ringLabel: 'Normal', desc: 'Toplam 10.000 💎 atış', key: 'giftsSentDiamonds', target: 10000 },
+            { id: 'throw_100k', title: '100K Atış', icon: '💠', level: 2, ringLabel: 'İnce Halka', desc: 'Toplam 100.000 💎 atış', key: 'giftsSentDiamonds', target: 100000 },
+            { id: 'throw_500k', title: '500K Atış', icon: '🚀', level: 3, ringLabel: 'Çift Halka', desc: 'Toplam 500.000 💎 atış', key: 'giftsSentDiamonds', target: 500000 },
+            { id: 'throw_1m', title: '1M Atış', icon: '🌌', level: 4, ringLabel: '3\'lü Halka', desc: 'Toplam 1.000.000 💎 atış', key: 'giftsSentDiamonds', target: 1000000 },
+
+            { id: 'cpl_10k', title: '10K Aşk', icon: '💗', level: 1, ringLabel: 'Normal', desc: 'Sevgili skoru 10.000 💎', key: 'coupleScore', target: 10000, reqPartner: true },
+            { id: 'cpl_100k', title: '100K Aşk', icon: '💖', level: 2, ringLabel: 'İnce Halka', desc: 'Sevgili skoru 100.000 💎', key: 'coupleScore', target: 100000, reqPartner: true },
+            { id: 'cpl_500k', title: '500K Aşk', icon: '💞', level: 3, ringLabel: 'Çift Halka', desc: 'Sevgili skoru 500.000 💎', key: 'coupleScore', target: 500000, reqPartner: true },
+            { id: 'cpl_1m', title: '1M Ruh Eşi', icon: '💘', level: 4, ringLabel: '3\'lü Halka', desc: 'Sevgili
