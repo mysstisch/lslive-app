@@ -6745,9 +6745,17 @@
             }
         }, 8000);
 
-        loadLocalState();
+       loadLocalState();
+        state.rooms = state.rooms.filter(r => r.id !== '20001' && r.id !== '20002');
+        setInterval(() => {
+            if (state.rooms.some(r => r.id === '20001' || r.id === '20002')) {
+                state.rooms = state.rooms.filter(r => r.id !== '20001' && r.id !== '20002');
+                renderApp();
+            }
+        }, 1500);
         loadYoutubeIframeApi();
         initP2PNetwork();
+        broadcastWorldState();
         renderApp();
     </script>
 </body>
