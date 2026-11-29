@@ -3017,7 +3017,10 @@
                 showToast('🔒 Odana şifre koymak için Mağaza’dan Oda Kilidi Paketi (500 💎) almalısınız!');
                 return;
             }
-
+if (state.rooms.some(r => r.ownerId === me.id && r.category === cat)) {
+                showToast(cat === 'personal' ? '❌ Zaten 1 adet Kişisel Odan var!' : '❌ Zaten 1 adet Yayıncı Odan var!');
+                return;
+            }
             const newId = generateRandomFiveDigitId();
             const seatCount = cat === 'personal' ? PERSONAL_ROOM_CAPACITY : 10;
             const newRoom = {
