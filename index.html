@@ -2777,16 +2777,16 @@
                         ` : ''}
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2 pt-1">
-                        <button onclick="closeModal(); openGiftModal('${target.id}')" class="py-2 rounded-xl bg-amber-500 text-zinc-950 font-black text-xs">🎁 Hediye Gönder</button>
-                        ${target.id !== me.id ? (isFriend ? `
-                            <button onclick="closeModal(); switchTab('social'); state.activeDmUserId='${target.id}'; renderApp();" class="py-2 rounded-xl bg-zinc-800 text-white font-black text-xs">💬 Mesaj At</button>
-                        ` : `
-                            <button onclick="closeModal(); sendFriendRequestToUser('${target.id}')" class="py-2 rounded-xl bg-emerald-500 text-zinc-950 font-black text-xs">➕ Arkadaş Ekle</button>
-                        `) : `
-                            <button onclick="closeModal(); openRoomWardrobeModal('frames')" class="py-2 rounded-xl bg-purple-500/25 border border-purple-400/50 text-purple-200 font-black text-xs">🎭 Tak / Çıkar</button>
-                        `}
-                    </div>
+                  <div class="grid grid-cols-2 gap-2 pt-1">
+                     <button onclick="closeModal(); openGiftModal('${target.id}')" class="py-2 rounded-xl bg-amber-500 text-zinc-950 font-black text-xs">🎁 Hediye Gönder</button>
+                     ${target.id !== me.id ? (isFriend ? `
+                         <button onclick="closeModal(); switchTab('social'); state.activeDmUserId='${target.id}'; renderApp();" class="py-2 rounded-xl bg-zinc-800 text-white font-black text-xs">💬 Mesaj At</button>
+                     ` : `
+                         <button onclick="closeModal(); sendFriendRequestToUser('${target.id}')" class="py-2 rounded-xl bg-emerald-500 text-zinc-950 font-black text-xs">➕ Arkadaş Ekle</button>
+                     `) : `
+                         <button onclick="closeModal(); openRoomWardrobeModal('frames')" class="py-2 rounded-xl bg-purple-500/25 border border-purple-400/50 text-purple-200 font-black text-xs">🎭 Tak / Çıkar</button>
+                     `}
+                 </div>
 
                     ${room && target.id !== me.id && (amOwner || amAdmin) ? `
                         <div class="pt-2 border-t border-zinc-800 space-y-1.5 text-left">
@@ -2817,7 +2817,14 @@
                 </div>
             `);
         }
-
+function clearRoomChat() {
+         const room = state.rooms.find(r => r.id === state.currentRoomId);
+         if (!room || !isRoomAdmin(room, state.currentUser?.id)) return;
+         room.messages = [];
+         if (typeof broadcastOrderState === 'function') broadcastOrderState();
+         showToast('🧹 Oda sohbeti temizlendi.');
+         renderApp();
+     }
         function toggleRoomAdminStatus(targetUserId) {
             recordRoomActivity();
             const room = state.rooms.find(r => r.id === state.currentRoomId);
