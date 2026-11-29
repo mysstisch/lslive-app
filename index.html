@@ -5428,15 +5428,13 @@
             `;
         }
 
-        function renderRoomsList() {
+       function renderRoomsList() {
             const me = state.currentUser;
             const followedIds = state.favoriteRooms[me.id] || [];
             const filtered = state.rooms.filter(r => {
-                const activeCount = getRoomActiveUsers(r).length;
                 if (state.roomCategoryFilter === 'followed') return followedIds.includes(r.id);
                 if (state.roomCategoryFilter === 'personal') return r.category === 'personal' && (r.ownerId === me.id || isInfiniteEconomy(me));
-                if (state.roomCategoryFilter === 'waiting') return r.category === 'streamer' && activeCount === 0;
-                return r.category === 'streamer' && activeCount > 0;
+                return r.category === 'streamer';
             });
 
             return `
@@ -5460,8 +5458,7 @@
                         ${[
                             { id: 'all', label: 'Tümü' },
                             { id: 'personal', label: 'Kişisel' },
-                            { id: 'followed', label: 'Takip Edilen' },
-                            { id: 'waiting', label: 'Bekleyen Odalar' }
+                            { id: 'followed', label: 'Takip Edilen' }
                         ].map(f => `
                             <button onclick="state.roomCategoryFilter='${f.id}'; renderApp()" class="px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap ${state.roomCategoryFilter === f.id ? 'bg-amber-500 text-zinc-950' : 'bg-zinc-900 text-zinc-400 border border-zinc-800'}">
                                 ${f.label}
