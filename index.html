@@ -1,10 +1,12 @@
 <style>
+  html {
+    font-size: 19px !important;
+  }
   html, body {
     margin: 0 !important;
     padding: 0 !important;
     background: #0b0b10 !important;
   }
-  /* Sadece en dış kılıfı ve sahte telefon çerçevesini kaldırır, içerideki kartlara dokunmaz */
   body > div:first-of-type {
     width: 100% !important;
     max-width: 100% !important;
@@ -16,13 +18,17 @@
   }
 </style>
 <script>
-  window.addEventListener('DOMContentLoaded', () => {
-    document.querySelectorAll('div, header').forEach(el => {
-      if (el.innerText && el.innerText.includes('IFRUIT') && el.offsetHeight < 70) {
-        el.style.display = 'none';
+  // Sayfa sonradan çizilse bile IFRUIT 5G / saat çubuğunu sürekli kontrol edip gizler
+  const hideFakeStatusBar = () => {
+    document.querySelectorAll('div, header, nav, section').forEach(el => {
+      const txt = (el.innerText || '').toUpperCase();
+      if ((txt.includes('IFRUIT') || txt.includes('LTE')) && el.offsetHeight > 0 && el.offsetHeight < 75) {
+        el.style.setProperty('display', 'none', 'important');
       }
     });
-  });
+  };
+  setInterval(hideFakeStatusBar, 300);
+  window.addEventListener('load', hideFakeStatusBar);
 </script>
 <!DOCTYPE html>
 <html lang="tr" class="dark">
