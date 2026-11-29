@@ -1,3 +1,37 @@
+<style>
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #0b0b10 !important;
+  }
+  body > div:first-of-type {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+</style>
+<script>
+  function hideAlbumAndFileButtons() {
+    document.querySelectorAll('input[type="file"]').forEach(el => {
+      const parentLabel = el.closest('label, button');
+      if (parentLabel) parentLabel.style.display = 'none';
+      else el.style.display = 'none';
+    });
+    document.querySelectorAll('button, label').forEach(btn => {
+      const txt = (btn.innerText || '').toLowerCase();
+      if (txt.includes('galeriden seç') || txt.includes('albümden seç') || txt.includes('dosya seç')) {
+        btn.style.display = 'none';
+      }
+    });
+  }
+  setInterval(hideAlbumAndFileButtons, 500);
+</script>
 <!DOCTYPE html>
 <html lang="tr" class="dark">
 <head>
