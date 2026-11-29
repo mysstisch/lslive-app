@@ -1,3 +1,35 @@
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    background: #0b0b10 !important;
+    overflow-x: hidden !important;
+  }
+  /* Dış telefon çerçevesini, kılıfı ve ortalamayı sıfırlar */
+  body > div, #root, #app, .phone-frame, .phone-container, .mockup, .device, [class*="phone"], [class*="frame"], [class*="container"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 100vh !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+</style>
+<script>
+  window.addEventListener('DOMContentLoaded', () => {
+    // İçteki sahte IFRUIT 5G / saat çubuğunu ve çentiği otomatik gizler
+    document.querySelectorAll('div, header').forEach(el => {
+      if (el.innerText && (el.innerText.includes('IFRUIT') || el.innerText.includes('5G')) && el.offsetHeight < 65) {
+        el.style.display = 'none';
+      }
+    });
+  });
+</script>
 <!DOCTYPE html>
 <html lang="tr" class="dark">
 <head>
