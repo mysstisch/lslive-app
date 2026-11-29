@@ -3454,6 +3454,14 @@ if (state.rooms.some(r => r.ownerId === me.id && r.category === cat)) {
             if (seat.userId === state.currentUser.id) {
                 seat.userId = null;
                 seat.muted = false;
+              if (room.music && (room.music.startedBy === state.currentUser.id || !room.seats.some(s => s.userId))) {
+        room.music.playing = false;
+        room.music.queue = [];
+        room.music.currentIndex = 0;
+        if (state.ytPlayer && typeof state.ytPlayer.stopVideo === 'function') {
+            try { state.ytPlayer.stopVideo(); } catch (e) {}
+        }
+    }
                 broadcastWorldState();
                 showToast('🎤 Mikrofon koltuğundan indiniz.');
                 renderApp();
