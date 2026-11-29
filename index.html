@@ -3897,7 +3897,7 @@ if (state.rooms.some(r => r.ownerId === me.id && r.category === cat)) {
         function canManageRoomMusic(room) {
             if (!room || !state.currentUser) return false;
             const isOnMic = room.seats.some(s => s.userId === state.currentUser.id);
-            return isOnMic || isRoomAdmin(room, state.currentUser.id);
+            return isOnMic;
         }
 
         function toggleMusicPlay() {
