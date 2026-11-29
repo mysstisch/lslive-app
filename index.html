@@ -1,32 +1,14 @@
 <style>
-  html, body {
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #0b0b10 !important;
-  }
-  body > div:first-of-type {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-height: 100vh !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-  }
-  .text-\[8px\], .text-\[9px\], .text-\[10px\] {
-    font-size: 12px !important;
-    line-height: 1.35 !important;
-  }
-  .text-\[11px\], .text-xs {
-    font-size: 13.5px !important;
-    line-height: 1.4 !important;
-  }
-  .text-sm {
-    font-size: 15.5px !important;
-  }
-  .text-zinc-400, .text-zinc-500 {
-    color: #e4e4e7 !important;
+/* Üstteki pil/saat durum çubuğu, çentik (notch) ve alttaki iPhone Home çubuğunu gizler */
+  body > div:first-of-type > div:first-child:has(svg),
+  div[class*="notch"],
+  div[class*="status"],
+  .w-32.h-1.bg-white,
+  .w-36.h-1.bg-white,
+  .w-32.h-1\.5.bg-white,
+  .w-36.h-1\.5.bg-white,
+  div[class*="home-indicator"] {
+    display: none !important;
   }
 </style>
 <script>
