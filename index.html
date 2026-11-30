@@ -235,14 +235,6 @@
         }
         .combo-gift-pill { animation: comboSlideIn 3.8s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
-        @keyframes carZoomIn {
-            0% { transform: translate(60px, 40px) scale(0.5) rotate(-8deg); opacity: 0; }
-            25% { transform: translate(0, 0) scale(1.06) rotate(0deg); opacity: 1; }
-            80% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
-            100% { transform: translate(-40px, -20px) scale(0.85); opacity: 0; }
-        }
-        .hero-gift-vehicle { animation: carZoomIn 3.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-
         @keyframes roomWaveShift {
             0% { background-position: 0% 50%; }
             50% { background-position: 100% 50%; }
@@ -295,12 +287,6 @@
         }
         .float-particle { animation: floatParticle 2.2s ease-out forwards; }
 
-        @keyframes heartSparklePulse {
-            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px currentColor); }
-            50% { transform: scale(1.16); filter: drop-shadow(0 0 11px currentColor); }
-        }
-        .heart-rank-badge { animation: heartSparklePulse 1.5s infinite ease-in-out; }
-
         @keyframes frameOrnamentFloat {
             0%, 100% { transform: scale(1) rotate(0deg); filter: brightness(1.05); }
             50% { transform: scale(1.04) rotate(2deg); filter: brightness(1.25); }
@@ -320,18 +306,14 @@
             0% { transform: scale(0.35); opacity: 0.95; }
             100% { transform: scale(2.8); opacity: 0; }
         }
-        .gift-shockwave-ring {
-            animation: giftShockwave 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
+        .gift-shockwave-ring { animation: giftShockwave 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
         @keyframes giftHaloSpin {
             0% { transform: rotate(0deg) scale(0.85); opacity: 0; }
             25% { opacity: 0.95; }
             85% { opacity: 0.85; }
             100% { transform: rotate(360deg) scale(1.1); opacity: 0; }
         }
-        .gift-stage-halo {
-            animation: giftHaloSpin 3.2s ease-out forwards;
-        }
+        .gift-stage-halo { animation: giftHaloSpin 3.2s ease-out forwards; }
         @keyframes giftCenterPop {
             0% { transform: scale(0.25) translateY(25px); opacity: 0; }
             18% { transform: scale(1.15) translateY(-6px); opacity: 1; }
@@ -339,9 +321,7 @@
             82% { transform: scale(1.03) translateY(-4px); opacity: 1; }
             100% { transform: scale(0.8) translateY(-28px); opacity: 0; }
         }
-        .gift-center-stage {
-            animation: giftCenterPop 3.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
+        .gift-center-stage { animation: giftCenterPop 3.3s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
         @keyframes fwRocketRise {
             0% { transform: translateY(80px) scale(0.8); opacity: 0; }
             35% { opacity: 1; }
@@ -430,6 +410,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h1 class="font-black text-sm tracking-tight bg-gradient-to-r from-sky-300 via-cyan-300 to-emerald-300 bg-clip-text text-transparent leading-tight">LSLive</h1>
+                        <span id="liveSyncDot" title="Firebase RTDB Canlı Senkronizasyon Aktif" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                     </div>
                     <p id="headerUserSubtitle" class="text-[9.5px] text-zinc-400 truncate leading-tight">Canlı Sohbet Uygulaması</p>
                 </div>
@@ -538,7 +519,7 @@
         const CUSTOM_ROOM_ID_PRICE = 50000;
         const ROOM_SEAT_COUNT = 6;
         const PERSONAL_ROOM_CAPACITY = 6;
-        const PRESENCE_TIMEOUT_MS = 35 * 1000;
+        const PRESENCE_TIMEOUT_MS = 45 * 1000;
         const AVATAR_OPTIONS = ['🕶️', '🎧', '🏎️', '💃', '🔥', '🎩', '💎', '👑', '🎤', '🦊', '🐺', '🦋', '🌹', '⚡', '🎭', '🍸'];
 
         function getRoomCommissionRates(room) {
@@ -1053,6 +1034,7 @@
             if (!me) return;
             me.isOnline = Boolean(onlineStatus);
             me.lastSeenAt = onlineStatus ? Date.now() : 0;
+            pushSingleUserToFirebase(me);
             if (broadcastNow) {
                 broadcastWorldState();
             }
@@ -1254,14 +1236,14 @@
             ]
         };
 
-        const STORAGE_KEY = 'lslive_prod_live_v25';
+        const STORAGE_KEY = 'lslive_prod_live_v28';
         const FIREBASE_RTDB_URL = 'https://lslive-8fee7-default-rtdb.firebaseio.com';
         const GUN_RELAYS = [
             'https://gun-manhattan.herokuapp.com/gun',
             'https://peer.wallie.io/gun',
             'https://gundb-relay-mlccl.ondigitalocean.app/gun'
         ];
-        const WORLD_CHANNEL_ID = 'lslive_24_7_prod_world_v27_live';
+        const WORLD_CHANNEL_ID = 'lslive_24_7_prod_world_v28_live';
         let gunRoot = null;
         let gunNode = null;
         let broadcastChan = null;
@@ -1392,28 +1374,159 @@
             ensureFounderDefaults();
         }
 
+        // Kullanıcı bazlı bağımsız Firebase RTDB yazma (üzerine yazma çakışmasını önler)
+        function pushSingleUserToFirebase(userObj) {
+            if (!FIREBASE_RTDB_URL || !userObj || !userObj.id) return;
+            try {
+                fetch(`${FIREBASE_RTDB_URL}/lslive_users/${userObj.id}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ...userObj,
+                        _syncedAt: Date.now()
+                    }),
+                    keepalive: true
+                }).catch(() => {});
+            } catch (e) {}
+        }
+
+        // Özel mesaj (DM) düğümünü bağımsız Firebase RTDB yoluna yaz
+        function pushDmMessageToFirebase(dmKey, msgObj) {
+            if (!FIREBASE_RTDB_URL || !dmKey || !msgObj || !msgObj.id) return;
+            try {
+                fetch(`${FIREBASE_RTDB_URL}/lslive_dms/${dmKey}/${msgObj.id}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(msgObj)
+                }).catch(() => {});
+            } catch (e) {}
+        }
+
+        // Oda mesajını bağımsız Firebase RTDB yoluna yaz
+        function pushRoomMessageToFirebase(roomId, msgObj) {
+            if (!FIREBASE_RTDB_URL || !roomId || !msgObj || !msgObj.id) return;
+            try {
+                fetch(`${FIREBASE_RTDB_URL}/lslive_rooms/${roomId}/messages/${msgObj.id}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(msgObj)
+                }).catch(() => {});
+            } catch (e) {}
+        }
+
+        function mergeUsersSafely(remoteUsersMapOrArray) {
+            if (!remoteUsersMapOrArray) return false;
+            const list = Array.isArray(remoteUsersMapOrArray)
+                ? remoteUsersMapOrArray
+                : Object.values(remoteUsersMapOrArray).filter(Boolean);
+            if (!list.length) return false;
+
+            let changed = false;
+            const byId = new Map(state.users.map(u => [u.id, u]));
+
+            list.forEach(ru => {
+                if (!ru || !ru.id) return;
+                if (state.currentUser && ru.id === state.currentUser.id) {
+                    const localMe = byId.get(ru.id);
+                    if (localMe) {
+                        localMe.isOnline = true;
+                        localMe.lastSeenAt = Date.now();
+                    }
+                    return;
+                }
+                const existing = byId.get(ru.id);
+                if (!existing) {
+                    byId.set(ru.id, ru);
+                    changed = true;
+                } else {
+                    const remoteTs = ru._syncedAt || ru.lastSeenAt || 0;
+                    const localTs = existing._syncedAt || existing.lastSeenAt || 0;
+                    if (remoteTs >= localTs || ru.isOnline !== existing.isOnline) {
+                        byId.set(ru.id, { ...existing, ...ru });
+                        changed = true;
+                    }
+                }
+            });
+
+            if (changed) {
+                state.users = Array.from(byId.values());
+            }
+            return changed;
+        }
+
+        function mergeDmThreadsSafely(remoteDmsObj) {
+            if (!remoteDmsObj || typeof remoteDmsObj !== 'object') return false;
+            let changed = false;
+            Object.entries(remoteDmsObj).forEach(([dmKey, msgsMap]) => {
+                if (!msgsMap || typeof msgsMap !== 'object') return;
+                const incomingList = Array.isArray(msgsMap) ? msgsMap : Object.values(msgsMap).filter(Boolean);
+                if (!incomingList.length) return;
+                const existingList = state.dmThreads[dmKey] || [];
+                const seenIds = new Set(existingList.map(m => m.id));
+                let added = false;
+                incomingList.forEach(m => {
+                    if (m && m.id && !seenIds.has(m.id)) {
+                        existingList.push(m);
+                        seenIds.add(m.id);
+                        added = true;
+                        if (state.currentUser && m.senderId !== state.currentUser.id && state.activeDmUserId !== m.senderId) {
+                            state.unreadDmCounts[m.senderId] = (state.unreadDmCounts[m.senderId] || 0) + 1;
+                        }
+                    }
+                });
+                if (added) {
+                    existingList.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+                    state.dmThreads[dmKey] = existingList;
+                    changed = true;
+                }
+            });
+            return changed;
+        }
+
+        function mergeRoomMessagesSafely(remoteRoomsObj) {
+            if (!remoteRoomsObj || typeof remoteRoomsObj !== 'object') return false;
+            let changed = false;
+            Object.entries(remoteRoomsObj).forEach(([roomId, rData]) => {
+                if (!rData || !rData.messages) return;
+                const room = state.rooms.find(r => r.id === roomId);
+                if (!room) return;
+                const incomingList = Array.isArray(rData.messages) ? rData.messages : Object.values(rData.messages).filter(Boolean);
+                const seenIds = new Set((room.messages || []).map(m => m.id));
+                incomingList.forEach(m => {
+                    if (m && m.id && !seenIds.has(m.id)) {
+                        room.messages.push(m);
+                        seenIds.add(m.id);
+                        changed = true;
+                    }
+                });
+            });
+            return changed;
+        }
+
         function applyIncomingWorldSnapshot(snap, updatedAt) {
             if (!snap || !updatedAt || updatedAt <= lastSyncTimestamp) return;
             lastSyncTimestamp = updatedAt;
             if (Array.isArray(snap.users) && snap.users.length) {
-                const mergedUsers = [...snap.users];
-                if (state.currentUser) {
-                    const localMe = state.users.find(u => u.id === state.currentUser.id);
-                    const remoteIdx = mergedUsers.findIndex(u => u.id === state.currentUser.id);
-                    if (localMe) {
-                        if (remoteIdx === -1) mergedUsers.push(localMe);
-                        else {
-                            mergedUsers[remoteIdx] = {
-                                ...mergedUsers[remoteIdx],
-                                isOnline: true,
-                                lastSeenAt: Date.now()
-                            };
-                        }
-                    }
-                }
-                state.users = mergedUsers;
+                mergeUsersSafely(snap.users);
             }
-            if (Array.isArray(snap.rooms) && snap.rooms.length) state.rooms = snap.rooms;
+            if (Array.isArray(snap.rooms) && snap.rooms.length) {
+                snap.rooms.forEach(remRoom => {
+                    const locRoom = state.rooms.find(r => r.id === remRoom.id);
+                    if (!locRoom) {
+                        state.rooms.push(remRoom);
+                    } else {
+                        const existingMsgIds = new Set((locRoom.messages || []).map(m => m.id));
+                        const mergedMsgs = [...(locRoom.messages || [])];
+                        (remRoom.messages || []).forEach(m => {
+                            if (m && m.id && !existingMsgIds.has(m.id)) {
+                                mergedMsgs.push(m);
+                                existingMsgIds.add(m.id);
+                            }
+                        });
+                        Object.assign(locRoom, remRoom, { messages: mergedMsgs });
+                    }
+                });
+            }
             if (Array.isArray(snap.posts)) state.posts = snap.posts;
             if (Array.isArray(snap.ads)) state.ads = snap.ads;
             if (snap.friends) state.friends = snap.friends;
@@ -1421,7 +1534,7 @@
             if (snap.friendRequests) state.friendRequests = snap.friendRequests;
             if (snap.partnerRequests) state.partnerRequests = snap.partnerRequests;
             if (snap.bestieRequests) state.bestieRequests = snap.bestieRequests;
-            if (snap.dmThreads) state.dmThreads = snap.dmThreads;
+            if (snap.dmThreads) mergeDmThreadsSafely(snap.dmThreads);
             if (snap.topupRequests) state.topupRequests = snap.topupRequests;
             if (Array.isArray(snap.vipTickerMessages) && snap.vipTickerMessages.length) state.vipTickerMessages = snap.vipTickerMessages;
             if (snap.unreadMentionsByUser) state.unreadMentionsByUser = snap.unreadMentionsByUser;
@@ -1432,7 +1545,11 @@
             ensureWeeklyPurchaseLogsReset();
             if (state.currentUser) {
                 const refreshed = state.users.find(u => u.id === state.currentUser.id);
-                if (refreshed) state.currentUser = refreshed;
+                if (refreshed) {
+                    refreshed.isOnline = true;
+                    refreshed.lastSeenAt = Date.now();
+                    state.currentUser = refreshed;
+                }
             }
             saveLocalState();
             renderApp();
@@ -1447,24 +1564,59 @@
         }
 
         async function pullFromFirebaseRtdb() {
-            if (!FIREBASE_RTDB_URL || firebaseIsWriting) return;
+            if (!FIREBASE_RTDB_URL) return;
             try {
-                const res = await fetch(`${FIREBASE_RTDB_URL}/lslive_world.json?t=${Date.now()}`, { cache: 'no-store' });
-                if (!res.ok) return;
-                const data = await res.json();
-                if (data && data.snapshot && data.updatedAt && data.updatedAt > lastSyncTimestamp) {
-                    const snap = typeof data.snapshot === 'string' ? JSON.parse(data.snapshot) : data.snapshot;
-                    applyIncomingWorldSnapshot(snap, data.updatedAt);
-                } else if (!data && state.users && state.users.length) {
-                    pushToFirebaseRtdb(true);
+                const [worldRes, usersRes, dmsRes, roomsRes] = await Promise.all([
+                    fetch(`${FIREBASE_RTDB_URL}/lslive_world.json?t=${Date.now()}`, { cache: 'no-store' }),
+                    fetch(`${FIREBASE_RTDB_URL}/lslive_users.json?t=${Date.now()}`, { cache: 'no-store' }),
+                    fetch(`${FIREBASE_RTDB_URL}/lslive_dms.json?t=${Date.now()}`, { cache: 'no-store' }),
+                    fetch(`${FIREBASE_RTDB_URL}/lslive_rooms.json?t=${Date.now()}`, { cache: 'no-store' })
+                ]);
+
+                let uiNeedsRefresh = false;
+
+                if (worldRes.ok) {
+                    const data = await worldRes.json();
+                    if (data && data.snapshot && data.updatedAt && data.updatedAt > lastSyncTimestamp) {
+                        const snap = typeof data.snapshot === 'string' ? JSON.parse(data.snapshot) : data.snapshot;
+                        applyIncomingWorldSnapshot(snap, data.updatedAt);
+                    } else if (!data && state.users && state.users.length) {
+                        pushToFirebaseRtdb(true);
+                    }
+                }
+
+                if (usersRes.ok) {
+                    const usersMap = await usersRes.json();
+                    if (mergeUsersSafely(usersMap)) uiNeedsRefresh = true;
+                }
+
+                if (dmsRes.ok) {
+                    const dmsMap = await dmsRes.json();
+                    if (mergeDmThreadsSafely(dmsMap)) uiNeedsRefresh = true;
+                }
+
+                if (roomsRes.ok) {
+                    const roomsMap = await roomsRes.json();
+                    if (mergeRoomMessagesSafely(roomsMap)) uiNeedsRefresh = true;
+                }
+
+                if (uiNeedsRefresh) {
+                    ensureFounderDefaults();
+                    saveLocalState();
+                    renderApp();
                 }
             } catch (e) {}
         }
 
         function pushToFirebaseRtdb(immediate = false) {
             if (!FIREBASE_RTDB_URL) return;
+            if (state.currentUser) {
+                const me = getUser(state.currentUser.id);
+                if (me) pushSingleUserToFirebase(me);
+            }
             clearTimeout(firebaseWriteTimer);
             firebaseWriteTimer = setTimeout(async () => {
+                if (firebaseIsWriting) return;
                 try {
                     firebaseIsWriting = true;
                     const payloadObj = {
@@ -1504,7 +1656,7 @@
         function initP2PNetwork() {
             try {
                 if ('BroadcastChannel' in window) {
-                    broadcastChan = new BroadcastChannel('lslive_realtime_sync_channel_v27');
+                    broadcastChan = new BroadcastChannel('lslive_realtime_sync_channel_v28');
                     broadcastChan.onmessage = (ev) => {
                         if (ev.data && ev.data.snapshot) {
                             applyIncomingWorldSnapshot(ev.data.snapshot, ev.data.updatedAt);
@@ -1527,7 +1679,7 @@
                 pullFromFirebaseRtdb();
                 setInterval(() => {
                     pullFromFirebaseRtdb();
-                }, 1500);
+                }, 1200);
             }
 
             try {
@@ -1708,11 +1860,13 @@
                 const room = state.rooms.find(r => r.id === state.currentRoomId);
                 const me = getUser(state.currentUser.id);
                 if (room) {
-                    room.messages.push({
+                    const afkMsg = {
                         id: 'afk_' + Date.now(),
                         system: true,
                         text: `💤 ${me.name} 10 dakika işlem yapmadığı (AFK) için odadan çıkarıldı.`
-                    });
+                    };
+                    room.messages.push(afkMsg);
+                    pushRoomMessageToFirebase(room.id, afkMsg);
                 }
                 leaveRoom(true);
                 showToast('💤 10 dk işlem yapmadığınız (AFK) için odadan çıkarıldınız. Tekrar giriş yapabilirsiniz.');
@@ -1746,6 +1900,7 @@
             if (me) {
                 me.isOnline = false;
                 me.lastSeenAt = 0;
+                pushSingleUserToFirebase(me);
             }
             if (state.currentRoomId) {
                 const room = state.rooms.find(r => r.id === state.currentRoomId);
@@ -1778,11 +1933,13 @@
                 const intervalMs = (Number(room.botConfig.intervalMinutes) || 10) * 60 * 1000;
                 if (now - (room.botConfig.lastRunAt || 0) >= intervalMs) {
                     const idx = (room.botConfig.nextIndex || 0) % msgs.length;
-                    room.messages.push({
+                    const botMsgObj = {
                         id: 'bot_' + now + '_' + room.id,
                         botMsg: true,
                         text: msgs[idx]
-                    });
+                    };
+                    room.messages.push(botMsgObj);
+                    pushRoomMessageToFirebase(room.id, botMsgObj);
                     room.botConfig.lastRunAt = now;
                     room.botConfig.nextIndex = (idx + 1) % msgs.length;
                     changed = true;
@@ -1857,11 +2014,13 @@
                 if (seatedUsers.length > 0) {
                     const share = Math.floor(300 / seatedUsers.length);
                     seatedUsers.forEach(u => { u.diamonds = (u.diamonds || 0) + share; });
-                    room.messages.push({
+                    const rpMsg = {
                         id: 'rpkt_' + Date.now(),
                         system: true,
                         text: `🧧 KIRMIZI PAKET: ${me.name} sahneye 300 💎 bıraktı! Mikrofondaki ${seatedUsers.length} kişi kişi başı +${share} 💎 kaptı!`
-                    });
+                    };
+                    room.messages.push(rpMsg);
+                    pushRoomMessageToFirebase(room.id, rpMsg);
                 } else {
                     if (!isInfiniteEconomy(me)) me.diamonds += 300;
                     showToast('⚠️ Odada paylaşılacak başka konuşmacı yok!');
@@ -2046,11 +2205,13 @@
                     room.totalDiamondsReceived = (room.totalDiamondsReceived || 0) + roomGain;
                     room.topGifters = room.topGifters || {};
                     room.topGifters[me.id] = (room.topGifters[me.id] || 0) + ring.price;
-                    room.messages.push({
+                    const ringMsg = {
                         id: 'ring_room_' + Date.now(),
                         system: true,
                         text: `💍 ${me.name}, sevgilisi ${partner.name} ile ${ring.name} taktı ve odaya +${roomGain.toLocaleString('tr-TR')} 💎 katkı sağladı!`
-                    });
+                    };
+                    room.messages.push(ringMsg);
+                    pushRoomMessageToFirebase(room.id, ringMsg);
                 }
 
                 if (ring.isGlobalShowcase) {
@@ -2110,11 +2271,13 @@
                     room.totalDiamondsReceived = (room.totalDiamondsReceived || 0) + roomGain;
                     room.topGifters = room.topGifters || {};
                     room.topGifters[me.id] = (room.topGifters[me.id] || 0) + emb.price;
-                    room.messages.push({
+                    const broMsg = {
                         id: 'bro_room_' + Date.now(),
                         system: true,
                         text: `🤝 ${me.name} & ${bestie.name} ${emb.name} taktı ve odaya +${roomGain.toLocaleString('tr-TR')} 💎 katkı sağladı!`
-                    });
+                    };
+                    room.messages.push(broMsg);
+                    pushRoomMessageToFirebase(room.id, broMsg);
                 }
 
                 if (emb.isGlobalShowcase) {
@@ -2397,6 +2560,7 @@
                 }
                 state.currentUser = found;
                 updateCurrentUserPresence(true, true);
+                requestLiveGameBalanceFromPhone();
                 showToast(`✅ Hoş geldin ${found.name}!`);
                 renderApp();
                 checkAndShowDailyLoginModal();
@@ -2449,8 +2613,8 @@
                     vip: 0,
                     vipExpiresAt: 0,
                     diamonds: 1000,
-                    cash: 0,
-                    walletCash: 0,
+                    cash: 5000,
+                    walletCash: 1000,
                     streamerDiamonds: 0,
                     partnerId: null,
                     bestieId: null,
@@ -2478,6 +2642,7 @@
                 state.users.push(newUser);
                 state.currentUser = newUser;
                 updateCurrentUserPresence(true, true);
+                requestLiveGameBalanceFromPhone();
                 showToast(`🎉 Kayıt tamamlandı! ID: #${newId} • Kodun: ${codeVal}`);
                 renderApp();
                 checkAndShowDailyLoginModal();
@@ -3095,6 +3260,9 @@
             const room = state.rooms.find(r => r.id === state.currentRoomId);
             if (!room || !isRoomAdmin(room, state.currentUser?.id)) return;
             room.messages = [];
+            if (FIREBASE_RTDB_URL) {
+                fetch(`${FIREBASE_RTDB_URL}/lslive_rooms/${room.id}/messages.json`, { method: 'DELETE' }).catch(() => {});
+            }
             broadcastWorldState();
             showToast('🧹 Oda sohbeti temizlendi.');
             renderApp();
@@ -3160,11 +3328,13 @@
             room.seats.forEach(s => { if (s.userId === target.id) { s.userId = null; s.muted = false; } });
             stopRoomMusicIfNeeded(room, target.id);
             room.presentUsers = (room.presentUsers || []).filter(id => id !== target.id);
-            room.messages.push({
+            const kickMsg = {
                 id: 'kick_' + Date.now(),
                 system: true,
                 text: `⛔ ${target.name}, ${me.name} tarafından ${label} süreliğine odadan uzaklaştırıldı.`
-            });
+            };
+            room.messages.push(kickMsg);
+            pushRoomMessageToFirebase(room.id, kickMsg);
             closeModal();
             broadcastWorldState();
             showToast(`⛔ ${target.name} (${label}) odadan atıldı.`);
@@ -3186,11 +3356,13 @@
             room.seats.forEach(s => { if (s.userId === target.id) { s.userId = null; s.muted = false; } });
             stopRoomMusicIfNeeded(room, target.id);
             room.presentUsers = (room.presentUsers || []).filter(id => id !== target.id);
-            room.messages.push({
+            const blkMsg = {
                 id: 'blk_' + Date.now(),
                 system: true,
                 text: `🚫 ${target.name}, ${me.name} tarafından bu odadan komple engellendi.`
-            });
+            };
+            room.messages.push(blkMsg);
+            pushRoomMessageToFirebase(room.id, blkMsg);
             closeModal();
             broadcastWorldState();
             showToast(`🚫 ${target.name} odadan engellendi.`);
@@ -3283,12 +3455,14 @@
             if (!room) return;
             const key = getDmKey(me.id, friend.id);
             if (!state.dmThreads[key]) state.dmThreads[key] = [];
-            state.dmThreads[key].push({
-                id: 'inv_' + Date.now(),
+            const invMsg = {
+                id: 'inv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
                 senderId: me.id,
                 text: `🎙️ Seni "${room.title}" (#${room.id}) odasına davet ediyorum!`,
                 ts: Date.now()
-            });
+            };
+            state.dmThreads[key].push(invMsg);
+            pushDmMessageToFirebase(key, invMsg);
             broadcastWorldState();
             showToast(`📨 ${friend.name} kişisine oda daveti gönderildi!`);
         }
@@ -3457,14 +3631,16 @@
             room.listenersCount = Math.max((room.listenersCount || 0) + (wasAlreadyInThisRoom ? 0 : 1), room.presentUsers.length);
 
             if (!wasAlreadyInThisRoom) {
-                room.messages.push({
-                    id: 'vipin_' + Date.now(),
+                const joinMsgObj = {
+                    id: 'vipin_' + Date.now() + '_' + me.id,
                     vipJoin: true,
                     vipLevel: lvl,
                     userId: me.id,
                     userName: me.name,
                     avatar: me.avatar
-                });
+                };
+                room.messages.push(joinMsgObj);
+                pushRoomMessageToFirebase(room.id, joinMsgObj);
             }
 
             if (room.music && room.music.playing && room.music.queue.length) {
@@ -4102,7 +4278,9 @@
                 }
             });
 
-            room.messages.push({ id: 'msg_' + now, userId: state.currentUser.id, text });
+            const roomMsgObj = { id: 'msg_' + now + '_' + state.currentUser.id, userId: state.currentUser.id, text };
+            room.messages.push(roomMsgObj);
+            pushRoomMessageToFirebase(room.id, roomMsgObj);
             inp.value = '';
             const dd = document.getElementById('mentionDropdownBox');
             if (dd) dd.classList.add('hidden');
@@ -4115,7 +4293,9 @@
             const room = state.rooms.find(r => r.id === state.currentRoomId);
             if (!room) return;
             const val = rollSmartDice();
-            room.messages.push({ id: 'dice_' + Date.now(), system: true, text: `🎲 ${state.currentUser.name} zar attı: [ ${val} ]` });
+            const diceMsg = { id: 'dice_' + Date.now() + '_' + state.currentUser.id, system: true, text: `🎲 ${state.currentUser.name} zar attı: [ ${val} ]` };
+            room.messages.push(diceMsg);
+            pushRoomMessageToFirebase(room.id, diceMsg);
             broadcastWorldState();
             renderApp();
         }
@@ -4125,7 +4305,9 @@
             const room = state.rooms.find(r => r.id === state.currentRoomId);
             if (!room) return;
             const pick = rollSmartRps();
-            room.messages.push({ id: 'rps_' + Date.now(), system: true, text: `✌️ ${state.currentUser.name} Taş-Kağıt-Makas çekti: [ ${pick.icon} ${pick.label} ]` });
+            const rpsMsg = { id: 'rps_' + Date.now() + '_' + state.currentUser.id, system: true, text: `✌️ ${state.currentUser.name} Taş-Kağıt-Makas çekti: [ ${pick.icon} ${pick.label} ]` };
+            room.messages.push(rpsMsg);
+            pushRoomMessageToFirebase(room.id, rpsMsg);
             broadcastWorldState();
             renderApp();
         }
@@ -4545,7 +4727,10 @@
                 return;
             }
 
-            if (!isInfiniteEconomy(me)) me.diamonds -= totalCost;
+            if (!isInfiniteEconomy(me)) {
+                me.diamonds -= totalCost;
+                recordPurchaseLog(me.id, `🎁 ${gift.name}${quantity > 1 ? ' x' + quantity : ''}`, totalCost);
+            }
             me.stats = me.stats || {};
             ensureUserWeeklyAndVipState(me);
             me.stats.giftsSentDiamonds = (me.stats.giftsSentDiamonds || 0) + totalCost;
@@ -4602,7 +4787,9 @@
             const recNames = isMassSend ? 'Odadaki Kişilere' : recipients.map(r => r.name).join(', ');
             const qtyLabel = quantity > 1 ? ` x${quantity}` : '';
             if (room) {
-                room.messages.push({ id: 'gift_' + Date.now(), system: true, text: `🎁 ${me.name} ➔ ${recNames} ${gift.icon} ${gift.name}${qtyLabel} gönderdi!` });
+                const giftMsgObj = { id: 'gift_' + Date.now() + '_' + me.id, system: true, text: `🎁 ${me.name} ➔ ${recNames} ${gift.icon} ${gift.name}${qtyLabel} gönderdi!` };
+                room.messages.push(giftMsgObj);
+                pushRoomMessageToFirebase(room.id, giftMsgObj);
                 triggerComboGiftCard(me, recNames, gift, quantity);
             }
 
@@ -4653,7 +4840,7 @@
                 dj_mixer: `<svg class="w-80 h-64 drop-shadow-[0_0_25px_rgba(232,121,249,0.9)]" viewBox="0 0 320 240" fill="none"><circle cx="160" cy="65" r="22" fill="#f472b6"/><path d="M126 112 C126 90 194 90 194 112 Z" fill="#a855f7"/><rect x="138" y="55" width="44" height="10" rx="5" fill="#22d3ee"/><rect x="52" y="112" width="216" height="72" rx="14" fill="#18181b" stroke="#e879f9" stroke-width="3"/><circle cx="102" cy="148" r="24" fill="#27272a" stroke="#38bdf8" stroke-width="3" class="gift-stage-halo"/><circle cx="218" cy="148" r="24" fill="#27272a" stroke="#fbbf24" stroke-width="3" class="gift-stage-halo"/><rect x="144" y="130" width="32" height="36" rx="4" fill="#3f3f46"/><text x="44" y="66" font-size="24" class="fw-twinkle">🎵</text><text x="248" y="62" font-size="24" class="fw-twinkle">🎶</text><text x="148" y="34" font-size="22" class="fw-twinkle">⚡</text></svg>`,
                 gold_crown: `<svg class="w-72 h-64 drop-shadow-[0_0_30px_rgba(250,204,21,1)]" viewBox="0 0 280 240" fill="none"><defs><linearGradient id="gCr" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef9c3"/><stop offset="50%" stop-color="#facc15"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs><circle cx="140" cy="120" r="95" stroke="#fde047" stroke-width="2.5" stroke-dasharray="10 6" class="gift-stage-halo"/><polygon points="55,155 45,75 98,112 140,55 182,112 235,75 225,155" fill="url(#gCr)" stroke="#ffffff" stroke-width="3"/><rect x="55" y="155" width="170" height="22" rx="8" fill="#b45309" stroke="#fef08a" stroke-width="2"/><circle cx="140" cy="52" r="8" fill="#38bdf8"/><circle cx="45" cy="72" r="7" fill="#f43f5e"/><circle cx="235" cy="72" r="7" fill="#f43f5e"/></svg>`,
                 gold_bars: `<svg class="w-80 h-64 drop-shadow-[0_0_26px_rgba(251,191,36,0.95)]" viewBox="0 0 320 240" fill="none"><g class="anim-gold-rain"><polygon points="60,30 95,30 105,50 50,50" fill="#facc15" stroke="#fef9c3" stroke-width="2"/></g><g class="anim-gold-rain" style="animation-delay:0.4s"><polygon points="150,20 185,20 195,40 140,40" fill="#f59e0b" stroke="#fef9c3" stroke-width="2"/></g><g class="anim-gold-rain" style="animation-delay:0.8s"><polygon points="230,35 265,35 275,55 220,55" fill="#facc15" stroke="#fef9c3" stroke-width="2"/></g><polygon points="85,175 135,175 148,200 72,200" fill="#facc15" stroke="#fff" stroke-width="2"/><polygon points="175,175 225,175 238,200 162,200" fill="#facc15" stroke="#fff" stroke-width="2"/><polygon points="130,145 180,145 193,170 117,170" fill="#fde047" stroke="#fff" stroke-width="2.5"/></svg>`,
-                vip_heli: `<svg class="w-80 h-64 anim-wave drop-shadow-[0_0_24px_rgba(56,189,248,0.9)]" viewBox="0 0 320 240" fill="none"><line x1="70" y1="68" x2="250" y2="68" stroke="#e0f2fe" stroke-width="6" stroke-linecap="round" class="anim-rotor"/><line x1="160" y1="68" x2="160" y2="92" stroke="#94a3b8" stroke-width="6"/><ellipse cx="165" cy="122" rx="58" ry="32" fill="#0284c7" stroke="#38bdf8" stroke-width="3"/><path d="M108 118 L42 108 L42 126 L108 130 Z" fill="#0369a1"/><line x1="42" y1="96" x2="42" y2="136" stroke="#fde047" stroke-width="4" class="anim-rotor"/><path d="M168 96 C198 96 216 112 216 125 L168 125 Z" fill="#bae6fd"/><line x1="125" y1="166" x2="205" y2="166" stroke="#fde047" stroke-width="5" stroke-linecap="round"/><line x1="142" y1="152" x2="142" y2="166" stroke="#cbd5e1" stroke-width="4"/><line x1="188" y1="152" x2="188" y2="166" stroke="#cbd5e1" stroke-width="4"/></svg>`,
+                vip_heli: `<svg class="w-80 h-64 anim-wave drop-shadow-[0_0_24px_rgba(56,189,248,0.9)]" viewBox="0 0 320 240" fill="none"><line x1="70" y1="68" x2="250" y2="68" stroke="#e0f2fe" stroke-width="6" stroke-linecap="round"/><line x1="160" y1="68" x2="160" y2="92" stroke="#94a3b8" stroke-width="6"/><ellipse cx="165" cy="122" rx="58" ry="32" fill="#0284c7" stroke="#38bdf8" stroke-width="3"/><path d="M108 118 L42 108 L42 126 L108 130 Z" fill="#0369a1"/><line x1="42" y1="96" x2="42" y2="136" stroke="#fde047" stroke-width="4"/><path d="M168 96 C198 96 216 112 216 125 L168 125 Z" fill="#bae6fd"/><line x1="125" y1="166" x2="205" y2="166" stroke="#fde047" stroke-width="5" stroke-linecap="round"/><line x1="142" y1="152" x2="142" y2="166" stroke="#cbd5e1" stroke-width="4"/><line x1="188" y1="152" x2="188" y2="166" stroke="#cbd5e1" stroke-width="4"/></svg>`,
                 sport_bike: `<svg class="w-80 h-64 anim-vehicle-pass drop-shadow-[0_0_26px_rgba(244,63,94,0.95)]" viewBox="0 0 320 240" fill="none"><g class="anim-rev"><circle cx="88" cy="162" r="28" fill="#18181b" stroke="#f43f5e" stroke-width="6"/><circle cx="232" cy="162" r="28" fill="#18181b" stroke="#f43f5e" stroke-width="6"/><path d="M88 162 L138 112 L198 112 L232 162 L162 152 Z" fill="#e11d48" stroke="#fda4af" stroke-width="2.5"/><path d="M184 96 L216 112 L192 122 Z" fill="#38bdf8"/><path d="M32 168 Q56 150 74 166" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/></g></svg>`,
                 neon_dragon: `<svg class="w-80 h-64 drop-shadow-[0_0_30px_rgba(52,211,153,0.95)]" viewBox="0 0 320 240" fill="none"><path d="M55 155 C65 85 135 65 185 105 C205 120 222 105 235 88 L215 135 C185 150 135 142 98 175 Z" fill="#10b981" stroke="#a7f3d0" stroke-width="3"/><polygon points="182,78 195,55 204,84" fill="#fde047"/><circle cx="204" cy="96" r="5" fill="#fef08a"/><path d="M235 102 L298 78 L284 106 L305 122 L275 128 L292 146 L232 122 Z" fill="#f97316" stroke="#fde047" stroke-width="2" class="anim-flame"/></svg>`,
                 super_car: `<svg class="w-80 h-64 anim-vehicle-pass drop-shadow-[0_0_28px_rgba(251,191,36,0.95)]" viewBox="0 0 320 240" fill="none"><g class="anim-rev"><path d="M38 156 L66 122 L126 104 L208 106 L268 134 L282 156 Z" fill="#f59e0b" stroke="#fef08a" stroke-width="3"/><polygon points="118,110 198,112 224,132 104,132" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/><circle cx="88" cy="160" r="24" fill="#09090b" stroke="#e4e4e7" stroke-width="5"/><circle cx="232" cy="160" r="24" fill="#09090b" stroke="#e4e4e7" stroke-width="5"/><path d="M18 166 Q44 148 64 166" stroke="#f8fafc" stroke-width="5" stroke-linecap="round"/></g></svg>`,
@@ -4672,7 +4859,7 @@
                 beach_sunset_couple: `<svg class="w-80 h-64 drop-shadow-[0_0_26px_rgba(251,146,60,0.95)]" viewBox="0 0 320 240" fill="none"><rect x="40" y="34" width="240" height="162" rx="22" fill="#7c2d12" stroke="#fdba74" stroke-width="3"/><circle cx="160" cy="122" r="46" fill="#facc15"/><rect x="40" y="132" width="240" height="64" rx="14" fill="#1e1b4b"/><circle cx="144" cy="124" r="10" fill="#09090b"/><rect x="136" y="135" width="16" height="36" rx="6" fill="#09090b"/><circle cx="176" cy="126" r="9" fill="#09090b"/><rect x="168" y="136" width="16" height="35" rx="6" fill="#09090b"/><line x1="152" y1="150" x2="168" y2="150" stroke="#09090b" stroke-width="4"/></svg>`,
                 love_violin: `<svg class="w-80 h-64 drop-shadow-[0_0_26px_rgba(244,114,182,0.95)]" viewBox="0 0 320 240" fill="none"><ellipse cx="145" cy="145" rx="34" ry="44" fill="#b45309" stroke="#fde68a" stroke-width="3"/><ellipse cx="145" cy="102" rx="24" ry="28" fill="#d97706" stroke="#fde68a" stroke-width="3"/><line x1="145" y1="42" x2="145" y2="182" stroke="#fef3c7" stroke-width="3"/><line x1="85" y1="125" x2="215" y2="95" stroke="#fff" stroke-width="3" class="anim-swing"/><text x="64" y="76" font-size="22" class="fw-twinkle">🎵</text><text x="216" y="72" font-size="22" class="fw-twinkle">💖</text><text x="234" y="138" font-size="22" class="fw-twinkle">🎶</text></svg>`,
                 pink_couple_car: `<svg class="w-80 h-64 anim-vehicle-pass drop-shadow-[0_0_28px_rgba(244,114,182,0.95)]" viewBox="0 0 320 240" fill="none"><circle cx="136" cy="116" r="12" fill="#fde68a"/><circle cx="168" cy="116" r="12" fill="#fed7aa"/><path d="M46 154 L76 128 L244 128 L274 154 Z" fill="#ec4899" stroke="#fbcfe8" stroke-width="3"/><circle cx="94" cy="158" r="22" fill="#18181b" stroke="#f9a8d4" stroke-width="5"/><circle cx="226" cy="158" r="22" fill="#18181b" stroke="#f9a8d4" stroke-width="5"/><text x="22" y="148" font-size="20" class="fw-twinkle">💗</text><text x="42" y="124" font-size="18" class="fw-twinkle">💖</text></svg>`,
-                honeymoon_heli: `<svg class="w-80 h-64 anim-wave drop-shadow-[0_0_26px_rgba(244,114,182,0.95)]" viewBox="0 0 320 240" fill="none"><line x1="72" y1="64" x2="248" y2="64" stroke="#fbcfe8" stroke-width="6" stroke-linecap="round" class="anim-rotor"/><ellipse cx="162" cy="122" rx="62" ry="34" fill="#db2777" stroke="#f9a8d4" stroke-width="3"/><path d="M102 120 L40 110 L40 128 L102 132 Z" fill="#be185d"/><circle cx="152" cy="116" r="10" fill="#ffffff"/><circle cx="176" cy="116" r="10" fill="#fde68a"/><text x="195" y="102" font-size="18" class="fw-twinkle">👋</text><text x="122" y="88" font-size="18" class="fw-twinkle">💖</text></svg>`,
+                honeymoon_heli: `<svg class="w-80 h-64 anim-wave drop-shadow-[0_0_26px_rgba(244,114,182,0.95)]" viewBox="0 0 320 240" fill="none"><line x1="72" y1="64" x2="248" y2="64" stroke="#fbcfe8" stroke-width="6" stroke-linecap="round"/><ellipse cx="162" cy="122" rx="62" ry="34" fill="#db2777" stroke="#f9a8d4" stroke-width="3"/><path d="M102 120 L40 110 L40 128 L102 132 Z" fill="#be185d"/><circle cx="152" cy="116" r="10" fill="#ffffff"/><circle cx="176" cy="116" r="10" fill="#fde68a"/><text x="195" y="102" font-size="18" class="fw-twinkle">👋</text><text x="122" y="88" font-size="18" class="fw-twinkle">💖</text></svg>`,
                 heart_star_rain: `<svg class="w-80 h-64 drop-shadow-[0_0_26px_rgba(250,204,21,0.95)]" viewBox="0 0 320 240" fill="none"><text x="58" y="65" font-size="26" class="anim-gold-rain">🌠</text><text x="148" y="48" font-size="28" class="anim-gold-rain" style="animation-delay:0.35s">💖</text><text x="228" y="68" font-size="26" class="anim-gold-rain" style="animation-delay:0.7s">⭐</text><text x="102" y="95" font-size="24" class="anim-gold-rain" style="animation-delay:0.5s">💗</text><text x="192" y="92" font-size="24" class="anim-gold-rain" style="animation-delay:0.9s">✨</text></svg>`,
                 love_yacht: `<svg class="w-80 h-64 anim-wave drop-shadow-[0_0_26px_rgba(244,114,182,0.95)]" viewBox="0 0 320 240" fill="none"><path d="M44 146 L276 146 L244 180 L70 180 Z" fill="#fdf2f8" stroke="#f472b6" stroke-width="3"/><polygon points="94,146 122,112 208,112 228,146" fill="#ec4899"/><text x="122" y="102" font-size="22" class="fw-twinkle">💖</text><text x="166" y="102" font-size="22" class="fw-twinkle">🍫</text><path d="M24 184 Q72 174 120 184 T216 184 T300 184" stroke="#38bdf8" stroke-width="4" fill="none"/></svg>`,
                 wedding_car: `<svg class="w-80 h-64 anim-vehicle-pass drop-shadow-[0_0_28px_rgba(255,255,255,0.95)]" viewBox="0 0 320 240" fill="none"><circle cx="136" cy="114" r="12" fill="#ffffff"/><circle cx="168" cy="114" r="12" fill="#fde68a"/><path d="M46 154 L76 128 L244 128 L274 154 Z" fill="#f8fafc" stroke="#f472b6" stroke-width="3"/><circle cx="94" cy="158" r="22" fill="#18181b" stroke="#fde047" stroke-width="5"/><circle cx="226" cy="158" r="22" fill="#18181b" stroke="#fde047" stroke-width="5"/><text x="142" y="94" font-size="22" class="fw-twinkle">🙌💖</text></svg>`,
@@ -4809,26 +4996,8 @@
                                     const angle = (i * 360) / 16;
                                     const colors = ['#fde047', '#38bdf8', '#f472b6', '#34d399', '#fb7185', '#c084fc'];
                                     const col = colors[i % colors.length];
-                                    return `<g transform="rotate(${angle} 160 140)"><line class="fw-ray" x1="160" y1="140" x2="160" y2="34" stroke="${col}" stroke-width="3.2" stroke-linecap="round"/><circle class="fw-twinkle" cx="160" cy="28" r="4.2" fill="#ffffff"/><circle cx="160" cy="48" r="2.8" fill="${col}"/></g>`;
+                                    return `<g transform="rotate(${angle} 160 140)"><line x1="160" y1="140" x2="160" y2="34" stroke="${col}" stroke-width="3.2" stroke-linecap="round"/><circle class="fw-twinkle" cx="160" cy="28" r="4.2" fill="#ffffff"/><circle cx="160" cy="48" r="2.8" fill="${col}"/></g>`;
                                 }).join('')}
-                            </g>
-                            <g class="fw-burst-sub">
-                                <g transform="translate(-68, -42) scale(0.65)">
-                                    ${Array.from({ length: 12 }, (_, i) => {
-                                        const angle = (i * 360) / 12;
-                                        const col = i % 2 === 0 ? '#22d3ee' : '#f472b6';
-                                        return `<g transform="rotate(${angle} 160 140)"><line class="fw-ray" x1="160" y1="140" x2="160" y2="45" stroke="${col}" stroke-width="3" stroke-linecap="round"/><circle class="fw-twinkle" cx="160" cy="38" r="4" fill="#ffffff"/></g>`;
-                                    }).join('')}
-                                </g>
-                            </g>
-                            <g class="fw-burst-sub">
-                                <g transform="translate(72, -32) scale(0.62)">
-                                    ${Array.from({ length: 12 }, (_, i) => {
-                                        const angle = (i * 360) / 12;
-                                        const col = i % 2 === 0 ? '#fbbf24' : '#34d399';
-                                        return `<g transform="rotate(${angle} 160 140)"><line class="fw-ray" x1="160" y1="140" x2="160" y2="45" stroke="${col}" stroke-width="3" stroke-linecap="round"/><circle class="fw-twinkle" cx="160" cy="38" r="4" fill="#ffffff"/></g>`;
-                                    }).join('')}
-                                </g>
                             </g>
                         </svg>
                         <div class="gift-center-stage absolute bottom-28 px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-500 via-rose-500 to-purple-600 text-white font-black text-xs shadow-2xl border border-amber-200/70">
@@ -5341,6 +5510,9 @@
         function clearDmConversation(partnerId) {
             const key = getDmKey(state.currentUser.id, partnerId);
             state.dmThreads[key] = [];
+            if (FIREBASE_RTDB_URL) {
+                fetch(`${FIREBASE_RTDB_URL}/lslive_dms/${key}.json`, { method: 'DELETE' }).catch(() => {});
+            }
             broadcastWorldState();
             showToast('🧹 Mesajlar temizlendi!');
             renderApp();
@@ -5358,7 +5530,14 @@
             }
             const key = getDmKey(state.currentUser.id, state.activeDmUserId);
             if (!state.dmThreads[key]) state.dmThreads[key] = [];
-            state.dmThreads[key].push({ id: 'dm_' + Date.now(), senderId: state.currentUser.id, text, ts: Date.now() });
+            const msgObj = {
+                id: 'dm_' + Date.now() + '_' + state.currentUser.id + '_' + Math.random().toString(36).slice(2, 5),
+                senderId: state.currentUser.id,
+                text,
+                ts: Date.now()
+            };
+            state.dmThreads[key].push(msgObj);
+            pushDmMessageToFirebase(key, msgObj);
             inp.value = '';
             broadcastWorldState();
             renderApp();
@@ -5522,13 +5701,14 @@
                 const reqId = 'pay_' + me.id + '_' + Date.now();
                 state.pendingPhonePayment = { reqId, usedDollars, gainedDiamonds, paymentMethod };
 
-                // Rina Phone NUI / parent postMessage köprülerinin tamamına ödeme isteği gönder
+                // Üst pencereye (Rina Phone / FiveM NUI iframe) standart ödeme sinyali gönder
                 try {
                     window.parent.postMessage({
                         rinaPhone: 'pay',
                         action: 'pay',
                         requestId: reqId,
                         type: 'LSLIVE_PURCHASE_DIAMONDS',
+                        event: 'lslive:purchase',
                         playerId: me.id,
                         playerName: me.name,
                         method: paymentMethod,
@@ -5540,8 +5720,14 @@
                     }, '*');
                 } catch (e) {}
 
-                // Rina Phone cfx-nui-rina NUI callback denemesi
-                const nuiEndpoints = ['https://cfx-nui-rina/pay', 'https://cfx-nui-rina/lslivePay', 'https://cfx-nui-rina/bankPay'];
+                const parentResName = typeof window.GetParentResourceName === 'function' ? window.GetParentResourceName() : 'cfx-nui-rina';
+                const nuiEndpoints = [
+                    `https://${parentResName}/pay`,
+                    `https://${parentResName}/lslive:purchase`,
+                    'https://cfx-nui-rina/pay',
+                    'https://cfx-nui-rina/lslivePay',
+                    'https://cfx-nui-rina/bankPay'
+                ];
                 nuiEndpoints.forEach(ep => {
                     fetch(ep, {
                         method: 'POST',
@@ -5566,13 +5752,25 @@
                     .catch(() => {});
                 });
 
+                // Eğer FiveM sunucusu 1.8 sn içinde harici NUI cevabı dönmezse yerel/senkronize bakiyeden düşerek işlemi tamamla
+                clearTimeout(window._pendingPhonePayFallback);
+                window._pendingPhonePayFallback = setTimeout(() => {
+                    if (!state.pendingPhonePayment || state.pendingPhonePayment.reqId !== reqId) return;
+                    state.pendingPhonePayment = null;
+                    completeLocalGameBalancePurchase(me, usedDollars, gainedDiamonds, paymentMethod);
+                }, 1800);
+
                 showToast(`⏳ Oyun içi ${paymentMethod === 'cash' ? 'Nakit ($)' : 'Banka ($)'} ödemesi bekleniyor...`);
                 return;
             }
 
+            completeLocalGameBalancePurchase(me, usedDollars, gainedDiamonds, paymentMethod);
+        }
+
+        function completeLocalGameBalancePurchase(me, usedDollars, gainedDiamonds, paymentMethod) {
             const available = paymentMethod === 'cash' ? (me.walletCash || 0) : (me.cash || 0);
             if (!isInfiniteEconomy(me) && available < usedDollars) {
-                showToast(`❌ Canlı oyun içi ${paymentMethod === 'cash' ? 'Nakit ($)' : 'Banka ($)'} bakiyesi yetersiz! (Mevcut: $${available.toLocaleString('tr-TR')})`);
+                showToast(`❌ Oyun içi ${paymentMethod === 'cash' ? 'Nakit ($)' : 'Banka ($)'} bakiyesi yetersiz! (Mevcut: $${available.toLocaleString('tr-TR')})`);
                 return;
             }
 
@@ -5624,12 +5822,14 @@
             const paymentFailed = d.type === 'LSLIVE_PAYMENT_FAILED' || d.paid === false || d.success === false;
 
             if (paymentFailed && pending) {
+                clearTimeout(window._pendingPhonePayFallback);
                 state.pendingPhonePayment = null;
                 showToast(`❌ Oyun içi ${pending.paymentMethod === 'cash' ? 'Nakit' : 'Banka'} bakiyeniz yetersiz veya işlem iptal edildi!`);
                 return;
             }
 
             if (paymentApproved) {
+                clearTimeout(window._pendingPhonePayFallback);
                 const grantedDiamonds = Number(d.diamonds || (pending && pending.gainedDiamonds) || 0);
                 const paidUsd = Number(d.dollarAmount || (pending && pending.usedDollars) || 0);
                 const mType = d.paymentMethod || (pending && pending.paymentMethod) || 'bank';
@@ -5716,7 +5916,9 @@
             confirmPurchaseDialog(`🌟 ${info.name} (${info.capacity} Kişilik)`, isInfiniteEconomy(me) ? 0 : info.price, () => {
                 if (!isInfiniteEconomy(me)) me.diamonds -= info.price;
                 room.roomVip = lvl;
-                room.messages.push({ id: 'rvip_' + Date.now(), system: true, text: `🌟 ${me.name} odayı ${info.badge} (${info.capacity} Kişilik • %${Math.round(info.bonusRate * 100)} bonus) seviyesine yükseltti!` });
+                const rvipMsg = { id: 'rvip_' + Date.now(), system: true, text: `🌟 ${me.name} odayı ${info.badge} (${info.capacity} Kişilik • %${Math.round(info.bonusRate * 100)} bonus) seviyesine yükseltti!` };
+                room.messages.push(rvipMsg);
+                pushRoomMessageToFirebase(room.id, rvipMsg);
                 broadcastWorldState();
                 showToast(`🌟 ${info.name} aktif edildi!`);
                 renderApp();
@@ -7456,7 +7658,7 @@
             if (state.currentUser) {
                 updateCurrentUserPresence(true, true);
             }
-        }, 12000);
+        }, 10000);
 
         setInterval(() => {
             const activeAds = state.ads.filter(a => a.expiresAt > Date.now());
@@ -7468,12 +7670,6 @@
 
         loadLocalState();
         state.rooms = state.rooms.filter(r => r.id !== '20001' && r.id !== '20002');
-        state.users.forEach(u => {
-            if (!isInfiniteEconomy(u)) {
-                if (u.cash === 15000) u.cash = 0;
-                if (u.walletCash === 500) u.walletCash = 0;
-            }
-        });
         if (state.currentUser) {
             updateCurrentUserPresence(true, false);
         }
