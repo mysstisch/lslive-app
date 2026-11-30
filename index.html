@@ -1255,18 +1255,19 @@
         };
 
         const STORAGE_KEY = 'lslive_prod_live_v25';
+        const FIREBASE_RTDB_URL = 'https://lslive-8fee7-default-rtdb.firebaseio.com';
         const GUN_RELAYS = [
             'https://gun-manhattan.herokuapp.com/gun',
             'https://peer.wallie.io/gun',
-            'https://gundb-relay-mlccl.ondigitalocean.app/gun',
-            'https://relay.peer.ooo/gun',
-            'https://gun-us.herokuapp.com/gun'
+            'https://gundb-relay-mlccl.ondigitalocean.app/gun'
         ];
         const WORLD_CHANNEL_ID = 'lslive_24_7_prod_world_v27_live';
         let gunRoot = null;
         let gunNode = null;
         let broadcastChan = null;
         let lastSyncTimestamp = 0;
+        let firebaseWriteTimer = null;
+        let firebaseIsWriting = false;
 
         function ensureFounderDefaults() {
             state.users.forEach(u => {
@@ -1440,9 +1441,64 @@
         function handleIncomingGunRecord(data) {
             if (!data || !data.snapshot || !data.updatedAt || data.updatedAt <= lastSyncTimestamp) return;
             try {
-                const snap = JSON.parse(data.snapshot);
+                const snap = typeof data.snapshot === 'string' ? JSON.parse(data.snapshot) : data.snapshot;
                 applyIncomingWorldSnapshot(snap, data.updatedAt);
             } catch (err) {}
+        }
+
+        async function pullFromFirebaseRtdb() {
+            if (!FIREBASE_RTDB_URL || firebaseIsWriting) return;
+            try {
+                const res = await fetch(`${FIREBASE_RTDB_URL}/lslive_world.json?t=${Date.now()}`, { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data && data.snapshot && data.updatedAt && data.updatedAt > lastSyncTimestamp) {
+                    const snap = typeof data.snapshot === 'string' ? JSON.parse(data.snapshot) : data.snapshot;
+                    applyIncomingWorldSnapshot(snap, data.updatedAt);
+                } else if (!data && state.users && state.users.length) {
+                    pushToFirebaseRtdb(true);
+                }
+            } catch (e) {}
+        }
+
+        function pushToFirebaseRtdb(immediate = false) {
+            if (!FIREBASE_RTDB_URL) return;
+            clearTimeout(firebaseWriteTimer);
+            firebaseWriteTimer = setTimeout(async () => {
+                try {
+                    firebaseIsWriting = true;
+                    const payloadObj = {
+                        users: state.users,
+                        rooms: state.rooms,
+                        posts: state.posts,
+                        ads: state.ads,
+                        friends: state.friends,
+                        blockedUsersByUser: state.blockedUsersByUser,
+                        friendRequests: state.friendRequests,
+                        partnerRequests: state.partnerRequests,
+                        bestieRequests: state.bestieRequests,
+                        dmThreads: state.dmThreads,
+                        topupRequests: state.topupRequests,
+                        vipTickerMessages: state.vipTickerMessages,
+                        unreadMentionsByUser: state.unreadMentionsByUser,
+                        systemDiamondsPool: state.systemDiamondsPool,
+                        purchaseLogsWeekKey: state.purchaseLogsWeekKey,
+                        purchaseLogs: state.purchaseLogs
+                    };
+                    await fetch(`${FIREBASE_RTDB_URL}/lslive_world.json`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            snapshot: JSON.stringify(payloadObj),
+                            updatedAt: lastSyncTimestamp,
+                            sender: state.currentUser ? state.currentUser.id : 'sys'
+                        })
+                    });
+                } catch (e) {
+                } finally {
+                    firebaseIsWriting = false;
+                }
+            }, immediate ? 10 : 120);
         }
 
         function initP2PNetwork() {
@@ -1466,6 +1522,14 @@
                 }
             });
 
+            if (FIREBASE_RTDB_URL) {
+                state.cloudConnected = true;
+                pullFromFirebaseRtdb();
+                setInterval(() => {
+                    pullFromFirebaseRtdb();
+                }, 1500);
+            }
+
             try {
                 if (typeof Gun === 'undefined') return;
                 gunRoot = Gun({ peers: GUN_RELAYS, localStorage: true, radisk: false });
@@ -1474,15 +1538,7 @@
 
                 gunNode.on((data) => handleIncomingGunRecord(data));
                 gunNode.get('events').map().on((evData) => handleIncomingGunRecord(evData));
-
-                setInterval(() => {
-                    if (gunNode) {
-                        gunNode.once((data) => handleIncomingGunRecord(data));
-                    }
-                }, 2500);
-            } catch (e) {
-                state.cloudConnected = false;
-            }
+            } catch (e) {}
         }
 
         function broadcastWorldState() {
@@ -1513,6 +1569,7 @@
             if (broadcastChan) {
                 try { broadcastChan.postMessage({ snapshot: payloadObj, updatedAt: now }); } catch (e) {}
             }
+            pushToFirebaseRtdb(false);
             if (gunNode) {
                 try {
                     const packet = { snapshot: serialized, updatedAt: now, sender: state.currentUser ? state.currentUser.id : 'sys' };
@@ -5464,6 +5521,8 @@
             if (isInIframe) {
                 const reqId = 'pay_' + me.id + '_' + Date.now();
                 state.pendingPhonePayment = { reqId, usedDollars, gainedDiamonds, paymentMethod };
+
+                // Rina Phone NUI / parent postMessage köprülerinin tamamına ödeme isteği gönder
                 try {
                     window.parent.postMessage({
                         rinaPhone: 'pay',
@@ -5476,9 +5535,37 @@
                         paymentMethod: paymentMethod,
                         amount: usedDollars,
                         dollarAmount: usedDollars,
-                        diamondAmount: gainedDiamonds
+                        diamondAmount: gainedDiamonds,
+                        description: `LSLive ${gainedDiamonds} Elmas`
                     }, '*');
                 } catch (e) {}
+
+                // Rina Phone cfx-nui-rina NUI callback denemesi
+                const nuiEndpoints = ['https://cfx-nui-rina/pay', 'https://cfx-nui-rina/lslivePay', 'https://cfx-nui-rina/bankPay'];
+                nuiEndpoints.forEach(ep => {
+                    fetch(ep, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            requestId: reqId,
+                            method: paymentMethod,
+                            amount: usedDollars,
+                            diamonds: gainedDiamonds,
+                            playerId: me.id,
+                            description: `LSLive ${gainedDiamonds} Elmas`
+                        })
+                    })
+                    .then(r => r.json())
+                    .then(res => {
+                        if (res && (res.ok || res.success || res.paid)) {
+                            window.postMessage({ type: 'LSLIVE_PAYMENT_SUCCESS', requestId: reqId, diamonds: gainedDiamonds, dollarAmount: usedDollars, paymentMethod }, '*');
+                        } else if (res && (res.error || res.paid === false || res.success === false)) {
+                            window.postMessage({ type: 'LSLIVE_PAYMENT_FAILED', requestId: reqId }, '*');
+                        }
+                    })
+                    .catch(() => {});
+                });
+
                 showToast(`⏳ Oyun içi ${paymentMethod === 'cash' ? 'Nakit ($)' : 'Banka ($)'} ödemesi bekleniyor...`);
                 return;
             }
