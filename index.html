@@ -4631,7 +4631,100 @@
             return stages[fx] || '';
         }
 
+        function playGiftSoundEffect(gift) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!window._lsAudioCtx) window._lsAudioCtx = new AudioCtx();
+                const ctx = window._lsAudioCtx;
+                if (ctx.state === 'suspended') ctx.resume();
+                const now = ctx.currentTime;
+                const fx = gift.stageFx || '';
+
+                if (fx === 'fireworks') {
+                    const osc = ctx.createOscillator();
+                    const g = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(380, now);
+                    osc.frequency.exponentialRampToValueAtTime(1450, now + 0.45);
+                    g.gain.setValueAtTime(0.08, now);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+                    osc.connect(g); g.connect(ctx.destination);
+                    osc.start(now); osc.stop(now + 0.5);
+
+                    const bufSize = ctx.sampleRate * 0.75;
+                    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+                    const data = buf.getChannelData(0);
+                    for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.22));
+                    const noise = ctx.createBufferSource();
+                    noise.buffer = buf;
+                    const ng = ctx.createGain();
+                    ng.gain.setValueAtTime(0.28, now + 0.45);
+                    ng.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+                    noise.connect(ng); ng.connect(ctx.destination);
+                    noise.start(now + 0.45);
+                    return;
+                }
+
+                if (['sport_bike', 'super_car', 'pink_couple_car', 'wedding_car', 'bestie_drift_convoy', 'cosmic_chariot'].includes(fx)) {
+                    const osc = ctx.createOscillator();
+                    const g = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(85, now);
+                    osc.frequency.exponentialRampToValueAtTime(240, now + 0.35);
+                    osc.frequency.exponentialRampToValueAtTime(120, now + 0.55);
+                    osc.frequency.exponentialRampToValueAtTime(310, now + 1.05);
+                    g.gain.setValueAtTime(0.14, now);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+                    osc.connect(g); g.connect(ctx.destination);
+                    osc.start(now); osc.stop(now + 1.2);
+                    return;
+                }
+
+                if (['neon_dragon', 'golden_phoenix', 'eternal_love_fire'].includes(fx)) {
+                    const osc = ctx.createOscillator();
+                    const g = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(140, now);
+                    osc.frequency.exponentialRampToValueAtTime(55, now + 0.9);
+                    g.gain.setValueAtTime(0.18, now);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+                    osc.connect(g); g.connect(ctx.destination);
+                    osc.start(now); osc.stop(now + 1.0);
+                    return;
+                }
+
+                if (['vip_heli', 'honeymoon_heli', 'red_jet', 'gold_fleet'].includes(fx)) {
+                    const osc = ctx.createOscillator();
+                    const g = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(110, now);
+                    osc.frequency.linearRampToValueAtTime(185, now + 0.5);
+                    osc.frequency.linearRampToValueAtTime(95, now + 1.1);
+                    g.gain.setValueAtTime(0.16, now);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+                    osc.connect(g); g.connect(ctx.destination);
+                    osc.start(now); osc.stop(now + 1.2);
+                    return;
+                }
+
+                const notes = gift.price >= 3000 ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 880, 1174.66];
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const g = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+                    g.gain.setValueAtTime(0.12, now + idx * 0.09);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.42);
+                    osc.connect(g); g.connect(ctx.destination);
+                    osc.start(now + idx * 0.09);
+                    osc.stop(now + idx * 0.09 + 0.45);
+                });
+            } catch (e) {}
+        }
+
         function triggerGiftBurst(gift) {
+            playGiftSoundEffect(gift);
             const layer = document.getElementById('giftBurstLayer');
             if (!layer) return;
             layer.innerHTML = '';
