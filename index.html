@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         html {
-            font-size: 19px !important;
+            font-size: 20px !important;
         }
         html, body {
             height: 100%;
@@ -35,29 +35,32 @@
             overflow-x: hidden !important;
         }
         .text-\[6\.5px\], .text-\[7px\], .text-\[7\.5px\], .text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\] {
-            font-size: 13.5px !important;
-            line-height: 1.3 !important;
-        }
-        .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\] {
-            font-size: 15px !important;
+            font-size: 14.5px !important;
             line-height: 1.35 !important;
         }
-        .text-xs {
+        .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\] {
             font-size: 16px !important;
             line-height: 1.4 !important;
         }
+        .text-xs {
+            font-size: 17.5px !important;
+            line-height: 1.45 !important;
+        }
         .text-sm {
-            font-size: 18px !important;
-            line-height: 1.4 !important;
+            font-size: 19.5px !important;
+            line-height: 1.45 !important;
         }
         .text-base {
-            font-size: 19.5px !important;
+            font-size: 21px !important;
         }
         button, input, select, textarea {
-            font-size: 15px !important;
+            font-size: 16.5px !important;
+        }
+        #roomChatScroll {
+            font-size: 18px !important;
         }
         #headerUserSubtitle {
-            max-width: 160px !important;
+            max-width: 180px !important;
         }
         .text-zinc-400, .text-zinc-500 {
             color: #e4e4e7 !important;
@@ -455,6 +458,7 @@
         const WEEKLY_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
         const CUSTOM_ID_PRICE = 50000;
         const CUSTOM_ROOM_ID_PRICE = 50000;
+        const ROOM_SEAT_COUNT = 6;
         const PERSONAL_ROOM_CAPACITY = 6;
         const AVATAR_OPTIONS = ['🕶️', '🎧', '🏎️', '💃', '🔥', '🎩', '💎', '👑', '🎤', '🦊', '🐺', '🦋', '🌹', '⚡', '🎭', '🍸'];
 
@@ -934,7 +938,7 @@
                         { id: '5qap5aO4i9A', title: 'Vinewood Sunset Synthwave Mix', addedBy: 'mystisch' }
                     ]
                 },
-                seats: Array.from({ length: 10 }, (_, idx) => ({ index: idx, userId: null, muted: false, locked: false })),
+                seats: Array.from({ length: ROOM_SEAT_COUNT }, (_, idx) => ({ index: idx, userId: null, muted: false, locked: false })),
                 messages: [
                     { id: 'm1', system: true, text: '👑 Mystisch VIP Sahnesi hazır!' }
                 ]
@@ -966,7 +970,7 @@
                     startedBy: '10002',
                     queue: [{ id: 'DWcJFNfaw9c', title: 'Bahama Mamas Deep House Set', addedBy: 'moulinrouge' }]
                 },
-                seats: Array.from({ length: 10 }, (_, idx) => ({ index: idx, userId: null, muted: false, locked: false })),
+                seats: Array.from({ length: ROOM_SEAT_COUNT }, (_, idx) => ({ index: idx, userId: null, muted: false, locked: false })),
                 messages: [
                     { id: 'm3', system: true, text: '🌌 MoulinRouge Gece Kulübü hazır!' }
                 ]
@@ -1035,7 +1039,7 @@
             ]
         };
 
-        const STORAGE_KEY = 'lslive_prod_live_v23';
+        const STORAGE_KEY = 'lslive_prod_live_v24';
         const GUN_RELAYS = [
             'https://gun-manhattan.herokuapp.com/gun',
             'https://peer.wallie.io/gun',
@@ -1069,6 +1073,14 @@
                     r.ownedThemes = ['default', 't1', 't2', 't3', 't4', 't5'];
                     r.ownedBanners = ['default', 'b1', 'b2', 'b3', 'b4', 'b5'];
                     if (r.category === 'streamer') r.roomVip = 3;
+                }
+                if (!Array.isArray(r.seats)) {
+                    r.seats = Array.from({ length: ROOM_SEAT_COUNT }, (_, idx) => ({ index: idx, userId: null, muted: false, locked: false }));
+                } else if (r.seats.length !== ROOM_SEAT_COUNT) {
+                    r.seats = Array.from({ length: ROOM_SEAT_COUNT }, (_, idx) => {
+                        const existing = r.seats[idx];
+                        return existing ? { ...existing, index: idx } : { index: idx, userId: null, muted: false, locked: false };
+                    });
                 }
             });
         }
@@ -1140,7 +1152,7 @@
                     state.dmThreads = parsed.dmThreads || {};
                     state.favoriteRooms = parsed.favoriteRooms || {};
                     state.topupRequests = parsed.topupRequests || [];
-                    state.vipTickerMessages = parsed.vipTickerMessages || state.vipTickerMessages;
+                    state.vipTickerMessages = Array.isArray(parsed.vipTickerMessages) && parsed.vipTickerMessages.length ? parsed.vipTickerMessages : state.vipTickerMessages;
                     state.unreadMentionsByUser = parsed.unreadMentionsByUser || {};
                     state.systemDiamondsPool = parsed.systemDiamondsPool || 0;
                     state.purchaseLogsWeekKey = parsed.purchaseLogsWeekKey || getCurrentWeekKey();
@@ -1174,7 +1186,7 @@
             if (snap.bestieRequests) state.bestieRequests = snap.bestieRequests;
             if (snap.dmThreads) state.dmThreads = snap.dmThreads;
             if (snap.topupRequests) state.topupRequests = snap.topupRequests;
-            if (snap.vipTickerMessages) state.vipTickerMessages = snap.vipTickerMessages;
+            if (Array.isArray(snap.vipTickerMessages) && snap.vipTickerMessages.length) state.vipTickerMessages = snap.vipTickerMessages;
             if (snap.unreadMentionsByUser) state.unreadMentionsByUser = snap.unreadMentionsByUser;
             if (typeof snap.systemDiamondsPool === 'number') state.systemDiamondsPool = snap.systemDiamondsPool;
             if (snap.purchaseLogsWeekKey) state.purchaseLogsWeekKey = snap.purchaseLogsWeekKey;
@@ -1192,7 +1204,7 @@
         function initP2PNetwork() {
             try {
                 if ('BroadcastChannel' in window) {
-                    broadcastChan = new BroadcastChannel('lslive_realtime_sync_channel_v23');
+                    broadcastChan = new BroadcastChannel('lslive_realtime_sync_channel_v24');
                     broadcastChan.onmessage = (ev) => {
                         if (ev.data && ev.data.snapshot) {
                             applyIncomingWorldSnapshot(ev.data.snapshot, ev.data.updatedAt);
@@ -1213,7 +1225,7 @@
             try {
                 if (typeof Gun === 'undefined') return;
                 const gun = Gun({ peers: GUN_RELAYS, localStorage: true, radisk: false });
-                gunNode = gun.get('lslive_24_7_prod_world_v23');
+                gunNode = gun.get('lslive_24_7_prod_world_v24');
                 state.cloudConnected = true;
                 gunNode.on((data) => {
                     if (!data || !data.snapshot || !data.updatedAt || data.updatedAt <= lastSyncTimestamp) return;
@@ -1945,6 +1957,22 @@
                     if (bEl) bEl.textContent = ad.actionType === 'room' ? '🎙️ Gir' : '📍 GPS';
                 } else {
                     adBar.classList.add('hidden');
+                }
+            }
+
+            if (tickerBar) {
+                tickerBar.classList.remove('hidden');
+                const track = document.getElementById('vipTickerTrack');
+                if (track) {
+                    const msgs = (Array.isArray(state.vipTickerMessages) && state.vipTickerMessages.length)
+                        ? state.vipTickerMessages
+                        : ['✨ LSLive VIP Hediye Akışı aktif! 3.000 💎 ve üzeri hediyeler burada duyurulur.'];
+                    const signature = msgs.join(' || ');
+                    if (track.dataset.sig !== signature) {
+                        track.dataset.sig = signature;
+                        const itemsHtml = msgs.map(m => `<span class="inline-flex items-center gap-1.5 text-amber-200 font-bold whitespace-nowrap">${m}</span>`).join('<span class="text-zinc-600">•</span>');
+                        track.innerHTML = `${itemsHtml}<span class="text-zinc-600 mx-4">•</span>${itemsHtml}`;
+                    }
                 }
             }
 
@@ -2931,8 +2959,8 @@
                     </div>
                     <input id="newRoomTitle" type="text" placeholder="Oda Başlığı (Örn: Vinewood Sohbet)" class="w-full px-3 py-2.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-xs text-white">
                     <select id="newRoomCategory" class="w-full px-3 py-2.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-xs text-white">
-                        <option value="streamer">🎙️ Yayıncı Odası (Ücretsiz • 10 Kişilik • 5x5 Düzen)</option>
-                        <option value="personal">💬 Kişisel Sohbet Odası (6 Kişilik • Kalıcı • ${me.hasPersonalRoomPass ? 'Aktif' : '1.000 💎 Gerekli'})</option>
+                        <option value="streamer">🎙️ Yayıncı Odası (Ücretsiz • 6 Mikrofon • 3x3 Düzen)</option>
+                        <option value="personal">💬 Kişisel Sohbet Odası (6 Mikrofon • Kalıcı • ${me.hasPersonalRoomPass ? 'Aktif' : '1.000 💎 Gerekli'})</option>
                     </select>
                     ${me.hasRoomLockPass ? `
                         <input id="newRoomPassword" type="text" placeholder="Oda Şifresi (İsteğe bağlı)" class="w-full px-3 py-2.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-xs text-white">
@@ -2968,7 +2996,6 @@
                 return;
             }
             const newId = generateRandomFiveDigitId();
-            const seatCount = cat === 'personal' ? PERSONAL_ROOM_CAPACITY : 10;
             const newRoom = {
                 id: newId,
                 title,
@@ -2991,7 +3018,7 @@
                 blockedUsers: [],
                 botConfig: { enabled: false, intervalMinutes: 10, messages: [], lastRunAt: Date.now(), nextIndex: 0 },
                 music: { playing: false, currentIndex: 0, startedBy: me.id, queue: [] },
-                seats: Array.from({ length: seatCount }, (_, idx) => ({
+                seats: Array.from({ length: ROOM_SEAT_COUNT }, (_, idx) => ({
                     index: idx,
                     userId: idx === 0 ? me.id : null,
                     muted: false,
@@ -4488,6 +4515,20 @@
             renderApp();
         }
 
+        function previewAdImageFromInput(urlVal) {
+            const box = document.getElementById('adImageLivePreviewBox');
+            const img = document.getElementById('adImageLivePreviewImg');
+            if (!box || !img) return;
+            const clean = (urlVal || '').trim();
+            if (clean && (clean.startsWith('http://') || clean.startsWith('https://'))) {
+                img.src = clean;
+                box.classList.remove('hidden');
+            } else {
+                img.src = '';
+                box.classList.add('hidden');
+            }
+        }
+
         function openCreateAdModal() {
             openModal(`
                 <div class="space-y-3 text-zinc-100">
@@ -4504,7 +4545,14 @@
                             <option value="3">🔥 3 Günlük Reklam — 3.500 💎</option>
                         </select>
                     </div>
-                    <input id="adImageUrlInput" type="text" placeholder="Vitrin Görsel URL (https://...)" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white">
+                    <div class="space-y-1">
+                        <label class="text-[10.5px] font-bold text-sky-300">🖼️ Hızlı Resim / Direkt Görsel Linki:</label>
+                        <input id="adImageUrlInput" type="url" oninput="previewAdImageFromInput(this.value)" placeholder="https://i.hizliresim.com/... veya direkt resim URL (.jpg/.png)" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-sky-500/40 text-xs text-white">
+                        <p class="text-[9.5px] text-zinc-400">Hızlı Resim'e yüklediğiniz resmin <strong>Doğrudan Erişim (Direkt Link)</strong> adresini yapıştırın.</p>
+                        <div id="adImageLivePreviewBox" class="hidden pt-1">
+                            <img id="adImageLivePreviewImg" src="" alt="Reklam Önizleme" onerror="document.getElementById('adImageLivePreviewBox').classList.add('hidden')" class="w-full h-28 object-cover rounded-xl border border-amber-400/50">
+                        </div>
+                    </div>
                     <select id="adTypeSelect" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white">
                         <option value="gps">📍 GPS İşyeri Konumu</option>
                         <option value="room">🎙️ Canlı Oda Bağlantısı</option>
@@ -4532,6 +4580,8 @@
                 me.stats = me.stats || {};
                 me.stats.adsCreated = (me.stats.adsCreated || 0) + 1;
                 state.ads.unshift({ id: 'ad_' + Date.now(), ownerId: me.id, ownerName: me.name, title, sub, imageTag: `📢 ${title} (${days} Gün)`, imageUrl, actionType, targetValue, expiresAt: Date.now() + durationMs });
+                state.activeAdIndex = 0;
+                state.feedShowcaseAdIndex = 0;
                 broadcastWorldState();
                 showToast(`📢 ${days} günlük reklamınız yayına alındı!`);
                 renderApp();
@@ -5464,7 +5514,7 @@
 
                                     <div class="flex items-center justify-between text-[10px] pt-1 border-t border-white/10 gap-1">
                                         <span class="px-2 py-0.5 rounded-lg ${room.category === 'streamer' ? 'bg-fuchsia-500/20 text-fuchsia-300' : 'bg-sky-500/20 text-sky-300'} font-bold truncate">
-                                            ${room.category === 'streamer' ? '🎙️ Yayıncı (5x5)' : '💬 Kişisel (6)'}
+                                            ${room.category === 'streamer' ? '🎙️ Yayıncı (3x3)' : '💬 Kişisel (3x3)'}
                                         </span>
                                         <span class="text-zinc-300 font-semibold shrink-0">🎤 ${activeSeats}/${seatMax} • 👥 ${liveCount}/${capMax}</span>
                                     </div>
@@ -5524,16 +5574,15 @@
             const spectatorNames = activeUsersList.filter(u => !seatedIds.has(u.id)).map(u => u.name);
             const recipients = state.users.filter(u => u.id !== me.id);
             const unreadMentionCount = (state.unreadMentionsByUser && state.unreadMentionsByUser[me.id]) || 0;
-            const isPersonalRoom = room.category === 'personal';
             const roomCap = getRoomCapacity(room);
 
-            const topSeats = isPersonalRoom ? room.seats.slice(0, 3) : room.seats.slice(0, 5);
-            const bottomSeats = isPersonalRoom ? room.seats.slice(3, 6) : room.seats.slice(5, 10);
-            const seatGridClass = isPersonalRoom ? 'grid-cols-3' : 'grid-cols-5';
+            const topSeats = room.seats.slice(0, 3);
+            const bottomSeats = room.seats.slice(3, 6);
+            const seatGridClass = 'grid-cols-3';
 
             return `
-                <div class="flex flex-col h-full overflow-hidden p-1 gap-1 ${roomTheme.cls}">
-                    <div class="flex items-center justify-between gap-1 bg-black/45 border border-white/15 rounded-2xl px-2 py-1 shrink-0 backdrop-blur-xs">
+                <div class="flex flex-col h-full overflow-hidden p-1.5 gap-1.5 ${roomTheme.cls}">
+                    <div class="flex items-center justify-between gap-1 bg-black/45 border border-white/15 rounded-2xl px-2.5 py-1 shrink-0 backdrop-blur-xs">
                         <div class="flex items-center gap-1.5 min-w-0">
                             <span class="w-6 h-6 rounded-full bg-zinc-900 border border-amber-400/50 overflow-hidden flex items-center justify-center text-xs shrink-0">${renderUserAvatarVisual(ownerUser)}</span>
                             <div class="min-w-0">
@@ -5572,7 +5621,7 @@
                         </div>
                     </div>
 
-                    <!-- 5x5 (Yayıncı 10 Koltuk) veya 3x3 (Kişisel 6 Koltuk) Kompakt Mikrofon Sahnesi -->
+                    <!-- 3x3 (6 Koltuk) Kompakt Mikrofon Sahnesi -->
                     <div class="py-1 px-1 rounded-xl bg-black/30 border border-white/10 space-y-0.5 shrink-0">
                         <div class="grid ${seatGridClass} gap-0.5">
                             ${topSeats.map(s => renderSingleRoyalSeat(s, room)).join('')}
@@ -5600,7 +5649,7 @@
                         ` : ''}
                     </div>
 
-                    <div class="relative flex-1 min-h-0 w-full flex flex-col overflow-hidden">
+                    <div class="relative flex-1 min-h-[160px] w-full flex flex-col overflow-hidden">
                         ${unreadMentionCount > 0 ? `
                             <button onclick="recordRoomActivity(); renderApp();" class="absolute top-2 right-2 z-20 px-2.5 py-1 rounded-full bg-rose-500 text-white font-black text-[10px] shadow-lg flex items-center gap-1 animate-bounce">
                                 <span>@ Etiketlendin</span>
@@ -5624,10 +5673,10 @@
                             </div>
                         ` : ''}
 
-                        <div id="roomChatScroll" onscroll="recordRoomActivity()" class="flex-1 w-full overflow-y-auto px-2.5 py-2 rounded-2xl bg-black/60 border border-white/10 space-y-2">
+                        <div id="roomChatScroll" onscroll="recordRoomActivity()" class="flex-1 min-h-[160px] w-full overflow-y-auto px-3 py-2.5 rounded-2xl bg-black/65 border border-white/15 space-y-2.5">
                             ${room.messages.map(m => {
                                 if (m.botMsg) {
-                                    return `<div class="text-[10px] text-fuchsia-200 bg-fuchsia-950/60 border border-fuchsia-400/35 px-2.5 py-1 rounded-xl flex items-center gap-1.5"><span>🤖</span><span>${m.text}</span></div>`;
+                                    return `<div class="text-xs text-fuchsia-200 bg-fuchsia-950/60 border border-fuchsia-400/35 px-3 py-1.5 rounded-xl flex items-center gap-1.5"><span>🤖</span><span>${m.text}</span></div>`;
                                 }
                                 if (m.vipJoin) {
                                     const lvl = m.vipLevel || 0;
@@ -5635,40 +5684,40 @@
                                     const isSpecialVip = lvl >= 4;
                                     if (isSpecialVip) {
                                         return `
-                                            <div onclick="${m.userId ? `openRoomMemberActionModal('${m.userId}')` : ''}" class="px-2.5 py-1.5 rounded-xl border ${jVip.chatBannerClass} flex items-center gap-1.5 text-[10.5px] font-black cursor-pointer">
+                                            <div onclick="${m.userId ? `openRoomMemberActionModal('${m.userId}')` : ''}" class="px-3 py-1.5 rounded-xl border ${jVip.chatBannerClass} flex items-center gap-1.5 text-xs font-black cursor-pointer">
                                                 <span>✨</span>
-                                                <span class="px-1.5 py-0.2 rounded bg-black/50 text-amber-200 text-[9px]">${jVip.badge}</span>
+                                                <span class="px-1.5 py-0.2 rounded bg-black/50 text-amber-200 text-[10px]">${jVip.badge}</span>
                                                 <span class="${jVip.textClass}">${m.userName}</span>
                                                 <span>odaya giriş yaptı! 🌟</span>
                                             </div>
                                         `;
                                     }
                                     return `
-                                        <div onclick="${m.userId ? `openRoomMemberActionModal('${m.userId}')` : ''}" class="px-2.5 py-1 rounded-xl bg-white/5 border border-white/10 flex items-center gap-1.5 text-[10px] text-zinc-300 cursor-pointer">
-                                            ${jVip.badge ? `<span class="px-1 py-0.2 rounded bg-black/40 text-amber-300 text-[8.5px] font-black">${jVip.badge}</span>` : ''}
+                                        <div onclick="${m.userId ? `openRoomMemberActionModal('${m.userId}')` : ''}" class="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer">
+                                            ${jVip.badge ? `<span class="px-1 py-0.2 rounded bg-black/40 text-amber-300 text-[9.5px] font-black">${jVip.badge}</span>` : ''}
                                             <span class="${jVip.textClass}">${m.userName}</span>
                                             <span>odaya giriş yaptı.</span>
                                         </div>
                                     `;
                                 }
                                 if (m.system) {
-                                    return `<div class="text-[10px] text-amber-200 bg-purple-900/45 border border-amber-400/25 px-2.5 py-1 rounded-xl">${m.text}</div>`;
+                                    return `<div class="text-xs text-amber-200 bg-purple-900/45 border border-amber-400/25 px-3 py-1.5 rounded-xl">${m.text}</div>`;
                                 }
                                 const sender = getUser(m.userId);
                                 const sVip = VIP_LEVELS[getEffectiveVipLevel(sender)];
                                 const rankBadge = getUserRankCrownBadge(sender.id);
                                 return `
-                                    <div onclick="openRoomMemberActionModal('${sender.id}')" class="flex items-start gap-2 text-xs leading-relaxed cursor-pointer group">
-                                        <span class="w-6 h-6 rounded-full bg-zinc-800 ${sVip.frameClass} overflow-hidden flex items-center justify-center text-xs shrink-0 mt-0.5 group-hover:scale-105 transition">${renderUserAvatarVisual(sender)}</span>
+                                    <div onclick="openRoomMemberActionModal('${sender.id}')" class="flex items-start gap-2.5 text-sm leading-relaxed cursor-pointer group">
+                                        <span class="w-7 h-7 rounded-full bg-zinc-800 ${sVip.frameClass} overflow-hidden flex items-center justify-center text-sm shrink-0 mt-0.5 group-hover:scale-105 transition">${renderUserAvatarVisual(sender)}</span>
                                         <div class="min-w-0 flex-1">
-                                            <div class="flex items-center gap-1 flex-wrap">
-                                                <span class="${sVip.textClass} text-[11px] group-hover:underline">${sender.name}</span>
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="${sVip.textClass} text-xs group-hover:underline">${sender.name}</span>
                                                 ${renderFounderTitleTag(sender)}
-                                                ${sVip.badge ? `<span class="text-[8px] px-1 rounded bg-purple-900/80 text-amber-300">${sVip.badge}</span>` : ''}
+                                                ${sVip.badge ? `<span class="text-[9px] px-1 rounded bg-purple-900/80 text-amber-300">${sVip.badge}</span>` : ''}
                                                 ${rankBadge}
                                                 ${renderUserEquippedBadges(sender)}
                                             </div>
-                                            <div class="inline-block mt-0.5 px-2.5 py-1 rounded-2xl rounded-tl-xs bg-white/10 group-hover:bg-white/15 text-zinc-100 text-[11.5px] break-words max-w-full">
+                                            <div class="inline-block mt-0.5 px-3 py-1.5 rounded-2xl rounded-tl-xs bg-white/10 group-hover:bg-white/15 text-zinc-100 text-sm break-words max-w-full">
                                                 ${formatMentions(m.text)}
                                             </div>
                                         </div>
@@ -5678,24 +5727,24 @@
                         </div>
                     </div>
 
-                    <div class="relative shrink-0 space-y-1">
-                        <div id="mentionDropdownBox" class="hidden absolute bottom-full left-0 right-0 mb-1 max-h-32 overflow-y-auto bg-zinc-900 border border-amber-500/40 rounded-2xl shadow-2xl z-30"></div>
+                    <div class="relative shrink-0 space-y-1.5">
+                        <div id="mentionDropdownBox" class="hidden absolute bottom-full left-0 right-0 mb-1 max-h-36 overflow-y-auto bg-zinc-900 border border-amber-500/40 rounded-2xl shadow-2xl z-30"></div>
 
-                        <div class="flex items-center justify-between gap-1">
-                            <div class="flex items-center gap-1 min-w-0 flex-1 bg-zinc-900/90 border border-white/15 rounded-xl px-2 py-1">
-                                <select onchange="state.selectedRecipientId=this.value" class="bg-transparent text-[10px] font-bold text-amber-300 outline-none truncate flex-1">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1 min-w-0 flex-1 bg-zinc-900/90 border border-white/15 rounded-xl px-2.5 py-1.5">
+                                <select onchange="state.selectedRecipientId=this.value" class="bg-transparent text-xs font-bold text-amber-300 outline-none truncate flex-1">
                                     <option value="ALL_ROOM" ${state.selectedRecipientId === 'ALL_ROOM' ? 'selected' : ''}>🌟 Toplu</option>
                                     ${recipients.map(u => `<option value="${u.id}" ${u.id === state.selectedRecipientId ? 'selected' : ''}>${u.name}</option>`).join('')}
                                 </select>
                             </div>
-                            <button type="button" onclick="openRoomWardrobeModal('frames')" class="px-2 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[10px] font-black shrink-0">🎭</button>
-                            <button type="button" onclick="openRoomFunGamesModal()" class="px-2 py-1 rounded-xl bg-purple-600/35 hover:bg-purple-600/50 border border-purple-400/40 text-purple-200 text-[10px] font-black shrink-0">🎮</button>
-                            <button type="button" onclick="openGiftModal()" class="px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 text-zinc-950 text-[10px] font-black shrink-0">🎁 Hediye</button>
+                            <button type="button" onclick="openRoomWardrobeModal('frames')" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-xs font-black shrink-0">🎭</button>
+                            <button type="button" onclick="openRoomFunGamesModal()" class="px-2.5 py-1.5 rounded-xl bg-purple-600/35 hover:bg-purple-600/50 border border-purple-400/40 text-purple-200 text-xs font-black shrink-0">🎮</button>
+                            <button type="button" onclick="openGiftModal()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 text-zinc-950 text-xs font-black shrink-0">🎁 Hediye</button>
                         </div>
 
                         <form onsubmit="sendRoomMessage(event)" class="flex gap-1.5">
-                            <input id="roomChatInput" type="text" oninput="handleRoomChatInput(this)" placeholder="Mesaj yaz veya @ etiketle..." class="flex-1 min-w-0 px-3 py-1.5 rounded-2xl bg-zinc-900/95 border border-white/15 text-xs text-white focus:border-amber-500 outline-none">
-                            <button type="submit" class="px-3 py-1.5 rounded-2xl bg-amber-500 text-zinc-950 font-black text-xs shrink-0">Gönder</button>
+                            <input id="roomChatInput" type="text" oninput="handleRoomChatInput(this)" placeholder="Sohbete mesaj yaz veya @ etiketle..." class="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-zinc-900/95 border border-white/20 text-sm text-white focus:border-amber-500 outline-none">
+                            <button type="submit" class="px-5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-sm shrink-0 shadow-md">Gönder</button>
                         </form>
                     </div>
                 </div>
