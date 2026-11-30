@@ -460,6 +460,7 @@
         const CUSTOM_ROOM_ID_PRICE = 50000;
         const ROOM_SEAT_COUNT = 6;
         const PERSONAL_ROOM_CAPACITY = 6;
+        const PRESENCE_TIMEOUT_MS = 35 * 1000;
         const AVATAR_OPTIONS = ['🕶️', '🎧', '🏎️', '💃', '🔥', '🎩', '💎', '👑', '🎤', '🦊', '🐺', '🦋', '🌹', '⚡', '🎭', '🍸'];
 
         function getRoomCommissionRates(room) {
@@ -939,6 +940,24 @@
             }
             if (imgEl.nextElementSibling && imgEl.nextElementSibling.tagName === 'SPAN') {
                 imgEl.nextElementSibling.style.display = 'flex';
+            }
+        }
+
+        function isUserOnline(user) {
+            if (!user) return false;
+            if (state.currentUser && user.id === state.currentUser.id) return true;
+            if (user.isOnline === false) return false;
+            return Boolean(user.isOnline) && (Date.now() - (user.lastSeenAt || 0) < PRESENCE_TIMEOUT_MS);
+        }
+
+        function updateCurrentUserPresence(onlineStatus = true, broadcastNow = false) {
+            if (!state.currentUser) return;
+            const me = getUser(state.currentUser.id);
+            if (!me) return;
+            me.isOnline = Boolean(onlineStatus);
+            me.lastSeenAt = onlineStatus ? Date.now() : 0;
+            if (broadcastNow) {
+                broadcastWorldState();
             }
         }
 
@@ -1513,19 +1532,52 @@
         }
 
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden && state.currentUser && state.currentRoomId) {
-                const room = state.rooms.find(r => r.id === state.currentRoomId);
-                if (!room) return;
-                const mySeat = room.seats.find(s => s.userId === state.currentUser.id);
-                if (mySeat) {
-                    mySeat.userId = null;
-                    mySeat.muted = false;
-                    stopRoomMusicIfNeeded(room, state.currentUser.id);
-                    broadcastWorldState();
-                    renderApp();
+            if (document.hidden) {
+                if (state.currentUser && state.currentRoomId) {
+                    const room = state.rooms.find(r => r.id === state.currentRoomId);
+                    if (room) {
+                        const mySeat = room.seats.find(s => s.userId === state.currentUser.id);
+                        if (mySeat) {
+                            mySeat.userId = null;
+                            mySeat.muted = false;
+                            stopRoomMusicIfNeeded(room, state.currentUser.id);
+                            broadcastWorldState();
+                            renderApp();
+                        }
+                    }
                 }
+            } else if (state.currentUser) {
+                updateCurrentUserPresence(true, true);
+                renderApp();
             }
         });
+
+        function handleAppExitOffline() {
+            if (!state.currentUser) return;
+            const me = getUser(state.currentUser.id);
+            if (me) {
+                me.isOnline = false;
+                me.lastSeenAt = 0;
+            }
+            if (state.currentRoomId) {
+                const room = state.rooms.find(r => r.id === state.currentRoomId);
+                if (room) {
+                    room.seats.forEach(s => {
+                        if (s.userId === me.id) {
+                            s.userId = null;
+                            s.muted = false;
+                        }
+                    });
+                    stopRoomMusicIfNeeded(room, me.id);
+                    room.presentUsers = (room.presentUsers || []).filter(id => id !== me.id);
+                    room.listenersCount = Math.max(0, (room.listenersCount || 1) - 1);
+                }
+            }
+            broadcastWorldState();
+        }
+
+        window.addEventListener('pagehide', handleAppExitOffline);
+        window.addEventListener('beforeunload', handleAppExitOffline);
 
         function tickRoomAnnouncementBots() {
             let changed = false;
@@ -2156,7 +2208,7 @@
                     return;
                 }
                 state.currentUser = found;
-                saveLocalState();
+                updateCurrentUserPresence(true, true);
                 showToast(`✅ Hoş geldin ${found.name}!`);
                 renderApp();
                 checkAndShowDailyLoginModal();
@@ -2235,7 +2287,7 @@
                 };
                 state.users.push(newUser);
                 state.currentUser = newUser;
-                broadcastWorldState();
+                updateCurrentUserPresence(true, true);
                 showToast(`🎉 Kayıt tamamlandı! ID: #${newId} • Kodun: ${codeVal}`);
                 renderApp();
                 checkAndShowDailyLoginModal();
@@ -2566,7 +2618,11 @@
         }
 
         function logoutUser() {
+            if (state.currentUser) {
+                updateCurrentUserPresence(false, false);
+            }
             if (state.currentRoomId) leaveRoom(true);
+            else broadcastWorldState();
             state.currentUser = null;
             saveLocalState();
             showToast('👋 Hesaptan çıkış yapıldı.');
@@ -4883,6 +4939,7 @@
                 return;
             }
             const u = getUser(userId);
+            const online = isUserOnline(u);
             const vip = VIP_LEVELS[getEffectiveVipLevel(u)];
             const partner = u.partnerId ? getUser(u.partnerId) : null;
             const bestie = u.bestieId ? getUser(u.bestieId) : null;
@@ -4908,7 +4965,13 @@
                             ${rankBadge}
                             ${renderUserEquippedBadges(u)}
                         </div>
-                        <div class="text-[10px] text-zinc-400">LSLive ID: #${u.id} • Cinsiyet: <strong class="text-zinc-200">${u.gender || 'Belirtilmedi'}</strong></div>
+                        <div class="mt-1 flex items-center justify-center gap-1.5">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black ${online ? 'bg-emerald-500/20 border border-emerald-400/50 text-emerald-300' : 'bg-zinc-800 border border-zinc-700 text-zinc-400'}">
+                                <span class="w-2 h-2 rounded-full ${online ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'}"></span>
+                                ${online ? 'Çevrimiçi' : 'Çevrimdışı'}
+                            </span>
+                        </div>
+                        <div class="text-[10px] text-zinc-400 mt-0.5">LSLive ID: #${u.id} • Cinsiyet: <strong class="text-zinc-200">${u.gender || 'Belirtilmedi'}</strong></div>
                     </div>
                     <p class="text-xs text-zinc-300">${u.bio || ''}</p>
                     <div class="flex items-center justify-center gap-1.5 flex-wrap">
@@ -6037,6 +6100,7 @@
                 }
                 if (state.unreadDmCounts) state.unreadDmCounts[state.activeDmUserId] = 0;
                 const partner = getUser(state.activeDmUserId);
+                const partnerOnline = isUserOnline(partner);
                 const key = getDmKey(me.id, partner.id);
                 const msgs = state.dmThreads[key] || [];
                 return `
@@ -6044,8 +6108,14 @@
                         <div class="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-2xl px-3 py-2 gap-2">
                             <div class="flex items-center gap-2 min-w-0">
                                 <button onclick="state.activeDmUserId=null; renderApp()" class="text-xs font-black text-amber-400 shrink-0">← Geri</button>
-                                <span class="w-6 h-6 rounded-full overflow-hidden flex items-center justify-center text-base shrink-0">${renderUserAvatarVisual(partner)}</span>
-                                <span class="text-xs font-black text-white truncate">${partner.name}</span>
+                                <div class="relative shrink-0">
+                                    <span class="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center text-base">${renderUserAvatarVisual(partner)}</span>
+                                    <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-zinc-900 ${partnerOnline ? 'bg-emerald-400' : 'bg-zinc-500'}"></span>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="text-xs font-black text-white truncate">${partner.name}</div>
+                                    <div class="text-[9.5px] font-bold ${partnerOnline ? 'text-emerald-400' : 'text-zinc-400'}">${partnerOnline ? '🟢 Çevrimiçi' : '⚫ Çevrimdışı'}</div>
+                                </div>
                             </div>
                             <button onclick="clearDmConversation('${partner.id}')" class="px-2 py-1 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-[10px] font-black shrink-0">
                                 🧹 Temizle
@@ -6129,16 +6199,20 @@
 
                         ${searchedUser ? (() => {
                             const sVip = VIP_LEVELS[getEffectiveVipLevel(searchedUser)];
+                            const sOnline = isUserOnline(searchedUser);
                             const alreadyFriend = (state.friends[me.id] || []).includes(searchedUser.id);
                             const alreadySent = (state.friendRequests[searchedUser.id] || []).includes(me.id);
                             return `
                                 <div class="p-3 rounded-2xl bg-zinc-950 border ${sVip.borderClass} space-y-2">
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="flex items-center gap-2 min-w-0">
-                                            <span class="w-10 h-10 rounded-full bg-zinc-900 ${sVip.frameClass} overflow-hidden flex items-center justify-center text-xl shrink-0">${renderUserAvatarVisual(searchedUser)}</span>
+                                            <div class="relative shrink-0">
+                                                <span class="w-10 h-10 rounded-full bg-zinc-900 ${sVip.frameClass} overflow-hidden flex items-center justify-center text-xl">${renderUserAvatarVisual(searchedUser)}</span>
+                                                <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-zinc-950 ${sOnline ? 'bg-emerald-400' : 'bg-zinc-500'}"></span>
+                                            </div>
                                             <div class="min-w-0">
                                                 <div class="text-xs ${sVip.textClass} truncate">${searchedUser.name}</div>
-                                                <div class="text-[10px] text-zinc-400">#${searchedUser.id} • ${sVip.name}</div>
+                                                <div class="text-[10px] text-zinc-400">#${searchedUser.id} • <span class="${sOnline ? 'text-emerald-400 font-bold' : 'text-zinc-400'}">${sOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</span></div>
                                             </div>
                                         </div>
                                         ${alreadyFriend ? `
@@ -6722,36 +6796,56 @@
 
                     <div class="space-y-2">
                         <div class="flex items-center justify-between">
-                            <h3 class="text-xs font-black text-white">🏅 Seviye Rozetleri (${equippedBadgeIds.size}/${ACHIEVEMENTS.length})</h3>
+                            <span class="text-xs font-bold text-zinc-400">Arkadaş Listem (${myFriends.length})</span>
+                            <span class="text-[10px] font-black text-emerald-400">🟢 ${myFriends.filter(f => isUserOnline(f)).length} Çevrimiçi</span>
                         </div>
-                        <div class="grid grid-cols-3 gap-1.5">
-                            ${ACHIEVEMENTS.map(ach => {
-                                const val = (me.stats && me.stats[ach.key]) || 0;
-                                const unlocked = val >= ach.target || isInfiniteEconomy(me);
-                                const isEquipped = equippedBadgeIds.has(ach.id);
-                                return `
-                                    <button onclick="toggleEquipBadge('${ach.id}')" title="${ach.title}: ${ach.desc} (${ach.ringLabel})" class="p-2 rounded-2xl border text-center flex flex-col items-center justify-between gap-1 transition ${isEquipped ? 'bg-amber-500/25 border-amber-400' : (unlocked ? 'bg-zinc-900 border-zinc-700 hover:border-amber-500/40' : 'bg-zinc-950/70 border-zinc-800/70 opacity-50')}">
-                                        ${renderTieredBadge(ach)}
-                                        <span class="text-[8px] font-bold text-zinc-300 truncate w-full">${ach.title}</span>
-                                        <span class="text-[8px] font-black ${isEquipped ? 'text-amber-300' : (unlocked ? 'text-emerald-400' : 'text-zinc-500')}">
-                                            ${isEquipped ? '✓ Takılı' : (unlocked ? 'Tak' : '🔒')}
-                                        </span>
-                                    </button>
-                                `;
-                            }).join('')}
-                        </div>
-                    </div>
-
-                    <div class="p-3 rounded-3xl bg-zinc-900/90 border border-zinc-800 space-y-2 text-left">
-                        <div class="text-xs font-black text-amber-300">🛟 Sistem Rehberi</div>
-                        <ol class="list-decimal list-inside text-[10px] text-zinc-400 space-y-1.5 leading-relaxed">
-                            <li><strong class="text-zinc-200">VIP Odalar:</strong> Standart odada alıcıya %20 gider. ODA VIP 1 (%30 + %2), ODA VIP 2 (%40 + %3 + Bot), ODA VIP 3 (%50 + %5 + Bot).</li>
-                            <li><strong class="text-zinc-200">Kişisel VIP (7 Gün):</strong> 10 Dk Elmas Kutusuna (100 💎) +%5 ile +%40 arası ekstra bonus ve özel çerçeve verir.</li>
-                            <li><strong class="text-zinc-200">Oda Gardırobu:</strong> Oda içindeki 🎭 butonundan tüm çerçeve ve rozetlerini anında takıp çıkarabilirsin.</li>
-                            <li><strong class="text-zinc-200">Haftalık Atış Sıralaması & Rozetler:</strong> Kullanıcılar hafta boyunca yaptıkları elmas hediye atışlarıyla haftalık sıralamaya girer; ilk 3'e giren oyuncular özel haftalık sıralama rozetleri (I, II, III) kazanır.</li>
-                            <li><strong class="text-zinc-200">Yayıncı Odaları Haftalık Kazancı & Sıralaması:</strong> Yayıncı odalarında yapılan her hediye atışından oda sahibi ODA VIP seviyesine göre haftalık elmas payı kazanır (ODA VIP 1: %2, ODA VIP 2: %3, ODA VIP 3: %5 — her Pazartesi çekilir) ve haftalık en çok kazanan ilk 3 yayıncı özel yayıncı rozeti kazanır.</li>
-                            <li><strong class="text-zinc-200">Kişisel Odalar & Komisyon Kuralı:</strong> Kişisel sohbet odaları yayıncı odası sayılmaz, haftalık yayıncı sıralamasına dahil değildir ve oda sahibine ekstra oda payı düşmez; kişisel odalarda yalnızca kullanıcılar birbirine hediye atabilir ve standart oda VIP'siz sistem oranı üzerinden (%20 alıcıya, %80 sisteme) hediye payı aktarılır.</li>
-                        </ol>
+                        ${[...myFriends].sort((a, b) => Number(isUserOnline(b)) - Number(isUserOnline(a))).map(f => {
+                            const fVip = VIP_LEVELS[getEffectiveVipLevel(f)];
+                            const fOnline = isUserOnline(f);
+                            const dmKey = getDmKey(me.id, f.id);
+                            const thread = state.dmThreads[dmKey] || [];
+                            const lastMsg = thread.length ? thread[thread.length - 1] : null;
+                            const isMyBestie = me.bestieId === f.id;
+                            const isMyPartner = me.partnerId === f.id;
+                            return `
+                                <div class="p-3 rounded-3xl bg-zinc-900 border ${fOnline ? 'border-emerald-500/35' : 'border-zinc-800'} space-y-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div onclick="openUserProfileModal('${f.id}')" class="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+                                            <div class="relative shrink-0">
+                                                <span class="w-10 h-10 rounded-full bg-zinc-800 ${fVip.frameClass} overflow-hidden flex items-center justify-center text-xl">${renderUserAvatarVisual(f)}</span>
+                                                <span title="${fOnline ? 'Çevrimiçi' : 'Çevrimdışı'}" class="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-zinc-900 ${fOnline ? 'bg-emerald-400' : 'bg-zinc-500'}"></span>
+                                            </div>
+                                            <div class="min-w-0">
+                                                <div class="flex items-center gap-1 flex-wrap">
+                                                    <span class="text-xs ${fVip.textClass} truncate">${f.name}</span>
+                                                    ${renderFounderTitleTag(f)}
+                                                    ${isMyPartner ? '<span title="Birlikte" class="text-xs">❤️</span>' : ''}
+                                                    ${isMyBestie ? '<span title="Kanka" class="text-xs">🤝</span>' : ''}
+                                                </div>
+                                                <div class="flex items-center gap-1.5 text-[10px] truncate">
+                                                    <span class="font-black ${fOnline ? 'text-emerald-400' : 'text-zinc-500'}">${fOnline ? '🟢 Çevrimiçi' : '⚫ Çevrimdışı'}</span>
+                                                    <span class="text-zinc-600">•</span>
+                                                    <span class="text-zinc-400 truncate">${lastMsg ? lastMsg.text : `#${f.id}`}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <button onclick="state.activeDmUserId='${f.id}'; renderApp()" title="Mesajlaş" class="px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white">💬</button>
+                                            ${!me.partnerId && !f.partnerId ? `<button onclick="sendPartnerProposal('${f.id}')" title="Birlikte Olma İsteği Gönder" class="px-2 py-1.5 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold">❤️</button>` : ''}
+                                            ${!me.bestieId && !f.bestieId ? `<button onclick="sendBestieProposal('${f.id}')" title="Kanka Olma İsteği Gönder" class="px-2 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold">🤝</button>` : ''}
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center justify-end gap-1.5 pt-1 border-t border-zinc-800/80">
+                                        <button onclick="blockUserSocially('${f.id}')" class="px-2.5 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 text-[10px] font-black">
+                                            🚫 Engelle
+                                        </button>
+                                        <button onclick="removeFriend('${f.id}')" class="px-2.5 py-1 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-[10px] font-black">
+                                            🗑️ Çıkar
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
                     </div>
                 </div>
             `;
@@ -6794,6 +6888,12 @@
         }, 1000);
 
         setInterval(() => {
+            if (state.currentUser) {
+                updateCurrentUserPresence(true, true);
+            }
+        }, 12000);
+
+        setInterval(() => {
             const activeAds = state.ads.filter(a => a.expiresAt > Date.now());
             if (activeAds.length > 1) {
                 state.activeAdIndex = (state.activeAdIndex + 1) % activeAds.length;
@@ -6803,8 +6903,14 @@
 
         loadLocalState();
         state.rooms = state.rooms.filter(r => r.id !== '20001' && r.id !== '20002');
+        if (state.currentUser) {
+            updateCurrentUserPresence(true, false);
+        }
         loadYoutubeIframeApi();
         initP2PNetwork();
+        if (state.currentUser) {
+            broadcastWorldState();
+        }
         renderApp();
     </script>
 </body>
