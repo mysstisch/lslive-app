@@ -372,9 +372,14 @@
                     <span class="px-1.5 py-0.5 rounded bg-amber-500 text-zinc-950 font-black text-[8.5px] shrink-0 leading-none">REKLAM</span>
                     <div id="adBannerTitle" class="text-[10px] font-bold text-amber-200 truncate"></div>
                 </div>
-                <button id="adBannerActionBtn" onclick="triggerActiveAdAction()" class="px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[8.5px] font-black shrink-0">
-                    📍 GPS
-                </button>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button id="adBannerDeleteBtn" onclick="deleteActiveTopAd()" title="Reklamı Kaldır" class="hidden px-2 py-0.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 text-[8.5px] font-black shrink-0">
+                        🗑️ Kaldır
+                    </button>
+                    <button id="adBannerActionBtn" onclick="triggerActiveAdAction()" class="px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[8.5px] font-black shrink-0">
+                        📍 GPS
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -874,22 +879,50 @@
         }
 
         function normalizeImageUrl(rawUrl) {
-            const url = (rawUrl || '').trim();
-            if (!url) return '';
-            if (url.startsWith('data:image/')) return url;
-            const hizliMatch = url.match(/^https?:\/\/(?:www\.)?hizliresim\.com\/([a-zA-Z0-9]+)\/?$/i);
-            if (hizliMatch && hizliMatch[1]) {
-                return `https://i.hizliresim.com/${hizliMatch[1]}.jpg`;
+            let input = (rawUrl || '').trim();
+            if (!input) return '';
+
+            // 1. HTML <img src="..."> veya <a href="..."> kodundan gerçek görsel adresini ayıkla
+            const imgTagMatch = input.match(/<img[^>]+src\s*=\s*["']([^"']+)["']/i);
+            if (imgTagMatch && imgTagMatch[1]) {
+                input = imgTagMatch[1].trim();
+            } else {
+                // 2. BBCode [img]...[/img] kodundan ayıkla
+                const bbMatch = input.match(/\[img\]([^\[]+)\[\/img\]/i);
+                if (bbMatch && bbMatch[1]) {
+                    input = bbMatch[1].trim();
+                } else {
+                    // 3. Metin içinde geçen ilk http/https linkini bul
+                    const anyUrlMatch = input.match(/https?:\/\/[^\s"'<>\]\)]+/i);
+                    if (anyUrlMatch && anyUrlMatch[0]) {
+                        input = anyUrlMatch[0].trim();
+                    }
+                }
             }
-            return url;
+
+            // 4. Hızlı Resim sayfa linkini (https://hizliresim.com/KOD) doğrudan görsel adresine çevir
+            const hizliPageMatch = input.match(/^https?:\/\/(?:www\.)?hizliresim\.com\/([a-zA-Z0-9]+)\/?(?:\?.*)?$/i);
+            if (hizliPageMatch && hizliPageMatch[1]) {
+                return `https://i.hizliresim.com/${hizliPageMatch[1]}.jpg`;
+            }
+
+            return input;
+        }
+
+        function extractHizliResimCode(rawInput) {
+            const text = (rawInput || '').trim();
+            const directMatch = text.match(/i\.hizliresim\.com\/([a-zA-Z0-9]+)\./i);
+            if (directMatch && directMatch[1]) return directMatch[1];
+            const pageMatch = text.match(/hizliresim\.com\/([a-zA-Z0-9]+)/i);
+            if (pageMatch && pageMatch[1]) return pageMatch[1];
+            return null;
         }
 
         function handleSmartImgFallback(imgEl, originalUrl) {
             if (!imgEl) return;
             const step = Number(imgEl.dataset.fallbackStep || 0);
-            const hizliMatch = (originalUrl || '').trim().match(/^https?:\/\/(?:www\.)?hizliresim\.com\/([a-zA-Z0-9]+)\/?$/i);
-            if (hizliMatch && hizliMatch[1]) {
-                const code = hizliMatch[1];
+            const code = extractHizliResimCode(originalUrl) || extractHizliResimCode(imgEl.src);
+            if (code) {
                 if (step === 0) {
                     imgEl.dataset.fallbackStep = '1';
                     imgEl.src = `https://i.hizliresim.com/${code}.png`;
@@ -900,76 +933,44 @@
                     imgEl.src = `https://i.hizliresim.com/${code}.jpeg`;
                     return;
                 }
+                if (step === 2) {
+                    imgEl.dataset.fallbackStep = '3';
+                    imgEl.src = `https://i.hizliresim.com/${code}.webp`;
+                    return;
+                }
             }
             imgEl.style.display = 'none';
+            const statusEl = document.getElementById('newPostPreviewStatus');
+            if (statusEl && imgEl.id === 'newPostPreviewImg') {
+                statusEl.textContent = '⚠️ Görsel yüklenemedi. Hızlı Resim HTML kodunu veya direkt resim adresini kontrol edin.';
+                statusEl.className = 'text-[10px] font-bold text-rose-300';
+            }
             if (imgEl.nextElementSibling && imgEl.nextElementSibling.tagName === 'SPAN') {
                 imgEl.nextElementSibling.style.display = 'flex';
-            }
-        }
-
-        function compressImageFileToDataUrl(file, maxDim = 720, quality = 0.82) {
-            return new Promise((resolve, reject) => {
-                if (!file) { reject(new Error('Dosya seçilmedi')); return; }
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    const img = new Image();
-                    img.onload = () => {
-                        let w = img.width;
-                        let h = img.height;
-                        if (w > maxDim || h > maxDim) {
-                            if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-                            else { w = Math.round((w * maxDim) / h); h = maxDim; }
-                        }
-                        const canvas = document.createElement('canvas');
-                        canvas.width = w;
-                        canvas.height = h;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, w, h);
-                        resolve(canvas.toDataURL('image/jpeg', quality));
-                    };
-                    img.onerror = () => reject(new Error('Görsel okunamadı'));
-                    img.src = ev.target.result;
-                };
-                reader.onerror = () => reject(new Error('Dosya okunamadı'));
-                reader.readAsDataURL(file);
-            });
-        }
-
-        async function handleAvatarFileUpload(inputEl) {
-            const file = inputEl && inputEl.files && inputEl.files[0];
-            if (!file) return;
-            try {
-                const dataUrl = await compressImageFileToDataUrl(file, 360, 0.85);
-                applyCustomAvatarUrl(dataUrl);
-            } catch (err) {
-                showToast('❌ Görsel yüklenemedi, farklı bir dosya deneyin.');
-            }
-        }
-
-        async function handleNewPostFileUpload(inputEl) {
-            const file = inputEl && inputEl.files && inputEl.files[0];
-            if (!file) return;
-            try {
-                const dataUrl = await compressImageFileToDataUrl(file, 720, 0.82);
-                state.draftPostImageDataUrl = dataUrl;
-                const urlInp = document.getElementById('newPostImageUrl');
-                if (urlInp) urlInp.value = '';
-                previewNewPostImage(dataUrl);
-                showToast('🖼️ Görsel yüklendi!');
-            } catch (err) {
-                showToast('❌ Görsel yüklenemedi!');
             }
         }
 
         function previewNewPostImage(rawVal) {
             const box = document.getElementById('newPostPreviewBox');
             const img = document.getElementById('newPostPreviewImg');
+            const statusEl = document.getElementById('newPostPreviewStatus');
             if (!box || !img) return;
-            const resolved = normalizeImageUrl(rawVal);
-            if (resolved) {
+            const trimmed = (rawVal || '').trim();
+            const resolved = normalizeImageUrl(trimmed);
+            if (resolved && /^https?:\/\//i.test(resolved)) {
                 img.dataset.fallbackStep = '0';
                 img.style.display = 'block';
-                img.onerror = () => handleSmartImgFallback(img, rawVal);
+                if (statusEl) {
+                    statusEl.textContent = '⏳ Görsel önizlemesi yükleniyor...';
+                    statusEl.className = 'text-[10px] font-bold text-amber-300';
+                }
+                img.onload = () => {
+                    if (statusEl) {
+                        statusEl.textContent = '✅ Görsel hazır! Paylaş butonuna basabilirsiniz.';
+                        statusEl.className = 'text-[10px] font-bold text-emerald-400';
+                    }
+                };
+                img.onerror = () => handleSmartImgFallback(img, trimmed);
                 img.src = resolved;
                 box.classList.remove('hidden');
             } else {
@@ -1121,7 +1122,6 @@
             editingProfile: false,
             editDraft: null,
             wardrobeTab: 'frames',
-            draftPostImageDataUrl: '',
             unreadDmCounts: {},
             unreadMentionsByUser: {},
             lastRoomActivityAt: Date.now(),
@@ -2059,8 +2059,13 @@
                     const ad = activeAds[state.activeAdIndex % activeAds.length];
                     const tEl = document.getElementById('adBannerTitle');
                     const bEl = document.getElementById('adBannerActionBtn');
+                    const delEl = document.getElementById('adBannerDeleteBtn');
                     if (tEl) tEl.textContent = `${ad.title} • ${ad.sub}`;
                     if (bEl) bEl.textContent = ad.actionType === 'room' ? '🎙️ Gir' : '📍 GPS';
+                    if (delEl) {
+                        const canDel = ad.ownerId === me.id || isInfiniteEconomy(me);
+                        delEl.classList.toggle('hidden', !canDel);
+                    }
                 } else {
                     adBar.classList.add('hidden');
                 }
@@ -2103,13 +2108,40 @@
             }
         }
 
-        function switchTab(tab) {
-            if (state.currentRoomId && !state.roomMinimized) {
-                state.roomMinimized = true;
+        function deleteActiveTopAd() {
+            const activeAds = state.ads.filter(a => a.expiresAt > Date.now());
+            if (!activeAds.length) return;
+            const ad = activeAds[state.activeAdIndex % activeAds.length];
+            deleteAd(ad.id);
+        }
+
+        function deleteAd(adId) {
+            const me = getUser(state.currentUser.id);
+            const ad = state.ads.find(a => a.id === adId);
+            if (!ad) return;
+            if (ad.ownerId !== me.id && !isInfiniteEconomy(me)) {
+                showToast('❌ Yalnızca kendi reklamınızı kaldırabilirsiniz!');
+                return;
             }
-            state.activeTab = tab;
-            state.activeDmUserId = null;
-            state.editingProfile = false;
+            state.ads = state.ads.filter(a => a.id !== adId);
+            if (state.activeAdIndex >= state.ads.length) state.activeAdIndex = 0;
+            if (state.feedShowcaseAdIndex >= state.ads.length) state.feedShowcaseAdIndex = 0;
+            broadcastWorldState();
+            showToast('🗑️ Reklam kaldırıldı.');
+            renderApp();
+        }
+
+        function deleteFeedPost(postId) {
+            const me = getUser(state.currentUser.id);
+            const post = state.posts.find(p => p.id === postId);
+            if (!post) return;
+            if (post.userId !== me.id && !isInfiniteEconomy(me)) {
+                showToast('❌ Yalnızca kendi paylaşımınızı kaldırabilirsiniz!');
+                return;
+            }
+            state.posts = state.posts.filter(p => p.id !== postId);
+            broadcastWorldState();
+            showToast('🗑️ Paylaşım akıştan kaldırıldı.');
             renderApp();
         }
 
@@ -2289,7 +2321,7 @@
         }
 
         function applyCustomAvatarUrl(urlVal) {
-            const cleanUrl = (urlVal || '').trim();
+            const cleanUrl = normalizeImageUrl(urlVal);
             if (state.editingProfile && state.editDraft) {
                 state.editDraft.avatarUrl = cleanUrl;
                 closeModal();
@@ -2316,17 +2348,9 @@
                     </div>
 
                     <div class="p-3 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2">
-                        <div class="text-[11px] font-bold text-emerald-300">📁 Cihazdan Fotoğraf Yükle</div>
-                        <label class="w-full py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-black text-xs flex items-center justify-center gap-2 cursor-pointer">
-                            <span>🖼️ Bilgisayardan / Galeriden Seç</span>
-                            <input type="file" accept="image/*" onchange="handleAvatarFileUpload(this)" class="hidden">
-                        </label>
-                    </div>
-
-                    <div class="p-3 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2">
-                        <div class="text-[11px] font-bold text-amber-300">🔗 Hızlı Resim / Görsel URL Yapıştır</div>
+                        <div class="text-[11px] font-bold text-amber-300">🔗 Hızlı Resim / HTML Kodu / Görsel Linki Yapıştır</div>
                         <div class="flex gap-1.5">
-                            <input id="customAvatarUrlInput" type="text" value="${currentUrl.startsWith('data:') ? '' : currentUrl}" placeholder="https://hizliresim.com/... veya direkt URL" class="flex-1 px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white outline-none">
+                            <input id="customAvatarUrlInput" type="text" value="${currentUrl}" placeholder="Hızlı Resim HTML kodu veya direkt resim linki yapıştır..." class="flex-1 px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white outline-none focus:border-amber-400">
                             <button onclick="applyCustomAvatarUrl(document.getElementById('customAvatarUrlInput').value)" class="px-3 py-2 rounded-xl bg-emerald-500 text-zinc-950 font-black text-xs">Kaydet</button>
                         </div>
                         ${currentUrl ? `<button onclick="applyCustomAvatarUrl('')" class="text-[10px] text-rose-300 font-bold">Fotoğrafı Kaldır (İkona Dön)</button>` : ''}
@@ -4575,7 +4599,6 @@
         }
 
         function openNewPostModal() {
-            state.draftPostImageDataUrl = '';
             openModal(`
                 <div class="space-y-3 text-zinc-100">
                     <div class="flex items-center justify-between">
@@ -4584,22 +4607,17 @@
                     </div>
                     <input id="newPostTag" type="text" placeholder="Konum / Sahne Etiketi (Örn: Vespucci Sahil)" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white">
 
-                    <div class="p-2.5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-[10.5px] font-bold text-sky-300">🖼️ Görsel Ekle (Link veya Dosya):</span>
-                            <label class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-black text-[10px] cursor-pointer shrink-0">
-                                📁 Dosya Seç
-                                <input type="file" accept="image/*" onchange="handleNewPostFileUpload(this)" class="hidden">
-                            </label>
-                        </div>
-                        <input id="newPostImageUrl" type="text" oninput="state.draftPostImageDataUrl=''; previewNewPostImage(this.value);" placeholder="Hızlı Resim linki (https://hizliresim.com/...) veya direkt URL" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white outline-none focus:border-sky-400">
-                        <div id="newPostPreviewBox" class="hidden pt-1">
-                            <img id="newPostPreviewImg" src="" referrerpolicy="no-referrer" alt="Önizleme" class="w-full max-h-40 object-cover rounded-xl border border-amber-400/40">
+                    <div class="p-2.5 rounded-2xl bg-zinc-950 border border-sky-500/35 space-y-2">
+                        <div class="text-[10.5px] font-bold text-sky-300">🔗 Hızlı Resim Kodu veya Görsel Linki Yapıştır:</div>
+                        <input id="newPostImageUrl" type="text" oninput="previewNewPostImage(this.value)" onpaste="setTimeout(() => previewNewPostImage(this.value), 20)" placeholder='Hızlı Resim HTML (<a href=...><img src=...></a>) veya link yapıştır...' class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white outline-none focus:border-sky-400">
+                        <div id="newPostPreviewBox" class="hidden pt-1 space-y-1">
+                            <div id="newPostPreviewStatus" class="text-[10px] font-bold text-amber-300">⏳ Görsel önizlemesi yükleniyor...</div>
+                            <img id="newPostPreviewImg" src="" referrerpolicy="no-referrer" alt="Paylaşım Önizleme" class="w-full max-h-48 object-cover rounded-xl border border-amber-400/50 bg-zinc-900">
                         </div>
                     </div>
 
                     <textarea id="newPostCaption" rows="3" placeholder="Açıklama yazın..." class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"></textarea>
-                    <button onclick="confirmCreatePost()" class="w-full py-2.5 rounded-xl bg-amber-500 text-zinc-950 font-black text-xs">Paylaş</button>
+                    <button onclick="confirmCreatePost()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs">Paylaş</button>
                 </div>
             `);
         }
@@ -4607,12 +4625,11 @@
         function confirmCreatePost() {
             const tag = document.getElementById('newPostTag').value.trim() || '📍 Los Santos';
             const rawUrl = (document.getElementById('newPostImageUrl').value || '').trim();
-            const imageUrl = state.draftPostImageDataUrl || normalizeImageUrl(rawUrl);
+            const imageUrl = normalizeImageUrl(rawUrl);
             const cap = document.getElementById('newPostCaption').value.trim();
             if (!cap) { showToast('❌ Bir açıklama yazın!'); return; }
             const me = getUser(state.currentUser.id);
             state.posts.unshift({ id: 'p_' + Date.now(), userId: me.id, imageTag: tag, imageUrl, caption: cap, likes: [], giftsReceived: 0, comments: [] });
-            state.draftPostImageDataUrl = '';
             me.stats = me.stats || {};
             me.stats.postsCreated = (me.stats.postsCreated || 0) + 1;
             closeModal();
@@ -5870,15 +5887,22 @@
                         </div>
                     </div>
 
-                    ${showcaseAd ? `
+                    ${showcaseAd ? (() => {
+                        const canDeleteAd = showcaseAd.ownerId === state.currentUser.id || isInfiniteEconomy(state.currentUser);
+                        return `
                         <div class="p-3 rounded-3xl bg-gradient-to-r from-amber-950/60 via-zinc-900 to-amber-950/60 border border-amber-500/35 space-y-2">
-                            <div class="flex items-center justify-between">
+                            <div class="flex items-center justify-between gap-1.5">
                                 <span class="px-2 py-0.5 rounded-lg bg-amber-500 text-zinc-950 font-black text-[9px]">REKLAM</span>
                                 <div class="flex items-center gap-1.5">
                                     <span class="text-[10px] text-zinc-400">${(state.feedShowcaseAdIndex % activeAds.length) + 1}/${activeAds.length}</span>
                                     ${activeAds.length > 1 ? `
                                         <button onclick="shiftFeedShowcaseAd(-1)" class="w-6 h-6 rounded-full bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-black flex items-center justify-center">‹</button>
                                         <button onclick="shiftFeedShowcaseAd(1)" class="w-6 h-6 rounded-full bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-black flex items-center justify-center">›</button>
+                                    ` : ''}
+                                    ${canDeleteAd ? `
+                                        <button onclick="deleteAd('${showcaseAd.id}')" class="px-2 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-300 font-black text-[9.5px]">
+                                            🗑️ Reklamı Kaldır
+                                        </button>
                                     ` : ''}
                                 </div>
                             </div>
@@ -5893,7 +5917,8 @@
                                 </button>
                             </div>
                         </div>
-                    ` : ''}
+                        `;
+                    })() : ''}
 
                     ${state.posts.map(post => {
                         const author = getUser(post.userId);
@@ -5902,6 +5927,7 @@
                         const liked = post.likes.includes(state.currentUser.id);
                         const comments = post.comments || [];
                         const resolvedPostImg = post.imageUrl ? normalizeImageUrl(post.imageUrl) : '';
+                        const canDeletePost = post.userId === state.currentUser.id || isInfiniteEconomy(state.currentUser);
                         return `
                             <div class="p-3 rounded-3xl bg-zinc-900 border border-zinc-800 space-y-2.5">
                                 <div class="flex items-center justify-between gap-2">
@@ -5918,7 +5944,14 @@
                                             <div class="text-[10px] text-zinc-500">#${author.id}</div>
                                         </div>
                                     </div>
-                                    <span class="text-[10px] font-bold text-sky-300 bg-sky-500/10 px-2 py-0.5 rounded-lg shrink-0">💎 ${post.giftsReceived.toLocaleString('tr-TR')}</span>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <span class="text-[10px] font-bold text-sky-300 bg-sky-500/10 px-2 py-0.5 rounded-lg">💎 ${post.giftsReceived.toLocaleString('tr-TR')}</span>
+                                        ${canDeletePost ? `
+                                            <button onclick="deleteFeedPost('${post.id}')" title="Paylaşımı Kaldır" class="px-2 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-300 text-[9.5px] font-black">
+                                                🗑️ Kaldır
+                                            </button>
+                                        ` : ''}
+                                    </div>
                                 </div>
 
                                 ${resolvedPostImg ? `
