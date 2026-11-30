@@ -372,14 +372,9 @@
                     <span class="px-1.5 py-0.5 rounded bg-amber-500 text-zinc-950 font-black text-[8.5px] shrink-0 leading-none">REKLAM</span>
                     <div id="adBannerTitle" class="text-[10px] font-bold text-amber-200 truncate"></div>
                 </div>
-                <div class="flex items-center gap-1 shrink-0">
-                    <button id="adBannerDeleteBtn" onclick="deleteActiveTopAd()" title="Reklamı Kaldır" class="hidden px-2 py-0.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/40 text-rose-200 text-[8.5px] font-black shrink-0">
-                        🗑️ Kaldır
-                    </button>
-                    <button id="adBannerActionBtn" onclick="triggerActiveAdAction()" class="px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[8.5px] font-black shrink-0">
-                        📍 GPS
-                    </button>
-                </div>
+                <button id="adBannerActionBtn" onclick="triggerActiveAdAction()" class="px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[8.5px] font-black shrink-0">
+                    📍 GPS
+                </button>
             </div>
         </div>
 
@@ -881,18 +876,16 @@
         function normalizeImageUrl(rawUrl) {
             let input = (rawUrl || '').trim();
             if (!input) return '';
+            if (input.startsWith('data:image/')) return input;
 
-            // 1. HTML <img src="..."> veya <a href="..."> kodundan gerçek görsel adresini ayıkla
             const imgTagMatch = input.match(/<img[^>]+src\s*=\s*["']([^"']+)["']/i);
             if (imgTagMatch && imgTagMatch[1]) {
                 input = imgTagMatch[1].trim();
             } else {
-                // 2. BBCode [img]...[/img] kodundan ayıkla
                 const bbMatch = input.match(/\[img\]([^\[]+)\[\/img\]/i);
                 if (bbMatch && bbMatch[1]) {
                     input = bbMatch[1].trim();
                 } else {
-                    // 3. Metin içinde geçen ilk http/https linkini bul
                     const anyUrlMatch = input.match(/https?:\/\/[^\s"'<>\]\)]+/i);
                     if (anyUrlMatch && anyUrlMatch[0]) {
                         input = anyUrlMatch[0].trim();
@@ -900,7 +893,6 @@
                 }
             }
 
-            // 4. Hızlı Resim sayfa linkini (https://hizliresim.com/KOD) doğrudan görsel adresine çevir
             const hizliPageMatch = input.match(/^https?:\/\/(?:www\.)?hizliresim\.com\/([a-zA-Z0-9]+)\/?(?:\?.*)?$/i);
             if (hizliPageMatch && hizliPageMatch[1]) {
                 return `https://i.hizliresim.com/${hizliPageMatch[1]}.jpg`;
@@ -957,7 +949,7 @@
             if (!box || !img) return;
             const trimmed = (rawVal || '').trim();
             const resolved = normalizeImageUrl(trimmed);
-            if (resolved && /^https?:\/\//i.test(resolved)) {
+            if (resolved && (/^https?:\/\//i.test(resolved) || resolved.startsWith('data:image/'))) {
                 img.dataset.fallbackStep = '0';
                 img.style.display = 'block';
                 if (statusEl) {
@@ -2059,13 +2051,8 @@
                     const ad = activeAds[state.activeAdIndex % activeAds.length];
                     const tEl = document.getElementById('adBannerTitle');
                     const bEl = document.getElementById('adBannerActionBtn');
-                    const delEl = document.getElementById('adBannerDeleteBtn');
                     if (tEl) tEl.textContent = `${ad.title} • ${ad.sub}`;
                     if (bEl) bEl.textContent = ad.actionType === 'room' ? '🎙️ Gir' : '📍 GPS';
-                    if (delEl) {
-                        const canDel = ad.ownerId === me.id || isInfiniteEconomy(me);
-                        delEl.classList.toggle('hidden', !canDel);
-                    }
                 } else {
                     adBar.classList.add('hidden');
                 }
@@ -2108,40 +2095,13 @@
             }
         }
 
-        function deleteActiveTopAd() {
-            const activeAds = state.ads.filter(a => a.expiresAt > Date.now());
-            if (!activeAds.length) return;
-            const ad = activeAds[state.activeAdIndex % activeAds.length];
-            deleteAd(ad.id);
-        }
-
-        function deleteAd(adId) {
-            const me = getUser(state.currentUser.id);
-            const ad = state.ads.find(a => a.id === adId);
-            if (!ad) return;
-            if (ad.ownerId !== me.id && !isInfiniteEconomy(me)) {
-                showToast('❌ Yalnızca kendi reklamınızı kaldırabilirsiniz!');
-                return;
+        function switchTab(tab) {
+            if (state.currentRoomId && !state.roomMinimized) {
+                state.roomMinimized = true;
             }
-            state.ads = state.ads.filter(a => a.id !== adId);
-            if (state.activeAdIndex >= state.ads.length) state.activeAdIndex = 0;
-            if (state.feedShowcaseAdIndex >= state.ads.length) state.feedShowcaseAdIndex = 0;
-            broadcastWorldState();
-            showToast('🗑️ Reklam kaldırıldı.');
-            renderApp();
-        }
-
-        function deleteFeedPost(postId) {
-            const me = getUser(state.currentUser.id);
-            const post = state.posts.find(p => p.id === postId);
-            if (!post) return;
-            if (post.userId !== me.id && !isInfiniteEconomy(me)) {
-                showToast('❌ Yalnızca kendi paylaşımınızı kaldırabilirsiniz!');
-                return;
-            }
-            state.posts = state.posts.filter(p => p.id !== postId);
-            broadcastWorldState();
-            showToast('🗑️ Paylaşım akıştan kaldırıldı.');
+            state.activeTab = tab;
+            state.activeDmUserId = null;
+            state.editingProfile = false;
             renderApp();
         }
 
@@ -2348,9 +2308,9 @@
                     </div>
 
                     <div class="p-3 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2">
-                        <div class="text-[11px] font-bold text-amber-300">🔗 Hızlı Resim / HTML Kodu / Görsel Linki Yapıştır</div>
+                        <div class="text-[11px] font-bold text-amber-300">🔗 Hızlı Resim HTML Kodu / Görsel Linki Yapıştır</div>
                         <div class="flex gap-1.5">
-                            <input id="customAvatarUrlInput" type="text" value="${currentUrl}" placeholder="Hızlı Resim HTML kodu veya direkt resim linki yapıştır..." class="flex-1 px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white outline-none focus:border-amber-400">
+                            <input id="customAvatarUrlInput" type="text" value="${currentUrl}" placeholder="Hızlı Resim HTML kodu veya direkt resim linki..." class="flex-1 px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white outline-none focus:border-amber-400">
                             <button onclick="applyCustomAvatarUrl(document.getElementById('customAvatarUrlInput').value)" class="px-3 py-2 rounded-xl bg-emerald-500 text-zinc-950 font-black text-xs">Kaydet</button>
                         </div>
                         ${currentUrl ? `<button onclick="applyCustomAvatarUrl('')" class="text-[10px] text-rose-300 font-bold">Fotoğrafı Kaldır (İkona Dön)</button>` : ''}
@@ -4598,6 +4558,36 @@
             renderApp();
         }
 
+        function deleteUserAd(adId) {
+            const me = getUser(state.currentUser.id);
+            const ad = state.ads.find(a => a.id === adId);
+            if (!ad) return;
+            if (ad.ownerId !== me.id && !isInfiniteEconomy(me)) {
+                showToast('❌ Yalnızca kendi reklamınızı kaldırabilirsiniz!');
+                return;
+            }
+            state.ads = state.ads.filter(a => a.id !== adId);
+            if (state.activeAdIndex >= state.ads.length) state.activeAdIndex = 0;
+            if (state.feedShowcaseAdIndex >= state.ads.length) state.feedShowcaseAdIndex = 0;
+            broadcastWorldState();
+            showToast('🗑️ Reklam kaldırıldı.');
+            renderApp();
+        }
+
+        function deleteFeedPost(postId) {
+            const me = getUser(state.currentUser.id);
+            const post = state.posts.find(p => p.id === postId);
+            if (!post) return;
+            if (post.userId !== me.id && !isInfiniteEconomy(me)) {
+                showToast('❌ Yalnızca kendi paylaşımınızı kaldırabilirsiniz!');
+                return;
+            }
+            state.posts = state.posts.filter(p => p.id !== postId);
+            broadcastWorldState();
+            showToast('🗑️ Paylaşım akıştan kaldırıldı.');
+            renderApp();
+        }
+
         function openNewPostModal() {
             openModal(`
                 <div class="space-y-3 text-zinc-100">
@@ -5876,6 +5866,7 @@
         function renderFeedTab() {
             const activeAds = state.ads.filter(a => a.expiresAt > Date.now());
             const showcaseAd = activeAds.length ? activeAds[state.feedShowcaseAdIndex % activeAds.length] : null;
+            const myActiveAds = activeAds.filter(a => a.ownerId === state.currentUser.id);
 
             return `
                 <div class="p-3 space-y-3">
@@ -5888,7 +5879,7 @@
                     </div>
 
                     ${showcaseAd ? (() => {
-                        const canDeleteAd = showcaseAd.ownerId === state.currentUser.id || isInfiniteEconomy(state.currentUser);
+                        const canDeleteShowcaseAd = showcaseAd.ownerId === state.currentUser.id || isInfiniteEconomy(state.currentUser);
                         return `
                         <div class="p-3 rounded-3xl bg-gradient-to-r from-amber-950/60 via-zinc-900 to-amber-950/60 border border-amber-500/35 space-y-2">
                             <div class="flex items-center justify-between gap-1.5">
@@ -5899,8 +5890,8 @@
                                         <button onclick="shiftFeedShowcaseAd(-1)" class="w-6 h-6 rounded-full bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-black flex items-center justify-center">‹</button>
                                         <button onclick="shiftFeedShowcaseAd(1)" class="w-6 h-6 rounded-full bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-black flex items-center justify-center">›</button>
                                     ` : ''}
-                                    ${canDeleteAd ? `
-                                        <button onclick="deleteAd('${showcaseAd.id}')" class="px-2 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-300 font-black text-[9.5px]">
+                                    ${canDeleteShowcaseAd ? `
+                                        <button onclick="deleteUserAd('${showcaseAd.id}')" class="px-2 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-300 font-black text-[9.5px]">
                                             🗑️ Reklamı Kaldır
                                         </button>
                                     ` : ''}
@@ -5919,6 +5910,25 @@
                         </div>
                         `;
                     })() : ''}
+
+                    ${myActiveAds.length ? `
+                        <div class="p-3 rounded-3xl bg-zinc-900/95 border border-amber-500/30 space-y-2">
+                            <div class="text-[11px] font-black text-amber-300">📢 Aktif Reklamlarım (${myActiveAds.length})</div>
+                            <div class="space-y-1.5">
+                                ${myActiveAds.map(ad => `
+                                    <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-2xl bg-zinc-950 border border-zinc-800">
+                                        <div class="min-w-0">
+                                            <div class="text-xs font-bold text-white truncate">${ad.title}</div>
+                                            <div class="text-[10px] text-zinc-400 truncate">${ad.sub}</div>
+                                        </div>
+                                        <button onclick="deleteUserAd('${ad.id}')" class="px-2.5 py-1 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-300 font-black text-[10px] shrink-0">
+                                            🗑️ Reklamı Kaldır
+                                        </button>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
 
                     ${state.posts.map(post => {
                         const author = getUser(post.userId);
