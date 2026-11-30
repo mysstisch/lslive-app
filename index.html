@@ -2392,8 +2392,8 @@
                     vip: 0,
                     vipExpiresAt: 0,
                     diamonds: 1000,
-                    cash: 15000,
-                    walletCash: 500,
+                    cash: 0,
+                    walletCash: 0,
                     streamerDiamonds: 0,
                     partnerId: null,
                     bestieId: null,
@@ -5445,40 +5445,53 @@
 
         function processGameDiamondPurchase(usedDollars, gainedDiamonds, paymentMethod) {
             const me = getUser(state.currentUser.id);
-            const available = paymentMethod === 'cash' ? (me.walletCash || 0) : (me.cash || 0);
+            const isInIframe = window.parent && window.parent !== window;
 
-            try {
-                window.parent.postMessage({
-                    rinaPhone: 'pay',
-                    type: 'LSLIVE_PURCHASE_DIAMONDS',
-                    playerId: me.id,
-                    playerName: me.name,
-                    paymentMethod: paymentMethod,
-                    dollarAmount: usedDollars,
-                    diamondAmount: gainedDiamonds
-                }, '*');
-                fetch('/api/payment', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        method: paymentMethod,
-                        amount: usedDollars,
-                        diamonds: gainedDiamonds,
+            if (paymentMethod === 'iap_direct') {
+                if (!isInfiniteEconomy(me)) {
+                    me.diamonds = (me.diamonds || 0) + gainedDiamonds;
+                }
+                recordPurchaseLog(me.id, `💎 ${gainedDiamonds.toLocaleString('tr-TR')} Elmas Hızlı Yükleme ($${usedDollars.toLocaleString('tr-TR')})`, 0);
+                const inp = document.getElementById('customDollarConvertInput');
+                if (inp) inp.value = '';
+                closeModal();
+                broadcastWorldState();
+                showToast(`✅ +${gainedDiamonds.toLocaleString('tr-TR')} 💎 hesabınıza yüklendi!`);
+                renderApp();
+                return;
+            }
+
+            if (isInIframe) {
+                const reqId = 'pay_' + me.id + '_' + Date.now();
+                state.pendingPhonePayment = { reqId, usedDollars, gainedDiamonds, paymentMethod };
+                try {
+                    window.parent.postMessage({
+                        rinaPhone: 'pay',
+                        action: 'pay',
+                        requestId: reqId,
+                        type: 'LSLIVE_PURCHASE_DIAMONDS',
                         playerId: me.id,
                         playerName: me.name,
-                        idempotencyKey: 'lslive_' + me.id + '_' + Date.now()
-                    })
-                }).catch(() => {});
-            } catch (e) {}
+                        method: paymentMethod,
+                        paymentMethod: paymentMethod,
+                        amount: usedDollars,
+                        dollarAmount: usedDollars,
+                        diamondAmount: gainedDiamonds
+                    }, '*');
+                } catch (e) {}
+                showToast(`⏳ Oyun içi ${paymentMethod === 'cash' ? 'Nakit ($)' : 'Banka ($)'} ödemesi bekleniyor...`);
+                return;
+            }
 
-            if (paymentMethod !== 'iap_direct' && !isInfiniteEconomy(me) && available < usedDollars) {
-                showToast(`❌ Yetersiz ${paymentMethod === 'cash' ? 'Nakit ($)' : 'Banka ($)'} bakiyesi! Uygulama İçi Ödeme seçeneğini kullanabilirsiniz.`);
+            const available = paymentMethod === 'cash' ? (me.walletCash || 0) : (me.cash || 0);
+            if (!isInfiniteEconomy(me) && available < usedDollars) {
+                showToast(`❌ Canlı oyun içi ${paymentMethod === 'cash' ? 'Nakit ($)' : 'Banka ($)'} bakiyesi yetersiz! (Mevcut: $${available.toLocaleString('tr-TR')})`);
                 return;
             }
 
             if (!isInfiniteEconomy(me)) {
                 if (paymentMethod === 'cash') me.walletCash -= usedDollars;
-                else if (paymentMethod === 'bank') me.cash -= usedDollars;
+                else me.cash -= usedDollars;
                 me.diamonds = (me.diamonds || 0) + gainedDiamonds;
             }
             recordPurchaseLog(me.id, `💎 ${gainedDiamonds.toLocaleString('tr-TR')} Elmas Satın Alma ($${usedDollars.toLocaleString('tr-TR')})`, 0);
@@ -5486,30 +5499,64 @@
             if (inp) inp.value = '';
             closeModal();
             broadcastWorldState();
-            const methodLabel = paymentMethod === 'cash' ? '💵 Nakit ($)' : (paymentMethod === 'bank' ? '💳 Banka ($)' : '📲 Uygulama İçi Ödeme');
+            const methodLabel = paymentMethod === 'cash' ? '💵 Nakit ($)' : '💳 Banka ($)';
             showToast(`✅ ${methodLabel} ile +${gainedDiamonds.toLocaleString('tr-TR')} 💎 hesabınıza yüklendi!`);
             renderApp();
+        }
+
+        function requestLiveGameBalanceFromPhone() {
+            try {
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ rinaPhone: 'getBalance', type: 'LSLIVE_REQUEST_BALANCE' }, '*');
+                }
+            } catch (e) {}
         }
 
         window.addEventListener('message', (ev) => {
             const d = ev.data;
             if (!d || typeof d !== 'object') return;
-            if (state.currentUser) {
-                const me = getUser(state.currentUser.id);
-                if (typeof d.cash === 'number' && !isInfiniteEconomy(me)) {
-                    me.walletCash = d.cash;
-                    saveLocalState();
-                    renderApp();
-                }
-                if (typeof d.bank === 'number' && !isInfiniteEconomy(me)) {
-                    me.cash = d.bank;
-                    saveLocalState();
-                    renderApp();
-                }
-                if (d.type === 'LSLIVE_GRANT_DIAMONDS' && Number(d.diamonds) > 0) {
-                    me.diamonds = (me.diamonds || 0) + Number(d.diamonds);
+            if (!state.currentUser) return;
+            const me = getUser(state.currentUser.id);
+
+            const incomingCash = typeof d.cash === 'number' ? d.cash : (typeof d.walletCash === 'number' ? d.walletCash : (d.money && typeof d.money.cash === 'number' ? d.money.cash : null));
+            const incomingBank = typeof d.bank === 'number' ? d.bank : (typeof d.bankBalance === 'number' ? d.bankBalance : (d.money && typeof d.money.bank === 'number' ? d.money.bank : null));
+
+            if (incomingCash !== null && !isInfiniteEconomy(me)) {
+                me.walletCash = incomingCash;
+                saveLocalState();
+                renderApp();
+            }
+            if (incomingBank !== null && !isInfiniteEconomy(me)) {
+                me.cash = incomingBank;
+                saveLocalState();
+                renderApp();
+            }
+
+            const pending = state.pendingPhonePayment;
+            const paymentApproved = d.type === 'LSLIVE_GRANT_DIAMONDS' || d.type === 'LSLIVE_PAYMENT_SUCCESS' || d.paid === true || d.success === true;
+            const paymentFailed = d.type === 'LSLIVE_PAYMENT_FAILED' || d.paid === false || d.success === false;
+
+            if (paymentFailed && pending) {
+                state.pendingPhonePayment = null;
+                showToast(`❌ Oyun içi ${pending.paymentMethod === 'cash' ? 'Nakit' : 'Banka'} bakiyeniz yetersiz veya işlem iptal edildi!`);
+                return;
+            }
+
+            if (paymentApproved) {
+                const grantedDiamonds = Number(d.diamonds || (pending && pending.gainedDiamonds) || 0);
+                const paidUsd = Number(d.dollarAmount || (pending && pending.usedDollars) || 0);
+                const mType = d.paymentMethod || (pending && pending.paymentMethod) || 'bank';
+                state.pendingPhonePayment = null;
+                if (grantedDiamonds > 0) {
+                    if (!isInfiniteEconomy(me)) {
+                        me.diamonds = (me.diamonds || 0) + grantedDiamonds;
+                    }
+                    recordPurchaseLog(me.id, `💎 ${grantedDiamonds.toLocaleString('tr-TR')} Elmas (${mType === 'cash' ? 'Nakit' : 'Banka'} $${paidUsd.toLocaleString('tr-TR')})`, 0);
+                    const inp = document.getElementById('customDollarConvertInput');
+                    if (inp) inp.value = '';
+                    closeModal();
                     broadcastWorldState();
-                    showToast(`💎 +${Number(d.diamonds).toLocaleString('tr-TR')} Elmas hesabınıza tanımlandı!`);
+                    showToast(`✅ Canlı oyun bakiyesiyle +${grantedDiamonds.toLocaleString('tr-TR')} 💎 alındı!`);
                     renderApp();
                 }
             }
@@ -7334,9 +7381,16 @@
 
         loadLocalState();
         state.rooms = state.rooms.filter(r => r.id !== '20001' && r.id !== '20002');
+        state.users.forEach(u => {
+            if (!isInfiniteEconomy(u)) {
+                if (u.cash === 15000) u.cash = 0;
+                if (u.walletCash === 500) u.walletCash = 0;
+            }
+        });
         if (state.currentUser) {
             updateCurrentUserPresence(true, false);
         }
+        requestLiveGameBalanceFromPhone();
         loadYoutubeIframeApi();
         initP2PNetwork();
         if (state.currentUser) {
