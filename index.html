@@ -25,7 +25,7 @@
         }
         ::-webkit-scrollbar { width: 4px; height: 4px; }
         ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: rgba(161, 161, 170, 0.4); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb { background: rgba(161, 161, 170, 0.35); border-radius: 9999px; }
 
         .ig-story-ring {
             background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
@@ -53,7 +53,6 @@
         }
     </style>
     <script>
-        /* Rina Gateway API v2 & iFruit Store Telefon Köprüsü */
         const RINA_GATEWAY_BASE = "https://www.rina-roleplay.com/gateway/api/v2";
         const RINA_SERVER_ID = 1;
         const RINA_APP_SLUG = "lsgram";
@@ -90,55 +89,67 @@
         <!-- Üst Bar (Instagram Header) -->
         <header id="topHeader" class="relative z-20 px-3.5 py-2.5 bg-white/95 dark:bg-black/95 border-b border-zinc-200 dark:border-zinc-800/90 flex items-center justify-between shrink-0">
             <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-lg ig-story-ring flex items-center justify-center shadow-xs">
-                    <div class="w-full h-full rounded-[6px] bg-white dark:bg-black flex items-center justify-center text-sm font-black">
-                        📷
-                    </div>
-                </div>
-                <h1 onclick="switchTab('feed')" class="font-black text-lg tracking-tight cursor-pointer text-zinc-900 dark:text-white">
+                <h1 onclick="switchTab('feed')" class="font-black text-xl tracking-tight italic cursor-pointer text-zinc-900 dark:text-white">
                     LSGram
                 </h1>
-                <span class="w-2 h-2 rounded-full bg-emerald-500" title="Canlı Bağlantı Aktif"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Canlı Senkronizasyon"></span>
             </div>
 
             <div class="flex items-center gap-2">
-                <!-- Siyah / Beyaz Tema Değiştirici -->
-                <button onclick="toggleTheme()" id="themeToggleBtn" title="Siyah / Beyaz Tema Değiştir" class="px-2.5 py-1.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-xs font-bold flex items-center gap-1 transition">
-                    <span id="themeIcon">☀️</span>
-                    <span id="themeLabel" class="text-[11px]">Beyaz</span>
+                <!-- Takip İstekleri / Bildirimler -->
+                <button id="headerNotifBtn" onclick="openFollowRequestsModal()" class="hidden relative p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition" title="Bildirimler & Takip İstekleri">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/>
+                    </svg>
+                    <span id="reqBadgeDot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500"></span>
                 </button>
 
-                <!-- Yeni Gönderi / Hikaye Ekle (Giriş yapılmışsa) -->
-                <button id="headerCreateBtn" onclick="openCreateChoiceModal()" class="hidden px-2.5 py-1.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs shadow-xs">
-                    + Paylaş
+                <!-- Siyah / Beyaz Tema Geçişi -->
+                <button onclick="toggleTheme()" id="themeToggleBtn" class="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-800 text-[11px] font-bold transition">
+                    <span id="themeLabel">Beyaz Tema</span>
+                </button>
+
+                <!-- Yeni Oluştur -->
+                <button id="headerCreateBtn" onclick="openCreateChoiceModal()" class="hidden p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition" title="Oluştur">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+                        <path stroke-linecap="round" d="M12 8v8M8 12h8"></path>
+                    </svg>
                 </button>
             </div>
         </header>
 
         <!-- Ana İçerik Alanı -->
-        <main id="mainContent" class="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-zinc-50 dark:bg-black"></main>
+        <main id="mainContent" class="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-white dark:bg-black"></main>
 
-        <!-- Alt Navigasyon (Instagram Bottom Bar) -->
-        <nav id="bottomNav" class="hidden relative z-20 bg-white/95 dark:bg-black/95 border-t border-zinc-200 dark:border-zinc-800/90 px-2 py-1.5 grid grid-cols-5 gap-1 shrink-0">
-            <button onclick="switchTab('feed')" data-tab="feed" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-zinc-900 dark:text-white">
-                <span class="text-lg leading-none">🏠</span>
-                <span class="text-[10px] font-bold mt-0.5">Akış</span>
+        <!-- Alt Navigasyon (Instagram 5'li Bar: Ana Sayfa, Keşfet, Reels, Mesajlar, Profil) -->
+        <nav id="bottomNav" class="hidden relative z-20 bg-white/95 dark:bg-black/95 border-t border-zinc-200 dark:border-zinc-800/90 px-2 py-2 grid grid-cols-5 gap-1 shrink-0">
+            <button onclick="switchTab('feed')" data-tab="feed" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-900 dark:text-white">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/>
+                </svg>
             </button>
-            <button onclick="switchTab('explore')" data-tab="explore" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-zinc-400">
-                <span class="text-lg leading-none">🔍</span>
-                <span class="text-[10px] font-bold mt-0.5">Keşfet</span>
+            <button onclick="switchTab('explore')" data-tab="explore" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-400">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+                </svg>
             </button>
-            <button onclick="openCreateChoiceModal()" class="flex flex-col items-center justify-center py-1 rounded-xl text-zinc-900 dark:text-white">
-                <span class="w-7 h-7 rounded-lg border-2 border-zinc-900 dark:border-white flex items-center justify-center text-sm font-black leading-none">+</span>
+            <button onclick="switchTab('reels')" data-tab="reels" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-400">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9h18M9 3l3 6M15 3l3 6M10 12.5l5 3-5 3v-6z"/>
+                </svg>
             </button>
-            <button onclick="switchTab('dm')" data-tab="dm" class="nav-btn relative flex flex-col items-center justify-center py-1 rounded-xl text-zinc-400">
-                <span class="text-lg leading-none">✉️</span>
-                <span class="text-[10px] font-bold mt-0.5">Mesajlar</span>
+            <button onclick="switchTab('dm')" data-tab="dm" class="nav-btn relative flex flex-col items-center justify-center py-1 text-zinc-400">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/>
+                </svg>
                 <span id="dmUnreadBadge" class="hidden absolute top-1 right-4 w-2 h-2 rounded-full bg-rose-500"></span>
             </button>
-            <button onclick="switchTab('profile')" data-tab="profile" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-zinc-400">
-                <span class="text-lg leading-none">👤</span>
-                <span class="text-[10px] font-bold mt-0.5">Profil</span>
+            <button onclick="switchTab('profile')" data-tab="profile" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-400">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
+                </svg>
             </button>
         </nav>
 
@@ -147,7 +158,7 @@
             <div id="modalContent" class="w-full max-h-[88%] overflow-y-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 shadow-2xl text-zinc-900 dark:text-zinc-100"></div>
         </div>
 
-        <!-- Tam Ekran Hikaye İzleyici -->
+        <!-- Tam Ekran Hikaye & Öne Çıkanlar İzleyici -->
         <div id="storyViewerOverlay" class="hidden absolute inset-0 z-50 bg-black text-white flex flex-col justify-between p-4"></div>
 
         <!-- Toast Bildirim -->
@@ -160,14 +171,12 @@
         /* =========================================================================
            1. SABİTLER, DEPOLAMA VE RINA GATEWAY API v2
            ========================================================================= */
-        const STORAGE_KEY = 'lsgram_prod_v1';
+        const STORAGE_KEY = 'lsgram_ig_clone_v2';
         const THEME_KEY = 'lsgram_theme_mode';
         const FIREBASE_RTDB_URL = 'https://lslive-8fee7-default-rtdb.firebaseio.com';
         const RINA_CFG_KEY = 'lsgram_rina_cfg';
         const RINA_TOKEN_KEY = 'lsgram_rina_tokens';
         const RINA_STATE_KEY = 'lsgram_rina_oauth_state';
-
-        const AVATARS = ['🕶️', '📸', '🏎️', '💃', '🔥', '👑', '🎧', '🦊', '🐺', '🦋', '🌹', '⚡'];
 
         let rinaCfg = {
             clientId: '',
@@ -179,26 +188,25 @@
             accessToken: null,
             refreshToken: null,
             expiresAt: 0,
-            clubUser: null,
-            lastBadge: 0
+            clubUser: null
         };
 
         const DEFAULT_USERS = [
-            { id: '10001', username: 'mystisch', name: 'mystisch', password: '566311', recoveryCode: '8502', avatar: '👑', avatarUrl: '', bio: 'Los Santos • LSGram Kurucusu', verified: true, isFounder: true },
-            { id: '10002', username: 'moulinrouge', name: 'moulinrouge', password: '566311', recoveryCode: '8502', avatar: '🌹', avatarUrl: '', bio: 'Vinewood & Bahama Mamas ✨', verified: true, isFounder: true }
+            { id: '10001', username: 'mystisch', name: 'mystisch', password: '566311', recoveryCode: '8502', avatarUrl: '', bio: 'Los Santos • LSGram Kurucusu', isPrivate: false, verified: true, isFounder: true },
+            { id: '10002', username: 'moulinrouge', name: 'moulinrouge', password: '566311', recoveryCode: '8502', avatarUrl: '', bio: 'Vinewood & Bahama Mamas', isPrivate: false, verified: true, isFounder: true }
         ];
 
         const DEFAULT_POSTS = [
             {
                 id: 'post_init_1',
                 userId: '10001',
+                type: 'post', // 'post' veya 'reel'
                 location: 'Vinewood Bulvarı, Los Santos',
                 imageUrl: '',
-                fallbackBanner: '🌃 Los Santos Gece Manzarası • LSGram Açıldı!',
-                caption: 'LSGram yayında! Hikayeni paylaş, fotoğrafını yükle ve şehrin nabzını tut 📸✨',
+                caption: 'LSGram yayında! Telefon albümünden fotoğrafını yükle, hikayeni ve Reels videolarını paylaş @moulinrouge',
                 likes: ['10002'],
                 comments: [
-                    { id: 'c_init_1', userId: '10002', text: 'Harika görünüyor! 🔥', ts: Date.now() - 60000 }
+                    { id: 'c_init_1', userId: '10002', text: 'Harika görünüyor!', ts: Date.now() - 60000 }
                 ],
                 ts: Date.now() - 120000
             }
@@ -209,10 +217,21 @@
                 id: 'story_init_1',
                 userId: '10001',
                 imageUrl: '',
-                text: '🔥 LSGram Hikayeler Aktif! Sen de + butonundan hikayeni paylaş.',
-                bgClass: 'from-zinc-900 via-neutral-800 to-black',
+                text: 'LSGram Hikayeler Aktif! Telefon albümünden fotoğraf seçerek hikayeni paylaş.',
                 expiresAt: Date.now() + 86400000,
                 viewers: ['10001']
+            }
+        ];
+
+        const DEFAULT_HIGHLIGHTS = [
+            {
+                id: 'hl_init_1',
+                userId: '10001',
+                title: 'Los Santos',
+                coverUrl: '',
+                items: [
+                    { imageUrl: '', text: 'Vinewood Geceleri • LSGram Resmi Açılış' }
+                ]
             }
         ];
 
@@ -223,7 +242,6 @@
                 ownerName: 'mystisch',
                 title: 'Bahama Mamas Gece Kulübü',
                 sub: 'Bu akşam VIP parti! Konumu GPS ile işaretle.',
-                actionType: 'gps',
                 targetValue: 'Bahama Mamas West',
                 expiresAt: Date.now() + (3 * 86400000)
             }
@@ -234,6 +252,7 @@
             currentUser: null,
             authMode: 'login',
             activeTab: 'feed',
+            profileSubTab: 'posts', // 'posts' | 'reels' | 'tagged'
             activeAdIndex: 0,
             exploreQuery: '',
             viewedProfileId: null,
@@ -242,8 +261,10 @@
             users: [],
             posts: [],
             stories: [],
+            highlights: [],
             ads: [],
             following: { '10001': ['10002'], '10002': ['10001'] },
+            followRequests: {}, // { targetUserId: [requesterId1, ...] }
             dmThreads: {}
         };
 
@@ -256,31 +277,21 @@
         function applyTheme(mode) {
             state.theme = mode === 'light' ? 'light' : 'dark';
             const htmlEl = document.documentElement;
-            if (state.theme === 'dark') {
-                htmlEl.classList.add('dark');
-            } else {
-                htmlEl.classList.remove('dark');
-            }
-            const icon = document.getElementById('themeIcon');
+            if (state.theme === 'dark') htmlEl.classList.add('dark');
+            else htmlEl.classList.remove('dark');
+
             const lbl = document.getElementById('themeLabel');
-            if (icon && lbl) {
-                if (state.theme === 'dark') {
-                    icon.textContent = '☀️';
-                    lbl.textContent = 'Beyaz';
-                } else {
-                    icon.textContent = '🌙';
-                    lbl.textContent = 'Siyah';
-                }
-            }
+            if (lbl) lbl.textContent = state.theme === 'dark' ? 'Beyaz Tema' : 'Siyah Tema';
             try { localStorage.setItem(THEME_KEY, state.theme); } catch (_) {}
         }
 
         function toggleTheme() {
             applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+            renderApp();
         }
 
         /* =========================================================================
-           3. VERİ SAKLAMA & FIREBASE RTDB CANLI SENKRONİZASYON
+           3. VERİ SAKLAMA & FIREBASE RTDB SENKRONİZASYON
            ========================================================================= */
         function saveLocal() {
             try {
@@ -289,8 +300,10 @@
                     users: state.users,
                     posts: state.posts,
                     stories: state.stories,
+                    highlights: state.highlights,
                     ads: state.ads,
                     following: state.following,
+                    followRequests: state.followRequests,
                     dmThreads: state.dmThreads,
                     updatedAt: Date.now()
                 }));
@@ -317,8 +330,10 @@
                     state.users = Array.isArray(p.users) && p.users.length ? p.users : JSON.parse(JSON.stringify(DEFAULT_USERS));
                     state.posts = Array.isArray(p.posts) ? p.posts : JSON.parse(JSON.stringify(DEFAULT_POSTS));
                     state.stories = Array.isArray(p.stories) ? p.stories : JSON.parse(JSON.stringify(DEFAULT_STORIES));
+                    state.highlights = Array.isArray(p.highlights) ? p.highlights : JSON.parse(JSON.stringify(DEFAULT_HIGHLIGHTS));
                     state.ads = Array.isArray(p.ads) ? p.ads : JSON.parse(JSON.stringify(DEFAULT_ADS));
                     state.following = p.following || state.following;
+                    state.followRequests = p.followRequests || {};
                     state.dmThreads = p.dmThreads || {};
                     if (p.currentUserId) {
                         state.currentUser = state.users.find(u => u.id === p.currentUserId) || null;
@@ -330,6 +345,7 @@
             state.users = JSON.parse(JSON.stringify(DEFAULT_USERS));
             state.posts = JSON.parse(JSON.stringify(DEFAULT_POSTS));
             state.stories = JSON.parse(JSON.stringify(DEFAULT_STORIES));
+            state.highlights = JSON.parse(JSON.stringify(DEFAULT_HIGHLIGHTS));
             state.ads = JSON.parse(JSON.stringify(DEFAULT_ADS));
         }
 
@@ -340,15 +356,17 @@
             if (!FIREBASE_RTDB_URL) return;
             clearTimeout(fbWriteTimer);
             fbWriteTimer = setTimeout(() => {
-                fetch(`${FIREBASE_RTDB_URL}/lsgram_world.json`, {
+                fetch(`${FIREBASE_RTDB_URL}/lsgram_ig_world.json`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         users: state.users,
                         posts: state.posts,
                         stories: state.stories,
+                        highlights: state.highlights,
                         ads: state.ads,
                         following: state.following,
+                        followRequests: state.followRequests,
                         dmThreads: state.dmThreads,
                         updatedAt: now
                     })
@@ -359,7 +377,7 @@
         async function pullWorldState() {
             if (!FIREBASE_RTDB_URL) return;
             try {
-                const res = await fetch(`${FIREBASE_RTDB_URL}/lsgram_world.json?t=${Date.now()}`, { cache: 'no-store' });
+                const res = await fetch(`${FIREBASE_RTDB_URL}/lsgram_ig_world.json?t=${Date.now()}`, { cache: 'no-store' });
                 if (!res.ok) return;
                 const data = await res.json();
                 if (!data) {
@@ -371,10 +389,11 @@
                     if (Array.isArray(data.users) && data.users.length) state.users = data.users;
                     if (Array.isArray(data.posts)) state.posts = data.posts;
                     if (Array.isArray(data.stories)) state.stories = data.stories;
+                    if (Array.isArray(data.highlights)) state.highlights = data.highlights;
                     if (Array.isArray(data.ads)) state.ads = data.ads;
                     if (data.following) state.following = data.following;
+                    if (data.followRequests) state.followRequests = data.followRequests;
                     if (data.dmThreads) {
-                        // Yeni DM kontrolü (bildirim & rozet için)
                         if (state.currentUser) {
                             Object.entries(data.dmThreads).forEach(([k, list]) => {
                                 if (!k.includes(state.currentUser.id) || !Array.isArray(list)) return;
@@ -415,7 +434,7 @@
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">🔌 Rina Gateway API Ayarları</h3>
+                        <h3 class="text-sm font-black">Rina Gateway API Ayarları</h3>
                         <button onclick="closeModal()" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-white font-bold">✕</button>
                     </div>
                     <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -438,7 +457,7 @@
             rinaCfg.backendProxyUrl = (document.getElementById('rinaProxyInput')?.value || '').trim();
             try { localStorage.setItem(RINA_CFG_KEY, JSON.stringify(rinaCfg)); } catch (_) {}
             closeModal();
-            showToast('✅ Rina Gateway ayarları kaydedildi.');
+            showToast('Rina Gateway ayarları kaydedildi.');
             if (startLogin && rinaCfg.clientId) startRinaOAuth();
         }
 
@@ -464,13 +483,13 @@
 
             try { window.history.replaceState({}, document.title, window.location.pathname); } catch (_) {}
             if (err) {
-                showToast('❌ Rina Club giriş izni iptal edildi.');
+                showToast('Rina Club giriş izni iptal edildi.');
                 return;
             }
             let expectedState = '';
             try { expectedState = localStorage.getItem(RINA_STATE_KEY) || ''; } catch (_) {}
             if (expectedState && st && expectedState !== st) {
-                showToast('❌ OAuth güvenlik (state) doğrulaması başarısız!');
+                showToast('OAuth güvenlik doğrulaması başarısız.');
                 return;
             }
             if (rinaCfg.backendProxyUrl) {
@@ -495,11 +514,11 @@
                         await fetchRinaUserAndCharacters();
                     }
                 } catch (_) {
-                    showToast('❌ Rina token doğrulaması başarısız.');
+                    showToast('Rina token doğrulaması başarısız.');
                 }
             } else {
                 postToRinaPhone({ rinaPhone: 'oauth_code', code, state: st });
-                showToast('✅ Yetkilendirme kodu alındı!');
+                showToast('Yetkilendirme kodu alındı.');
             }
         }
 
@@ -540,31 +559,66 @@
                             name: charName,
                             password: Math.random().toString(36).slice(2, 10),
                             recoveryCode: String(Math.floor(1000 + Math.random() * 9000)),
-                            avatar: '📸',
                             avatarUrl: '',
                             bio: `Rina Club #${accId}`,
+                            isPrivate: false,
                             verified: false
                         };
                         state.users.push(user);
                     }
                     state.currentUser = user;
                     syncWorldState();
-                    showToast(`✅ Rina Club ile giriş yapıldı: ${user.name}`);
+                    showToast(`Rina Club ile giriş yapıldı: ${user.name}`);
                     renderApp();
                 }
             } catch (_) {}
         }
 
         /* =========================================================================
-           5. YARDIMCI FONKSİYONLAR & GÖRSEL ÇÖZÜMLEYİCİ
+           5. TELEFON ALBÜMÜNDEN GÖRSEL YÜKLEME & SIKIŞTIRMA (CANVAS)
            ========================================================================= */
-        function getUser(id) {
-            return state.users.find(u => u.id === id) || { id, name: 'Kullanıcı', username: 'user', avatar: '👤', avatarUrl: '', bio: '' };
+        function handleAlbumFileSelect(fileInput, targetInputId, previewBoxId, previewImgId) {
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxDim = 960;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+
+                    const urlInp = document.getElementById(targetInputId);
+                    if (urlInp) urlInp.value = compressedDataUrl;
+
+                    const prevBox = document.getElementById(previewBoxId);
+                    const prevImg = document.getElementById(previewImgId);
+                    if (prevBox && prevImg) {
+                        prevImg.src = compressedDataUrl;
+                        prevImg.style.display = 'block';
+                        prevBox.classList.remove('hidden');
+                    }
+                    showToast('Albümden fotoğraf seçildi.');
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
         }
 
         function normalizeImageUrl(raw) {
             let s = (raw || '').trim();
             if (!s) return '';
+            if (s.startsWith('data:image/')) return s;
             const imgMatch = s.match(/<img[^>]+src\s*=\s*["']([^"']+)["']/i);
             if (imgMatch && imgMatch[1]) s = imgMatch[1].trim();
             else {
@@ -588,12 +642,18 @@
             if (imgEl.nextElementSibling) imgEl.nextElementSibling.style.display = 'flex';
         }
 
-        function renderAvatar(user, sizeCls = 'w-9 h-9 text-base') {
+        /* İkonsuz, Instagram Tarzı Monogram / Fotoğraf Profil Çerçevesi */
+        function renderAvatar(user, sizeCls = 'w-9 h-9 text-xs') {
+            const initial = ((user && user.name) || 'U').trim().charAt(0).toUpperCase();
             if (user && user.avatarUrl) {
                 const url = normalizeImageUrl(user.avatarUrl);
-                return `<div class="${sizeCls} rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center shrink-0"><img src="${url}" referrerpolicy="no-referrer" onerror="handleImgFallback(this, '${user.avatarUrl.replace(/'/g, "\\'")}')" class="w-full h-full object-cover"><span style="display:none">${user.avatar || '👤'}</span></div>`;
+                return `<div class="${sizeCls} rounded-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center font-black shrink-0 border border-zinc-300/60 dark:border-zinc-700/60"><img src="${url}" referrerpolicy="no-referrer" onerror="handleImgFallback(this, '${user.avatarUrl.replace(/'/g, "\\'")}')" class="w-full h-full object-cover"><span style="display:none" class="text-zinc-600 dark:text-zinc-300">${initial}</span></div>`;
             }
-            return `<div class="${sizeCls} rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center shrink-0">${(user && user.avatar) || '👤'}</div>`;
+            return `<div class="${sizeCls} rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-black flex items-center justify-center shrink-0 border border-zinc-300/60 dark:border-zinc-700/60">${initial}</div>`;
+        }
+
+        function getUser(id) {
+            return state.users.find(u => u.id === id) || { id, name: 'Kullanıcı', username: 'user', avatarUrl: '', bio: '', isPrivate: false };
         }
 
         function timeAgo(ts) {
@@ -643,10 +703,10 @@
                 const uInp = document.getElementById('loginUser').value.trim().toLowerCase();
                 const pInp = document.getElementById('loginPass').value.trim();
                 const found = state.users.find(u => (u.username.toLowerCase() === uInp || u.name.toLowerCase() === uInp) && u.password === pInp);
-                if (!found) { showToast('❌ Kullanıcı adı veya şifre hatalı!'); return; }
+                if (!found) { showToast('Kullanıcı adı veya şifre hatalı.'); return; }
                 state.currentUser = found;
                 syncWorldState();
-                showToast(`👋 Hoş geldin ${found.name}!`);
+                showToast(`Hoş geldin ${found.name}`);
                 renderApp();
             } else {
                 const username = document.getElementById('regUser').value.trim();
@@ -654,11 +714,11 @@
                 const password = document.getElementById('regPass').value.trim();
                 const code = document.getElementById('regCode').value.trim();
                 if (!username || !name || !password || !/^\d{4}$/.test(code)) {
-                    showToast('❌ Tüm alanları doldurun (Kurtarma kodu 4 rakam olmalı).');
+                    showToast('Tüm alanları doldurun (Kurtarma kodu 4 rakam olmalı).');
                     return;
                 }
                 if (state.users.some(u => u.username.toLowerCase() === username.toLowerCase() || u.name.toLowerCase() === name.toLowerCase())) {
-                    showToast('❌ Bu kullanıcı adı veya takma ad alınmış!');
+                    showToast('Bu kullanıcı adı veya takma ad alınmış.');
                     return;
                 }
                 const newUser = {
@@ -667,15 +727,15 @@
                     name: name.slice(0, 20),
                     password: password.slice(0, 12),
                     recoveryCode: code,
-                    avatar: '📸',
                     avatarUrl: '',
-                    bio: 'Los Santos • LSGram',
+                    bio: 'Los Santos',
+                    isPrivate: false,
                     verified: false
                 };
                 state.users.push(newUser);
                 state.currentUser = newUser;
                 syncWorldState();
-                showToast(`🎉 Hesabın oluşturuldu! ID: #${newUser.id}`);
+                showToast(`Hesabın oluşturuldu (#${newUser.id})`);
                 renderApp();
             }
         }
@@ -687,38 +747,155 @@
         }
 
         /* =========================================================================
-           7. HİKAYELER (STORIES), GÖNDERİLER (POSTS) VE REKLAM ŞERİDİ
+           7. TAKİP, GİZLİ HESAP (AÇIK/GİZLİ) & TAKİP İSTEKLERİ
            ========================================================================= */
-        function openCreateChoiceModal() {
+        function canViewUserContent(targetUser) {
+            if (!targetUser || !state.currentUser) return false;
+            if (targetUser.id === state.currentUser.id) return true;
+            if (!targetUser.isPrivate) return true;
+            const myFollowing = state.following[state.currentUser.id] || [];
+            return myFollowing.includes(targetUser.id);
+        }
+
+        function toggleFollow(targetId) {
+            const uid = state.currentUser.id;
+            if (uid === targetId) return;
+            const target = getUser(targetId);
+            state.following[uid] = state.following[uid] || [];
+            state.followRequests[targetId] = state.followRequests[targetId] || [];
+
+            const isAlreadyFollowing = state.following[uid].includes(targetId);
+            if (isAlreadyFollowing) {
+                state.following[uid] = state.following[uid].filter(id => id !== targetId);
+                syncWorldState();
+                showToast('Takipten çıkıldı.');
+                renderApp();
+                return;
+            }
+
+            if (target.isPrivate) {
+                const reqIdx = state.followRequests[targetId].indexOf(uid);
+                if (reqIdx === -1) {
+                    state.followRequests[targetId].push(uid);
+                    showToast('Takip isteği gönderildi.');
+                } else {
+                    state.followRequests[targetId].splice(reqIdx, 1);
+                    showToast('Takip isteği geri çekildi.');
+                }
+            } else {
+                state.following[uid].push(targetId);
+                showToast(`${target.name} takip edildi.`);
+            }
+            syncWorldState();
+            renderApp();
+        }
+
+        function acceptFollowRequest(requesterId) {
+            const meId = state.currentUser.id;
+            state.followRequests[meId] = (state.followRequests[meId] || []).filter(id => id !== requesterId);
+            state.following[requesterId] = state.following[requesterId] || [];
+            if (!state.following[requesterId].includes(meId)) {
+                state.following[requesterId].push(meId);
+            }
+            syncWorldState();
+            showToast(`${getUser(requesterId).name} artık seni takip ediyor.`);
+            openFollowRequestsModal();
+            renderApp();
+        }
+
+        function rejectFollowRequest(requesterId) {
+            const meId = state.currentUser.id;
+            state.followRequests[meId] = (state.followRequests[meId] || []).filter(id => id !== requesterId);
+            syncWorldState();
+            showToast('Takip isteği silindi.');
+            openFollowRequestsModal();
+            renderApp();
+        }
+
+        function openFollowRequestsModal() {
+            const meId = state.currentUser.id;
+            const reqIds = state.followRequests[meId] || [];
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">➕ Yeni Oluştur</h3>
+                        <h3 class="text-sm font-black">Takip İstekleri (${reqIds.length})</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
-                    <div class="grid grid-cols-1 gap-2">
-                        <button onclick="openNewPostModal()" class="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3 text-left hover:border-zinc-400">
-                            <span class="text-2xl">🖼️</span>
-                            <div>
-                                <div class="text-xs font-black">Gönderi Paylaş</div>
-                                <div class="text-[11px] text-zinc-500">Ana akışa fotoğraf ve açıklama ekle</div>
+                    ${reqIds.length ? reqIds.map(rid => {
+                        const ru = getUser(rid);
+                        return `
+                            <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+                                <div onclick="closeModal(); state.viewedProfileId='${ru.id}'; renderApp();" class="flex items-center gap-2.5 cursor-pointer min-w-0">
+                                    ${renderAvatar(ru, 'w-9 h-9 text-xs')}
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-black truncate">${ru.name}</div>
+                                        <div class="text-[10px] text-zinc-500">seni takip etmek istiyor</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button onclick="acceptFollowRequest('${ru.id}')" class="px-3 py-1.5 rounded-lg bg-sky-500 text-white font-black text-[11px]">Onayla</button>
+                                    <button onclick="rejectFollowRequest('${ru.id}')" class="px-2.5 py-1.5 rounded-lg bg-zinc-200 dark:bg-zinc-800 font-bold text-[11px]">Sil</button>
+                                </div>
                             </div>
-                        </button>
-                        <button onclick="openNewStoryModal()" class="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3 text-left hover:border-zinc-400">
-                            <span class="text-2xl">⏱️</span>
-                            <div>
-                                <div class="text-xs font-black">Hikaye (Story) Ekle</div>
-                                <div class="text-[11px] text-zinc-500">24 saat boyunca üst şeritte görünsün</div>
-                            </div>
-                        </button>
-                        <button onclick="openNewAdModal()" class="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3 text-left hover:border-zinc-400">
-                            <span class="text-2xl">📢</span>
-                            <div>
-                                <div class="text-xs font-black">Reklam Şeridi Yayınla</div>
-                                <div class="text-[11px] text-zinc-500">Hikayelerin altındaki reklam şeridinde yer al</div>
-                            </div>
-                        </button>
+                        `;
+                    }).join('') : '<div class="text-center text-xs text-zinc-500 py-8">Bekleyen takip isteği bulunmuyor.</div>'}
+                </div>
+            `);
+        }
+
+        function getFollowersCount(userId) {
+            return Object.values(state.following || {}).filter(list => Array.isArray(list) && list.includes(userId)).length;
+        }
+
+        function getFollowingCount(userId) {
+            return (state.following[userId] || []).length;
+        }
+
+        /* =========================================================================
+           8. GÖNDERİ, REELS, HİKAYE, ÖNE ÇIKANLAR VE REKLAM OLUŞTURMA
+           ========================================================================= */
+        function openCreateChoiceModal() {
+            openModal(`
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between pb-1">
+                        <h3 class="text-sm font-black">Oluştur</h3>
+                        <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
+                    <button onclick="openNewPostModal('post')" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-left hover:border-zinc-400">
+                        <div>
+                            <div class="text-xs font-black">Gönderi</div>
+                            <div class="text-[11px] text-zinc-500">Telefon albümünden veya linkten fotoğraf paylaş</div>
+                        </div>
+                        <span class="text-xs font-black text-zinc-400">›</span>
+                    </button>
+                    <button onclick="openNewPostModal('reel')" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-left hover:border-zinc-400">
+                        <div>
+                            <div class="text-xs font-black">Reels</div>
+                            <div class="text-[11px] text-zinc-500">Tam ekran dikey Reels akışında paylaş</div>
+                        </div>
+                        <span class="text-xs font-black text-zinc-400">›</span>
+                    </button>
+                    <button onclick="openNewStoryModal()" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-left hover:border-zinc-400">
+                        <div>
+                            <div class="text-xs font-black">Hikaye (Story)</div>
+                            <div class="text-[11px] text-zinc-500">24 saat boyunca üst hikaye çubuğunda göster</div>
+                        </div>
+                        <span class="text-xs font-black text-zinc-400">›</span>
+                    </button>
+                    <button onclick="openNewHighlightModal()" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-left hover:border-zinc-400">
+                        <div>
+                            <div class="text-xs font-black">Hikaye Öne Çıkanları</div>
+                            <div class="text-[11px] text-zinc-500">Profiline kalıcı öne çıkanlar albümü ekle</div>
+                        </div>
+                        <span class="text-xs font-black text-zinc-400">›</span>
+                    </button>
+                    <button onclick="openNewAdModal()" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-left hover:border-zinc-400">
+                        <div>
+                            <div class="text-xs font-black">Sponsorlu Reklam Şeridi</div>
+                            <div class="text-[11px] text-zinc-500">Hikayelerin altındaki reklam alanında yayınla</div>
+                        </div>
+                        <span class="text-xs font-black text-zinc-400">›</span>
+                    </button>
                 </div>
             `);
         }
@@ -728,7 +905,7 @@
             const img = document.getElementById(imgId);
             if (!box || !img) return;
             const url = normalizeImageUrl(val);
-            if (url && /^https?:\/\//i.test(url)) {
+            if (url && (/^https?:\/\//i.test(url) || url.startsWith('data:image/'))) {
                 img.dataset.step = '0';
                 img.style.display = 'block';
                 img.onerror = () => handleImgFallback(img, val);
@@ -739,35 +916,45 @@
             }
         }
 
-        function openNewPostModal() {
+        function openNewPostModal(postType = 'post') {
+            const isReel = postType === 'reel';
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">🖼️ Yeni Gönderi</h3>
+                        <h3 class="text-sm font-black">${isReel ? 'Yeni Reels Oluştur' : 'Yeni Gönderi'}</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
-                    <input id="postLocInput" type="text" placeholder="Konum (Örn: Vespucci Sahili)" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                    <input id="postImgInput" type="text" oninput="previewImgInput(this.value, 'postPrevBox', 'postPrevImg')" placeholder="Hızlı Resim HTML kodu veya direkt görsel linki..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+
+                    <!-- Telefon Albümünden Seç Butonu -->
+                    <label class="w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 flex items-center justify-center gap-2 text-xs font-black cursor-pointer hover:border-zinc-500">
+                        <span>Telefon Albümünden Seç</span>
+                        <input type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'postImgInput', 'postPrevBox', 'postPrevImg')">
+                    </label>
+
+                    <input id="postImgInput" type="text" oninput="previewImgInput(this.value, 'postPrevBox', 'postPrevImg')" placeholder="Veya görsel bağlantısı (URL) yapıştır..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+
                     <div id="postPrevBox" class="hidden">
                         <img id="postPrevImg" src="" referrerpolicy="no-referrer" class="w-full max-h-48 object-cover rounded-xl border border-zinc-300 dark:border-zinc-700">
                     </div>
-                    <textarea id="postCapInput" rows="3" placeholder="Açıklama yaz..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs"></textarea>
-                    <button onclick="submitNewPost()" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">Paylaş</button>
+
+                    <input id="postLocInput" type="text" placeholder="Konum ekle (Örn: Vespucci Sahili)" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <textarea id="postCapInput" rows="3" placeholder="Açıklama yaz veya @kullaniciadi etiketle..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs"></textarea>
+                    <button onclick="submitNewPost('${postType}')" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Paylaş</button>
                 </div>
             `);
         }
 
-        function submitNewPost() {
+        function submitNewPost(postType = 'post') {
             const loc = document.getElementById('postLocInput').value.trim() || 'Los Santos';
             const rawImg = document.getElementById('postImgInput').value.trim();
             const cap = document.getElementById('postCapInput').value.trim();
-            if (!rawImg && !cap) { showToast('❌ Görsel linki veya açıklama girin!'); return; }
+            if (!rawImg && !cap) { showToast('Albümden fotoğraf seçin veya açıklama yazın.'); return; }
             state.posts.unshift({
                 id: 'post_' + Date.now(),
                 userId: state.currentUser.id,
+                type: postType,
                 location: loc,
                 imageUrl: normalizeImageUrl(rawImg),
-                fallbackBanner: `📍 ${loc}`,
                 caption: cap,
                 likes: [],
                 comments: [],
@@ -775,14 +962,14 @@
             });
             closeModal();
             syncWorldState();
-            showToast('✅ Gönderi paylaşıldı!');
+            showToast(postType === 'reel' ? 'Reels paylaşıldı.' : 'Gönderi paylaşıldı.');
             renderApp();
         }
 
         function deletePost(postId) {
             state.posts = state.posts.filter(p => p.id !== postId);
             syncWorldState();
-            showToast('🗑️ Gönderi silindi.');
+            showToast('Kaldırıldı.');
             renderApp();
         }
 
@@ -824,15 +1011,19 @@
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">⏱️ 24 Saatlik Hikaye Ekle</h3>
+                        <h3 class="text-sm font-black">Hikayene Ekle</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
-                    <input id="storyImgInput" type="text" oninput="previewImgInput(this.value, 'storyPrevBox', 'storyPrevImg')" placeholder="Görsel linki veya Hızlı Resim kodu (Opsiyonel)" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <label class="w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 flex items-center justify-center gap-2 text-xs font-black cursor-pointer">
+                        <span>Telefon Albümünden Seç</span>
+                        <input type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'storyImgInput', 'storyPrevBox', 'storyPrevImg')">
+                    </label>
+                    <input id="storyImgInput" type="text" oninput="previewImgInput(this.value, 'storyPrevBox', 'storyPrevImg')" placeholder="Veya görsel bağlantısı (URL)..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     <div id="storyPrevBox" class="hidden">
                         <img id="storyPrevImg" src="" referrerpolicy="no-referrer" class="w-full max-h-44 object-cover rounded-xl">
                     </div>
-                    <input id="storyTextInput" type="text" maxlength="120" placeholder="Hikaye yazısı..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                    <button onclick="submitNewStory()" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">Hikayeyi Paylaş</button>
+                    <input id="storyTextInput" type="text" maxlength="120" placeholder="Hikaye metni..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <button onclick="submitNewStory()" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Hikayeyi Paylaş</button>
                 </div>
             `);
         }
@@ -840,19 +1031,18 @@
         function submitNewStory() {
             const rawImg = document.getElementById('storyImgInput').value.trim();
             const text = document.getElementById('storyTextInput').value.trim();
-            if (!rawImg && !text) { showToast('❌ Hikaye için görsel veya yazı girin!'); return; }
+            if (!rawImg && !text) { showToast('Albümden fotoğraf seçin veya metin yazın.'); return; }
             state.stories.unshift({
                 id: 'st_' + Date.now(),
                 userId: state.currentUser.id,
                 imageUrl: normalizeImageUrl(rawImg),
                 text,
-                bgClass: 'from-zinc-900 via-zinc-800 to-black',
                 expiresAt: Date.now() + 86400000,
                 viewers: [state.currentUser.id]
             });
             closeModal();
             syncWorldState();
-            showToast('✨ Hikayen yayınlandı!');
+            showToast('Hikayen paylaşıldı.');
             renderApp();
         }
 
@@ -874,10 +1064,10 @@
                     </div>
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2">
-                            ${renderAvatar(author, 'w-8 h-8 text-sm')}
+                            ${renderAvatar(author, 'w-8 h-8 text-xs')}
                             <div>
                                 <div class="text-xs font-black text-white">${author.name}</div>
-                                <div class="text-[10px] text-zinc-300">👁️ ${st.viewers.length} görüntülenme</div>
+                                <div class="text-[10px] text-zinc-300">${st.viewers.length} görüntülenme</div>
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
@@ -886,12 +1076,10 @@
                         </div>
                     </div>
                 </div>
-
                 <div class="flex-1 flex flex-col items-center justify-center my-4 overflow-hidden">
                     ${st.imageUrl ? `<img src="${st.imageUrl}" referrerpolicy="no-referrer" class="max-h-[65vh] w-auto object-contain rounded-2xl border border-white/15">` : ''}
                     ${st.text ? `<div class="mt-3 px-4 py-2.5 rounded-2xl bg-black/70 border border-white/15 text-sm font-bold text-center max-w-xs">${st.text}</div>` : ''}
                 </div>
-
                 <div class="text-center text-[10px] text-zinc-400">Kapatmak için ✕ dokunun</div>
             `;
             viewer.classList.remove('hidden');
@@ -909,25 +1097,110 @@
             state.stories = state.stories.filter(s => s.id !== storyId);
             closeStoryViewer();
             syncWorldState();
-            showToast('🗑️ Hikaye silindi.');
+            showToast('Hikaye silindi.');
         }
 
-        /* Reklam Şeridi İşlemleri (Hikayelerin Altında) */
+        /* Öne Çıkanlar (Highlights) */
+        function openNewHighlightModal() {
+            openModal(`
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-black">Yeni Öne Çıkanlar</h3>
+                        <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
+                    </div>
+                    <input id="hlTitleInp" type="text" maxlength="18" placeholder="Öne Çıkanlar Başlığı (Örn: Araçlarım)" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <label class="w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 flex items-center justify-center gap-2 text-xs font-black cursor-pointer">
+                        <span>Telefon Albümünden Kapak / Fotoğraf Seç</span>
+                        <input type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'hlImgInp', 'hlPrevBox', 'hlPrevImg')">
+                    </label>
+                    <input id="hlImgInp" type="text" oninput="previewImgInput(this.value, 'hlPrevBox', 'hlPrevImg')" placeholder="Veya görsel bağlantısı (URL)..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <div id="hlPrevBox" class="hidden">
+                        <img id="hlPrevImg" src="" referrerpolicy="no-referrer" class="w-full max-h-44 object-cover rounded-xl">
+                    </div>
+                    <input id="hlNoteInp" type="text" maxlength="100" placeholder="İçerik açıklaması..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <button onclick="submitNewHighlight()" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Profilime Ekle</button>
+                </div>
+            `);
+        }
+
+        function submitNewHighlight() {
+            const title = document.getElementById('hlTitleInp').value.trim() || 'Öne Çıkan';
+            const rawImg = document.getElementById('hlImgInp').value.trim();
+            const note = document.getElementById('hlNoteInp').value.trim();
+            const cleanUrl = normalizeImageUrl(rawImg);
+            state.highlights.unshift({
+                id: 'hl_' + Date.now(),
+                userId: state.currentUser.id,
+                title,
+                coverUrl: cleanUrl,
+                items: [{ imageUrl: cleanUrl, text: note || title }]
+            });
+            closeModal();
+            syncWorldState();
+            showToast('Öne Çıkanlar profiline eklendi.');
+            renderApp();
+        }
+
+        function viewHighlight(hlId) {
+            const hl = state.highlights.find(h => h.id === hlId);
+            if (!hl) return;
+            const author = getUser(hl.userId);
+            const item = (hl.items && hl.items[0]) || { imageUrl: hl.coverUrl, text: hl.title };
+            const canDelete = hl.userId === state.currentUser.id || state.currentUser.isFounder;
+            const viewer = document.getElementById('storyViewerOverlay');
+            viewer.innerHTML = `
+                <div class="space-y-3">
+                    <div class="w-full h-1 bg-white/25 rounded-full overflow-hidden">
+                        <div class="h-full bg-white story-bar-fill"></div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            ${renderAvatar(author, 'w-8 h-8 text-xs')}
+                            <div>
+                                <div class="text-xs font-black text-white">${hl.title}</div>
+                                <div class="text-[10px] text-zinc-300">${author.name} • Öne Çıkanlar</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            ${canDelete ? `<button onclick="deleteHighlight('${hl.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-black">Sil</button>` : ''}
+                            <button onclick="closeStoryViewer()" class="w-8 h-8 rounded-full bg-white/15 text-white font-black text-sm">✕</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex-1 flex flex-col items-center justify-center my-4 overflow-hidden">
+                    ${item.imageUrl ? `<img src="${item.imageUrl}" referrerpolicy="no-referrer" class="max-h-[65vh] w-auto object-contain rounded-2xl border border-white/15">` : ''}
+                    ${item.text ? `<div class="mt-3 px-4 py-2.5 rounded-2xl bg-black/70 border border-white/15 text-sm font-bold text-center max-w-xs">${item.text}</div>` : ''}
+                </div>
+                <div class="text-center text-[10px] text-zinc-400">Kapatmak için ✕ dokunun</div>
+            `;
+            viewer.classList.remove('hidden');
+            clearTimeout(window._storyAutoClose);
+            window._storyAutoClose = setTimeout(() => closeStoryViewer(), 5000);
+        }
+
+        function deleteHighlight(hlId) {
+            state.highlights = state.highlights.filter(h => h.id !== hlId);
+            closeStoryViewer();
+            syncWorldState();
+            showToast('Öne Çıkanlar kaldırıldı.');
+        }
+
+        /* Reklam Şeridi İşlemleri */
         function openNewAdModal() {
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">📢 Reklam Şeridi Yayınla</h3>
+                        <h3 class="text-sm font-black">Reklam Şeridi Yayınla</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
                     <input id="adTitleInp" type="text" maxlength="45" placeholder="İşletme / Etkinlik Başlığı" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                    <input id="adSubInp" type="text" maxlength="75" placeholder="Kısa açıklama (Örn: Tüm araçlarda %20 indirim!)" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <input id="adSubInp" type="text" maxlength="75" placeholder="Kısa açıklama" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     <select id="adDaysInp" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-bold">
-                        <option value="1">⏳ 1 Günlük Reklam Şeridi</option>
-                        <option value="3">🔥 3 Günlük Reklam Şeridi</option>
+                        <option value="1">1 Günlük Reklam Şeridi</option>
+                        <option value="3">3 Günlük Reklam Şeridi</option>
                     </select>
-                    <input id="adGpsInp" type="text" placeholder="GPS Adresi / Konum Etiketi" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                    <button onclick="submitNewAd()" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">Reklamı Yayınla</button>
+                    <input id="adGpsInp" type="text" placeholder="GPS Adresi / Konum" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <button onclick="submitNewAd()" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Reklamı Yayınla</button>
                 </div>
             `);
         }
@@ -937,21 +1210,20 @@
             const sub = document.getElementById('adSubInp').value.trim() || 'Los Santos';
             const days = Number(document.getElementById('adDaysInp').value || 1);
             const gps = document.getElementById('adGpsInp').value.trim() || 'Los Santos';
-            if (!title) { showToast('❌ Reklam başlığı yazın!'); return; }
+            if (!title) { showToast('Reklam başlığı yazın.'); return; }
             state.ads.unshift({
                 id: 'ad_' + Date.now(),
                 ownerId: state.currentUser.id,
                 ownerName: state.currentUser.name,
                 title,
                 sub,
-                actionType: 'gps',
                 targetValue: gps,
                 expiresAt: Date.now() + (days * 86400000)
             });
             state.activeAdIndex = 0;
             closeModal();
             syncWorldState();
-            showToast('📢 Reklam şeridi yayına alındı!');
+            showToast('Reklam şeridi yayına alındı.');
             renderApp();
         }
 
@@ -959,7 +1231,7 @@
             state.ads = state.ads.filter(a => a.id !== adId);
             state.activeAdIndex = 0;
             syncWorldState();
-            showToast('🗑️ Reklam kaldırıldı.');
+            showToast('Reklam kaldırıldı.');
             renderApp();
         }
 
@@ -971,59 +1243,52 @@
         }
 
         /* =========================================================================
-           8. TAKİP, PROFİL DÜZENLEME VE DİREKT MESAJ (DM)
+           9. PROFİL DÜZENLEME (ALBÜMDEN FOTOĞRAF + GİZLİ HESAP AYARI) & PAYLAŞMA
            ========================================================================= */
-        function toggleFollow(targetId) {
-            const uid = state.currentUser.id;
-            if (uid === targetId) return;
-            state.following[uid] = state.following[uid] || [];
-            const idx = state.following[uid].indexOf(targetId);
-            if (idx === -1) {
-                state.following[uid].push(targetId);
-                showToast(`✅ ${getUser(targetId).name} takip edildi.`);
-            } else {
-                state.following[uid].splice(idx, 1);
-                showToast(`➖ Takipten çıkıldı.`);
-            }
-            syncWorldState();
-            renderApp();
-        }
-
-        function getFollowersCount(userId) {
-            return Object.values(state.following || {}).filter(list => Array.isArray(list) && list.includes(userId)).length;
-        }
-
-        function getFollowingCount(userId) {
-            return (state.following[userId] || []).length;
-        }
-
         function openEditProfileModal() {
             const me = state.currentUser;
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">✏️ Profili Düzenle</h3>
+                        <h3 class="text-sm font-black">Profili Düzenle</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
+
+                    <div class="flex flex-col items-center gap-2 py-1">
+                        <div id="editAvatarPrevBox">
+                            ${renderAvatar(me, 'w-16 h-16 text-lg')}
+                        </div>
+                        <label class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-black text-sky-500 cursor-pointer">
+                            Telefon Albümünden Fotoğraf Seç
+                            <input type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'editAvatarUrlInp', '', '')">
+                        </label>
+                    </div>
+
                     <div>
-                        <label class="text-[11px] font-bold text-zinc-500">Takma Ad</label>
+                        <label class="text-[11px] font-bold text-zinc-500">Profil Fotoğrafı Bağlantısı (URL)</label>
+                        <input id="editAvatarUrlInp" type="text" value="${me.avatarUrl || ''}" placeholder="https://..." class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] font-bold text-zinc-500">Ad / Takma Ad</label>
                         <input id="editNameInp" type="text" maxlength="20" value="${me.name}" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     </div>
-                    <div>
-                        <label class="text-[11px] font-bold text-zinc-500">Profil Fotoğrafı Linki (Hızlı Resim)</label>
-                        <input id="editAvatarUrlInp" type="text" value="${me.avatarUrl || ''}" placeholder="https://i.hizliresim.com/..." class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                    </div>
-                    <div>
-                        <label class="text-[11px] font-bold text-zinc-500">Veya Hazır İkon Seç</label>
-                        <div class="grid grid-cols-6 gap-1.5 mt-1">
-                            ${AVATARS.map(av => `<button type="button" onclick="document.getElementById('editAvatarUrlInp').value=''; window._pickedAv='${av}'; showToast('İkon seçildi: ${av}')" class="p-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-lg">${av}</button>`).join('')}
-                        </div>
-                    </div>
+
                     <div>
                         <label class="text-[11px] font-bold text-zinc-500">Biyografi</label>
                         <input id="editBioInp" type="text" maxlength="90" value="${me.bio || ''}" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     </div>
-                    <button onclick="saveProfileChanges()" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">Kaydet</button>
+
+                    <!-- Hesap Gizliliği (Açık / Gizli) -->
+                    <div class="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-black">Gizli Hesap</div>
+                            <div class="text-[10px] text-zinc-500">Açıkken yalnızca onayladığın takipçiler gönderilerini görebilir</div>
+                        </div>
+                        <input id="editPrivateChk" type="checkbox" ${me.isPrivate ? 'checked' : ''} class="w-4 h-4 accent-sky-500">
+                    </div>
+
+                    <button onclick="saveProfileChanges()" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Kaydet</button>
                 </div>
             `);
         }
@@ -1033,20 +1298,41 @@
             const newName = document.getElementById('editNameInp').value.trim();
             const newUrl = normalizeImageUrl(document.getElementById('editAvatarUrlInp').value);
             const newBio = document.getElementById('editBioInp').value.trim();
-            if (!newName) { showToast('❌ Takma ad boş olamaz!'); return; }
+            const isPrivate = Boolean(document.getElementById('editPrivateChk')?.checked);
+            if (!newName) { showToast('Ad alanı boş olamaz.'); return; }
             me.name = newName.slice(0, 20);
             me.avatarUrl = newUrl;
-            if (window._pickedAv && !newUrl) {
-                me.avatar = window._pickedAv;
-                window._pickedAv = null;
-            }
             me.bio = newBio;
+            me.isPrivate = isPrivate;
             closeModal();
             syncWorldState();
-            showToast('✅ Profil güncellendi!');
+            showToast('Profil güncellendi.');
             renderApp();
         }
 
+        function openShareProfileModal(user) {
+            const profileCode = `@${user.username} • ID: #${user.id}`;
+            openModal(`
+                <div class="space-y-3 text-center">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-black">Profili Paylaş</h3>
+                        <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
+                    </div>
+                    <div class="p-4 rounded-3xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2 flex flex-col items-center">
+                        ${renderAvatar(user, 'w-16 h-16 text-lg')}
+                        <div class="text-sm font-black">${user.name}</div>
+                        <div class="text-xs font-bold text-zinc-500">${profileCode}</div>
+                    </div>
+                    <button onclick="navigator.clipboard?.writeText('${profileCode}'); closeModal(); showToast('Profil bilgisi kopyalandı: ${profileCode}');" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">
+                        Bağlantıyı / Kullanıcı Adını Kopyala
+                    </button>
+                </div>
+            `);
+        }
+
+        /* =========================================================================
+           10. DİREKT MESAJ (DM)
+           ========================================================================= */
         function getDmKey(a, b) { return [a, b].sort().join('_'); }
 
         function sendDm(e) {
@@ -1071,34 +1357,30 @@
             const key = getDmKey(state.currentUser.id, partnerId);
             state.dmThreads[key] = [];
             syncWorldState();
-            showToast('🧹 Sohbet temizlendi.');
+            showToast('Sohbet temizlendi.');
             renderApp();
         }
 
         /* =========================================================================
-           9. EKRAN RENDER FONKSİYONLARI
+           11. EKRAN RENDER FONKSİYONLARI
            ========================================================================= */
         function renderAuthScreen() {
             const isLogin = state.authMode === 'login';
             return `
                 <div class="p-5 flex flex-col justify-center min-h-full max-w-md mx-auto space-y-4">
-                    <div class="text-center space-y-1.5">
-                        <div class="w-16 h-16 mx-auto rounded-2xl ig-story-ring flex items-center justify-center shadow-lg">
-                            <div class="w-full h-full rounded-[14px] bg-white dark:bg-black flex items-center justify-center text-3xl">📷</div>
-                        </div>
-                        <h2 class="text-2xl font-black tracking-tight">LSGram</h2>
-                        <p class="text-xs text-zinc-500 dark:text-zinc-400">Los Santos Fotoğraf, Hikaye & Sosyal Ağı</p>
+                    <div class="text-center space-y-1">
+                        <h2 class="text-3xl font-black italic tracking-tight">LSGram</h2>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400">Los Santos Fotoğraf, Hikaye & Reels Ağı</p>
                     </div>
 
-                    <!-- Rina ile Giriş Yap (Gateway API v2) -->
                     <div class="space-y-1">
-                        <button type="button" onclick="startRinaOAuth()" class="w-full py-3 rounded-2xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs shadow-md flex items-center justify-center gap-2 hover:opacity-90 transition">
-                            <span class="px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[10px] font-black">R</span>
+                        <button type="button" onclick="startRinaOAuth()" class="w-full py-3 rounded-2xl bg-sky-500 text-white font-black text-xs shadow-sm flex items-center justify-center gap-2 hover:opacity-90 transition">
+                            <span class="px-1.5 py-0.5 rounded bg-white text-sky-600 text-[10px] font-black">R</span>
                             <span>Rina ile Giriş Yap</span>
                         </button>
                         <div class="text-right">
                             <button type="button" onclick="openRinaSettingsModal()" class="text-[10.5px] text-zinc-500 hover:underline">
-                                ⚙️ Rina API / Client ID Ayarla
+                                Rina API / Client ID Ayarla
                             </button>
                         </div>
                     </div>
@@ -1117,10 +1399,10 @@
                     ` : `
                         <form onsubmit="handleAuth(event)" class="space-y-2.5 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-4 rounded-3xl">
                             <input id="regUser" type="text" maxlength="20" placeholder="Kullanıcı Adı" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
-                            <input id="regNick" type="text" maxlength="20" placeholder="Görünecek Takma Ad" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <input id="regNick" type="text" maxlength="20" placeholder="Görünecek Ad" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
                             <div class="grid grid-cols-2 gap-2">
-                                <input id="regPass" type="password" maxlength="12" placeholder="Şifre" class="w-full px-3 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
-                                <input id="regCode" type="text" maxlength="4" placeholder="4 Haneli Kod" class="w-full px-3 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                                <input id="regPass" type="password" maxlength="12" placeholder="Şifre" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                                <input id="regCode" type="text" maxlength="4" placeholder="4 Haneli Kod" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
                             </div>
                             <button type="submit" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">Hesap Oluştur</button>
                         </form>
@@ -1132,24 +1414,23 @@
         function renderFeedScreen() {
             const me = state.currentUser;
             const now = Date.now();
-            const activeStories = state.stories.filter(s => s.expiresAt > now);
+            const activeStories = state.stories.filter(s => s.expiresAt > now && canViewUserContent(getUser(s.userId)));
             const activeAds = state.ads.filter(a => a.expiresAt > now);
             const currentAd = activeAds.length ? activeAds[state.activeAdIndex % activeAds.length] : null;
+            const visiblePosts = state.posts.filter(p => canViewUserContent(getUser(p.userId)));
 
             return `
                 <div class="max-w-lg mx-auto pb-6">
-                    <!-- 1. BÖLÜM: HİKAYELER (STORIES) ŞERİDİ -->
+                    <!-- 1. HİKAYELER (STORIES) ŞERİDİ -->
                     <div class="px-3 py-2.5 bg-white dark:bg-black border-b border-zinc-200 dark:border-zinc-800/90 flex items-center gap-3 overflow-x-auto">
-                        <!-- Hikayen Ekle Butonu -->
                         <button onclick="openNewStoryModal()" class="flex flex-col items-center gap-1 shrink-0">
                             <div class="relative">
-                                ${renderAvatar(me, 'w-14 h-14 text-xl')}
-                                <span class="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-black border-2 border-white dark:border-black flex items-center justify-center text-xs font-black">+</span>
+                                ${renderAvatar(me, 'w-14 h-14 text-sm')}
+                                <span class="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-sky-500 text-white border-2 border-white dark:border-black flex items-center justify-center text-xs font-black">+</span>
                             </div>
                             <span class="text-[10.5px] font-semibold text-zinc-600 dark:text-zinc-400 max-w-[60px] truncate">Hikayen</span>
                         </button>
 
-                        <!-- Aktif Hikayeler -->
                         ${activeStories.map(st => {
                             const author = getUser(st.userId);
                             const seen = (st.viewers || []).includes(me.id);
@@ -1157,7 +1438,7 @@
                                 <button onclick="viewStory('${st.id}')" class="flex flex-col items-center gap-1 shrink-0">
                                     <div class="rounded-full ${seen ? 'ig-story-seen' : 'ig-story-ring'}">
                                         <div class="p-0.5 rounded-full bg-white dark:bg-black">
-                                            ${renderAvatar(author, 'w-13 h-13 w-[52px] h-[52px] text-xl')}
+                                            ${renderAvatar(author, 'w-[52px] h-[52px] text-sm')}
                                         </div>
                                     </div>
                                     <span class="text-[10.5px] font-semibold max-w-[64px] truncate">${author.name}</span>
@@ -1166,7 +1447,7 @@
                         }).join('')}
                     </div>
 
-                    <!-- 2. BÖLÜM: HİKAYELERİN ALTINDA REKLAM ŞERİDİ -->
+                    <!-- 2. HİKAYELERİN ALTINDA REKLAM ŞERİDİ -->
                     <div class="px-3 py-2 bg-zinc-100/90 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800/90">
                         ${currentAd ? `
                             <div class="flex items-center justify-between gap-2">
@@ -1182,8 +1463,8 @@
                                         <button onclick="shiftAd(-1)" class="w-6 h-6 rounded-lg bg-zinc-200 dark:bg-zinc-800 text-xs font-black">‹</button>
                                         <button onclick="shiftAd(1)" class="w-6 h-6 rounded-lg bg-zinc-200 dark:bg-zinc-800 text-xs font-black">›</button>
                                     ` : ''}
-                                    <button onclick="showToast('📍 GPS İşaretlendi: ${currentAd.targetValue}')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-[10px]">
-                                        📍 GPS
+                                    <button onclick="showToast('GPS Konumu İşaretlendi: ${currentAd.targetValue}')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-[10px]">
+                                        GPS
                                     </button>
                                     ${(currentAd.ownerId === me.id || me.isFounder) ? `
                                         <button onclick="deleteAd('${currentAd.id}')" title="Reklamı Kaldır" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-500 font-black text-[10px]">✕</button>
@@ -1192,29 +1473,28 @@
                             </div>
                         ` : `
                             <div class="flex items-center justify-between">
-                                <span class="text-[11px] text-zinc-500">📢 Bu alanda işletme reklamın yayınlanabilir.</span>
+                                <span class="text-[11px] text-zinc-500">Sponsorlu reklam alanı</span>
                                 <button onclick="openNewAdModal()" class="text-[11px] font-black underline">+ Reklam Ver</button>
                             </div>
                         `}
                     </div>
 
-                    <!-- 3. BÖLÜM: INSTAGRAM AKIŞ GÖNDERİLERİ -->
+                    <!-- 3. INSTAGRAM AKIŞ GÖNDERİLERİ -->
                     <div class="divide-y divide-zinc-200 dark:divide-zinc-900">
-                        ${state.posts.map(post => {
+                        ${visiblePosts.map(post => {
                             const author = getUser(post.userId);
                             const isLiked = (post.likes || []).includes(me.id);
                             const comments = post.comments || [];
                             const canDelete = post.userId === me.id || me.isFounder;
                             return `
                                 <article class="bg-white dark:bg-black py-3 space-y-2.5">
-                                    <!-- Gönderi Üst Bilgi -->
                                     <div class="px-3 flex items-center justify-between">
                                         <div onclick="state.viewedProfileId='${author.id}'; renderApp()" class="flex items-center gap-2.5 cursor-pointer">
-                                            ${renderAvatar(author, 'w-9 h-9 text-base')}
+                                            ${renderAvatar(author, 'w-9 h-9 text-xs')}
                                             <div>
                                                 <div class="flex items-center gap-1">
                                                     <span class="text-xs font-black">${author.name}</span>
-                                                    ${author.verified ? '<span class="text-sky-500 text-xs">☑️</span>' : ''}
+                                                    ${post.type === 'reel' ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-zinc-200 dark:bg-zinc-800 font-bold">Reels</span>' : ''}
                                                 </div>
                                                 <div class="text-[10px] text-zinc-500">${post.location || 'Los Santos'}</div>
                                             </div>
@@ -1222,28 +1502,38 @@
                                         ${canDelete ? `<button onclick="deletePost('${post.id}')" class="text-xs text-rose-500 font-bold px-2 py-1">Sil</button>` : ''}
                                     </div>
 
-                                    <!-- Gönderi Görseli (Çift Tıklama Kalp) -->
                                     <div ondblclick="toggleLike('${post.id}', true)" class="relative w-full bg-zinc-100 dark:bg-zinc-950 border-y border-zinc-200 dark:border-zinc-900 flex items-center justify-center overflow-hidden cursor-pointer">
                                         ${post.imageUrl ? `
-                                            <img src="${post.imageUrl}" referrerpolicy="no-referrer" onerror="handleImgFallback(this, '${post.imageUrl.replace(/'/g, "\\'")}')" class="w-full max-h-[420px] object-cover">
-                                            <div style="display:none" class="py-16 px-4 text-center text-sm font-bold text-zinc-400">${post.fallbackBanner || '📷 Görsel'}</div>
+                                            <img src="${post.imageUrl}" referrerpolicy="no-referrer" onerror="handleImgFallback(this, '${post.imageUrl.replace(/'/g, "\\'")}')" class="w-full max-h-[440px] object-cover">
+                                            <div style="display:none" class="py-16 px-4 text-center text-sm font-bold text-zinc-400">${post.caption}</div>
                                         ` : `
-                                            <div class="py-14 px-6 text-center text-sm font-black tracking-tight">${post.fallbackBanner || post.caption}</div>
+                                            <div class="py-14 px-6 text-center text-sm font-black tracking-tight">${post.caption}</div>
                                         `}
                                         <div id="heartOverlay_${post.id}" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
-                                            <span class="text-7xl heart-pop-anim drop-shadow-2xl">❤️</span>
+                                            <svg class="w-20 h-20 text-white heart-pop-anim drop-shadow-2xl" fill="currentColor" viewBox="0 0 24 24">
+                                                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                                            </svg>
                                         </div>
                                     </div>
 
-                                    <!-- Etkileşim Butonları -->
                                     <div class="px-3 space-y-1.5">
                                         <div class="flex items-center justify-between">
-                                            <div class="flex items-center gap-3.5">
-                                                <button onclick="toggleLike('${post.id}')" class="text-xl leading-none transition active:scale-125">
-                                                    ${isLiked ? '❤️' : '🤍'}
+                                            <div class="flex items-center gap-4">
+                                                <button onclick="toggleLike('${post.id}')" class="transition active:scale-125 ${isLiked ? 'text-rose-500' : 'text-zinc-900 dark:text-white'}">
+                                                    <svg class="w-6 h-6" fill="${isLiked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/>
+                                                    </svg>
                                                 </button>
-                                                <button onclick="document.getElementById('cmt_${post.id}').focus()" class="text-xl leading-none">💬</button>
-                                                <button onclick="state.activeTab='dm'; state.activeDmUserId='${author.id}'; renderApp()" class="text-xl leading-none">✈️</button>
+                                                <button onclick="document.getElementById('cmt_${post.id}').focus()" class="text-zinc-900 dark:text-white">
+                                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 20.25c4.97 0 9-3.694 9-8.25s-4.03-8.25-9-8.25S3 7.444 3 12c0 2.104.859 4.023 2.273 5.48.432.447.74 1.04.586 1.641a4.483 4.483 0 01-.923 1.785A5.969 5.969 0 006 21c1.282 0 2.47-.402 3.445-1.087.81.22 1.668.337 2.555.337z"/>
+                                                    </svg>
+                                                </button>
+                                                <button onclick="state.activeTab='dm'; state.activeDmUserId='${author.id}'; renderApp()" class="text-zinc-900 dark:text-white">
+                                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/>
+                                                    </svg>
+                                                </button>
                                             </div>
                                             <span class="text-[10px] text-zinc-400">${timeAgo(post.ts)}</span>
                                         </div>
@@ -1257,7 +1547,6 @@
                                             </div>
                                         ` : ''}
 
-                                        <!-- Yorumlar -->
                                         ${comments.length ? `
                                             <div class="space-y-1 pt-0.5">
                                                 ${comments.slice(-3).map(c => {
@@ -1280,6 +1569,56 @@
             `;
         }
 
+        function renderReelsScreen() {
+            const me = state.currentUser;
+            const reelPosts = state.posts.filter(p => (p.type === 'reel' || p.imageUrl) && canViewUserContent(getUser(p.userId)));
+
+            return `
+                <div class="max-w-lg mx-auto h-full overflow-y-auto snap-y snap-mandatory bg-black text-white">
+                    <div class="sticky top-0 z-10 px-4 py-2.5 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent">
+                        <span class="text-sm font-black">Reels</span>
+                        <button onclick="openNewPostModal('reel')" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-xs font-black">+ Reels Ekle</button>
+                    </div>
+
+                    ${reelPosts.length ? reelPosts.map(r => {
+                        const author = getUser(r.userId);
+                        const isLiked = (r.likes || []).includes(me.id);
+                        return `
+                            <div class="snap-start relative min-h-[78vh] border-b border-zinc-900 flex flex-col justify-end p-4 bg-zinc-950">
+                                ${r.imageUrl ? `<img src="${r.imageUrl}" referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full object-cover opacity-80">` : ''}
+                                <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+
+                                <div class="relative z-10 flex items-end justify-between gap-3">
+                                    <div class="space-y-2 min-w-0 flex-1">
+                                        <div onclick="state.viewedProfileId='${author.id}'; renderApp()" class="flex items-center gap-2 cursor-pointer">
+                                            ${renderAvatar(author, 'w-9 h-9 text-xs')}
+                                            <span class="text-xs font-black text-white">${author.name}</span>
+                                        </div>
+                                        <p class="text-xs text-zinc-200 line-clamp-3">${r.caption || r.location || ''}</p>
+                                    </div>
+
+                                    <div class="flex flex-col items-center gap-4 shrink-0">
+                                        <button onclick="toggleLike('${r.id}')" class="flex flex-col items-center gap-1 ${isLiked ? 'text-rose-500' : 'text-white'}">
+                                            <svg class="w-7 h-7" fill="${isLiked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/>
+                                            </svg>
+                                            <span class="text-[11px] font-black">${(r.likes || []).length}</span>
+                                        </button>
+                                        <button onclick="switchTab('feed')" class="flex flex-col items-center gap-1 text-white">
+                                            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 20.25c4.97 0 9-3.694 9-8.25s-4.03-8.25-9-8.25S3 7.444 3 12c0 2.104.859 4.023 2.273 5.48.432.447.74 1.04.586 1.641a4.483 4.483 0 01-.923 1.785A5.969 5.969 0 006 21c1.282 0 2.47-.402 3.445-1.087.81.22 1.668.337 2.555.337z"/>
+                                            </svg>
+                                            <span class="text-[11px] font-black">${(r.comments || []).length}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('') : '<div class="text-center text-xs text-zinc-400 py-20">Henüz Reels paylaşılmadı.</div>'}
+                </div>
+            `;
+        }
+
         function renderExploreScreen() {
             const q = (state.exploreQuery || '').trim().toLowerCase();
             const filteredUsers = state.users.filter(u =>
@@ -1287,38 +1626,40 @@
                 (!q || u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || u.id.includes(q))
             );
             const myFollowing = state.following[state.currentUser.id] || [];
+            const publicPosts = state.posts.filter(p => !getUser(p.userId).isPrivate);
 
             return `
                 <div class="max-w-lg mx-auto p-3 space-y-3">
-                    <input type="text" value="${state.exploreQuery}" oninput="state.exploreQuery=this.value; renderApp()" placeholder="🔍 Oyuncu adı veya ID ara..." class="w-full px-3.5 py-2.5 rounded-2xl bg-zinc-200/70 dark:bg-zinc-900 text-xs outline-none">
+                    <input type="text" value="${state.exploreQuery}" oninput="state.exploreQuery=this.value; renderApp()" placeholder="Ara (kullanıcı adı veya ID)..." class="w-full px-3.5 py-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-900 text-xs outline-none">
 
                     <div class="space-y-2">
-                        <div class="text-xs font-black text-zinc-500">Kişiler</div>
+                        <div class="text-xs font-black text-zinc-500">Hesaplar</div>
                         ${filteredUsers.map(u => {
                             const isFol = myFollowing.includes(u.id);
+                            const isReq = (state.followRequests[u.id] || []).includes(state.currentUser.id);
+                            const btnText = isFol ? 'Takiptesin' : (isReq ? 'İstek Gönderildi' : (u.isPrivate ? 'İstek Gönder' : 'Takip Et'));
                             return `
                                 <div class="p-2.5 rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
                                     <div onclick="state.viewedProfileId='${u.id}'; renderApp()" class="flex items-center gap-2.5 cursor-pointer min-w-0">
-                                        ${renderAvatar(u, 'w-10 h-10 text-lg')}
+                                        ${renderAvatar(u, 'w-10 h-10 text-xs')}
                                         <div class="min-w-0">
-                                            <div class="text-xs font-black truncate">${u.name} ${u.verified ? '☑️' : ''}</div>
+                                            <div class="text-xs font-black truncate">${u.name} ${u.isPrivate ? '• Gizli' : ''}</div>
                                             <div class="text-[10.5px] text-zinc-500 truncate">${u.bio || `#${u.id}`}</div>
                                         </div>
                                     </div>
-                                    <button onclick="toggleFollow('${u.id}')" class="px-3 py-1.5 rounded-xl text-xs font-black shrink-0 ${isFol ? 'bg-zinc-200 dark:bg-zinc-800' : 'bg-zinc-900 text-white dark:bg-white dark:text-black'}">
-                                        ${isFol ? 'Takiptesin' : 'Takip Et'}
+                                    <button onclick="toggleFollow('${u.id}')" class="px-3 py-1.5 rounded-xl text-xs font-black shrink-0 ${(isFol || isReq) ? 'bg-zinc-200 dark:bg-zinc-800' : 'bg-sky-500 text-white'}">
+                                        ${btnText}
                                     </button>
                                 </div>
                             `;
                         }).join('')}
                     </div>
 
-                    <!-- Keşfet Fotoğraf Izgarası -->
                     <div class="space-y-2 pt-2">
                         <div class="text-xs font-black text-zinc-500">Keşfet</div>
                         <div class="grid grid-cols-3 gap-1">
-                            ${state.posts.map(p => `
-                                <div onclick="switchTab('feed')" class="aspect-square bg-zinc-200 dark:bg-zinc-900 overflow-hidden flex items-center justify-center cursor-pointer">
+                            ${publicPosts.map(p => `
+                                <div onclick="switchTab('feed')" class="aspect-square bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center cursor-pointer">
                                     ${p.imageUrl ? `<img src="${p.imageUrl}" referrerpolicy="no-referrer" class="w-full h-full object-cover">` : `<span class="p-2 text-[10px] font-bold text-center line-clamp-3">${p.caption}</span>`}
                                 </div>
                             `).join('')}
@@ -1340,7 +1681,7 @@
                         <div class="flex items-center justify-between pb-2 border-b border-zinc-200 dark:border-zinc-800">
                             <div class="flex items-center gap-2">
                                 <button onclick="state.activeDmUserId=null; renderApp()" class="text-sm font-black px-2">←</button>
-                                ${renderAvatar(partner, 'w-8 h-8 text-sm')}
+                                ${renderAvatar(partner, 'w-8 h-8 text-xs')}
                                 <span class="text-xs font-black">${partner.name}</span>
                             </div>
                             <button onclick="clearDm('${partner.id}')" class="text-[11px] text-rose-500 font-bold">Temizle</button>
@@ -1349,7 +1690,7 @@
                         <div id="dmScrollArea" class="flex-1 overflow-y-auto space-y-2 py-2">
                             ${msgs.length ? msgs.map(m => `
                                 <div class="flex ${m.senderId === me.id ? 'justify-end' : 'justify-start'}">
-                                    <div class="max-w-[78%] px-3.5 py-2 rounded-2xl text-xs ${m.senderId === me.id ? 'bg-zinc-900 text-white dark:bg-white dark:text-black font-semibold' : 'bg-zinc-200 dark:bg-zinc-800'}">
+                                    <div class="max-w-[78%] px-3.5 py-2 rounded-2xl text-xs ${m.senderId === me.id ? 'bg-sky-500 text-white font-semibold' : 'bg-zinc-200 dark:bg-zinc-800'}">
                                         ${m.text}
                                     </div>
                                 </div>
@@ -1357,8 +1698,8 @@
                         </div>
 
                         <form onsubmit="sendDm(event)" class="flex gap-2">
-                            <input id="dmInput" type="text" placeholder="Mesaj yaz..." class="flex-1 px-3.5 py-2.5 rounded-full bg-zinc-200/80 dark:bg-zinc-900 text-xs outline-none">
-                            <button type="submit" class="px-4 py-2.5 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">Gönder</button>
+                            <input id="dmInput" type="text" placeholder="Mesaj yaz..." class="flex-1 px-3.5 py-2.5 rounded-full bg-zinc-100 dark:bg-zinc-900 text-xs outline-none">
+                            <button type="submit" class="px-4 py-2.5 rounded-full bg-sky-500 text-white font-black text-xs">Gönder</button>
                         </form>
                     </div>
                 `;
@@ -1367,7 +1708,7 @@
             const others = state.users.filter(u => u.id !== me.id);
             return `
                 <div class="max-w-lg mx-auto p-3 space-y-2">
-                    <h2 class="text-sm font-black pb-1">✉️ Direkt Mesajlar</h2>
+                    <h2 class="text-sm font-black pb-1">Mesajlar</h2>
                     ${others.map(u => {
                         const key = getDmKey(me.id, u.id);
                         const list = state.dmThreads[key] || [];
@@ -1376,7 +1717,7 @@
                         return `
                             <div onclick="state.activeDmUserId='${u.id}'; renderApp()" class="p-2.5 rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between cursor-pointer">
                                 <div class="flex items-center gap-2.5 min-w-0">
-                                    ${renderAvatar(u, 'w-11 h-11 text-lg')}
+                                    ${renderAvatar(u, 'w-11 h-11 text-xs')}
                                     <div class="min-w-0">
                                         <div class="text-xs font-black truncate">${u.name}</div>
                                         <div class="text-[11px] text-zinc-500 truncate">${last ? last.text : 'Mesaj göndermek için dokun'}</div>
@@ -1394,68 +1735,160 @@
             const uid = targetId || state.currentUser.id;
             const user = getUser(uid);
             const isMe = uid === state.currentUser.id;
-            const userPosts = state.posts.filter(p => p.userId === uid);
+            const canSee = canViewUserContent(user);
+
+            const allUserPosts = state.posts.filter(p => p.userId === uid);
+            const userHighlights = state.highlights.filter(h => h.userId === uid);
             const followers = getFollowersCount(uid);
             const following = getFollowingCount(uid);
             const isFol = (state.following[state.currentUser.id] || []).includes(uid);
+            const isReq = (state.followRequests[uid] || []).includes(state.currentUser.id);
+
+            let tabItems = [];
+            if (state.profileSubTab === 'posts') {
+                tabItems = allUserPosts;
+            } else if (state.profileSubTab === 'reels') {
+                tabItems = allUserPosts.filter(p => p.type === 'reel');
+            } else {
+                const tagStr = `@${user.username.toLowerCase()}`;
+                const tagNameStr = `@${user.name.toLowerCase()}`;
+                tabItems = state.posts.filter(p => {
+                    const cap = (p.caption || '').toLowerCase();
+                    return (cap.includes(tagStr) || cap.includes(tagNameStr)) && canViewUserContent(getUser(p.userId));
+                });
+            }
 
             return `
-                <div class="max-w-lg mx-auto p-3 space-y-4">
-                    ${!isMe ? `<button onclick="state.viewedProfileId=null; renderApp()" class="text-xs font-black">← Geri Dön</button>` : ''}
+                <div class="max-w-lg mx-auto pb-8">
+                    <!-- Üst Kullanıcı Adı & Gizlilik Durumu -->
+                    <div class="px-3.5 pt-3 pb-1 flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                            ${!isMe ? `<button onclick="state.viewedProfileId=null; renderApp()" class="text-sm font-black pr-1">←</button>` : ''}
+                            ${user.isPrivate ? `
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                                    <path d="M8 11V7a4 4 0 018 0v4"></path>
+                                </svg>
+                            ` : ''}
+                            <span class="text-base font-black">${user.username}</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-500 font-bold">
+                                ${user.isPrivate ? 'Gizli Hesap' : 'Herkese Açık'}
+                            </span>
+                        </div>
+                        ${isMe ? `<button onclick="logout()" class="text-xs font-bold text-rose-500">Çıkış</button>` : ''}
+                    </div>
 
-                    <div class="flex items-center justify-between gap-4">
-                        ${renderAvatar(user, 'w-20 h-20 text-3xl')}
+                    <!-- Profil Fotoğrafı & İstatistikler -->
+                    <div class="px-3.5 py-2 flex items-center justify-between gap-4">
+                        ${renderAvatar(user, 'w-20 h-20 text-xl')}
                         <div class="flex-1 grid grid-cols-3 text-center">
                             <div>
-                                <div class="text-sm font-black">${userPosts.length}</div>
-                                <div class="text-[10.5px] text-zinc-500">Gönderi</div>
+                                <div class="text-sm font-black">${allUserPosts.length}</div>
+                                <div class="text-[11px] text-zinc-500">gönderi</div>
                             </div>
                             <div>
                                 <div class="text-sm font-black">${followers}</div>
-                                <div class="text-[10.5px] text-zinc-500">Takipçi</div>
+                                <div class="text-[11px] text-zinc-500">takipçi</div>
                             </div>
                             <div>
                                 <div class="text-sm font-black">${following}</div>
-                                <div class="text-[10.5px] text-zinc-500">Takip</div>
+                                <div class="text-[11px] text-zinc-500">takip</div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="space-y-1">
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-sm font-black">${user.name}</span>
-                            ${user.verified ? '<span class="text-sky-500 text-xs">☑️</span>' : ''}
-                            <span class="text-[11px] text-zinc-500">#${user.id}</span>
-                        </div>
-                        <p class="text-xs text-zinc-600 dark:text-zinc-300">${user.bio || ''}</p>
+                    <!-- Ad & Biyografi -->
+                    <div class="px-3.5 space-y-0.5">
+                        <div class="text-xs font-black">${user.name} <span class="text-[10px] font-normal text-zinc-500">#${user.id}</span></div>
+                        <p class="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">${user.bio || ''}</p>
                     </div>
 
-                    ${isMe ? `
-                        <div class="grid grid-cols-2 gap-2">
-                            <button onclick="openEditProfileModal()" class="py-2 rounded-xl bg-zinc-200 dark:bg-zinc-900 font-black text-xs">Profili Düzenle</button>
-                            <button onclick="logout()" class="py-2 rounded-xl bg-rose-500/15 text-rose-500 font-black text-xs">Çıkış Yap</button>
+                    <!-- Instagram Tarzı Yan Yana Butonlar: Profili Düzenle & Profili Paylaş -->
+                    <div class="px-3.5 pt-3">
+                        ${isMe ? `
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="openEditProfileModal()" class="py-1.5 rounded-lg bg-zinc-200/80 hover:bg-zinc-300/80 dark:bg-zinc-900 dark:hover:bg-zinc-800 font-bold text-xs transition">
+                                    Profili düzenle
+                                </button>
+                                <button onclick="openShareProfileModal(getUser('${user.id}'))" class="py-1.5 rounded-lg bg-zinc-200/80 hover:bg-zinc-300/80 dark:bg-zinc-900 dark:hover:bg-zinc-800 font-bold text-xs transition">
+                                    Profili paylaş
+                                </button>
+                            </div>
+                        ` : `
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button onclick="toggleFollow('${user.id}')" class="py-1.5 rounded-lg font-bold text-xs ${(isFol || isReq) ? 'bg-zinc-200 dark:bg-zinc-900' : 'bg-sky-500 text-white'}">
+                                    ${isFol ? 'Takiptesin' : (isReq ? 'İstek Gönderildi' : (user.isPrivate ? 'İstek Gönder' : 'Takip Et'))}
+                                </button>
+                                <button onclick="state.viewedProfileId=null; state.activeTab='dm'; state.activeDmUserId='${user.id}'; renderApp()" class="py-1.5 rounded-lg bg-zinc-200/80 dark:bg-zinc-900 font-bold text-xs">
+                                    Mesaj
+                                </button>
+                                <button onclick="openShareProfileModal(getUser('${user.id}'))" class="py-1.5 rounded-lg bg-zinc-200/80 dark:bg-zinc-900 font-bold text-xs">
+                                    Paylaş
+                                </button>
+                            </div>
+                        `}
+                    </div>
+
+                    <!-- Öne Çıkanlar (Story Highlights) -->
+                    ${canSee ? `
+                        <div class="px-3.5 pt-4 pb-2 flex items-center gap-3 overflow-x-auto">
+                            ${isMe ? `
+                                <button onclick="openNewHighlightModal()" class="flex flex-col items-center gap-1 shrink-0">
+                                    <div class="w-14 h-14 rounded-full border border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-lg font-light">
+                                        +
+                                    </div>
+                                    <span class="text-[10.5px] font-medium">Yeni</span>
+                                </button>
+                            ` : ''}
+
+                            ${userHighlights.map(hl => `
+                                <button onclick="viewHighlight('${hl.id}')" class="flex flex-col items-center gap-1 shrink-0">
+                                    <div class="w-14 h-14 rounded-full p-0.5 border border-zinc-300 dark:border-zinc-700">
+                                        <div class="w-full h-full rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center text-xs font-black">
+                                            ${hl.coverUrl ? `<img src="${hl.coverUrl}" referrerpolicy="no-referrer" class="w-full h-full object-cover">` : hl.title.slice(0, 2).toUpperCase()}
+                                        </div>
+                                    </div>
+                                    <span class="text-[10.5px] font-medium max-w-[60px] truncate">${hl.title}</span>
+                                </button>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+
+                    <!-- Gizli Hesap Koruması veya Gönderi / Reels / Etiketlenenler Sekmeleri -->
+                    ${!canSee ? `
+                        <div class="mt-4 mx-3.5 p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 text-center space-y-1.5">
+                            <div class="text-sm font-black">Bu Hesap Gizli</div>
+                            <p class="text-xs text-zinc-500">Fotoğraflarını ve Reels videolarını görmek için bu hesabı takip et.</p>
                         </div>
                     ` : `
-                        <div class="grid grid-cols-2 gap-2">
-                            <button onclick="toggleFollow('${user.id}')" class="py-2 rounded-xl font-black text-xs ${isFol ? 'bg-zinc-200 dark:bg-zinc-800' : 'bg-zinc-900 text-white dark:bg-white dark:text-black'}">
-                                ${isFol ? 'Takiptesin' : 'Takip Et'}
+                        <div class="mt-2 border-t border-zinc-200 dark:border-zinc-800 grid grid-cols-3">
+                            <button onclick="state.profileSubTab='posts'; renderApp()" class="py-2.5 flex items-center justify-center border-b-2 ${state.profileSubTab === 'posts' ? 'border-zinc-900 dark:border-white text-zinc-900 dark:text-white' : 'border-transparent text-zinc-400'}">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/>
+                                </svg>
                             </button>
-                            <button onclick="state.viewedProfileId=null; state.activeTab='dm'; state.activeDmUserId='${user.id}'; renderApp()" class="py-2 rounded-xl bg-zinc-200 dark:bg-zinc-900 font-black text-xs">
-                                Mesaj Gönder
+                            <button onclick="state.profileSubTab='reels'; renderApp()" class="py-2.5 flex items-center justify-center border-b-2 ${state.profileSubTab === 'reels' ? 'border-zinc-900 dark:border-white text-zinc-900 dark:text-white' : 'border-transparent text-zinc-400'}">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+                                    <path d="M10 9.5l5 2.5-5 2.5v-5z"/>
+                                </svg>
                             </button>
+                            <button onclick="state.profileSubTab='tagged'; renderApp()" class="py-2.5 flex items-center justify-center border-b-2 ${state.profileSubTab === 'tagged' ? 'border-zinc-900 dark:border-white text-zinc-900 dark:text-white' : 'border-transparent text-zinc-400'}">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0"/>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-0.5 pt-0.5">
+                            ${tabItems.length ? tabItems.map(p => `
+                                <div onclick="switchTab('${p.type === 'reel' ? 'reels' : 'feed'}')" class="relative aspect-square bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center cursor-pointer">
+                                    ${p.imageUrl ? `<img src="${p.imageUrl}" referrerpolicy="no-referrer" class="w-full h-full object-cover">` : `<span class="p-2 text-[10px] font-bold text-center line-clamp-3">${p.caption}</span>`}
+                                    ${p.type === 'reel' ? `<span class="absolute top-1.5 right-1.5 text-[9px] px-1.5 py-0.5 rounded bg-black/65 text-white font-black">Reels</span>` : ''}
+                                </div>
+                            `).join('') : `<div class="col-span-3 text-center text-xs text-zinc-500 py-12">Henüz içerik yok.</div>`}
                         </div>
                     `}
-
-                    <!-- Profil Fotoğraf Izgarası -->
-                    <div class="border-t border-zinc-200 dark:border-zinc-800 pt-2">
-                        <div class="grid grid-cols-3 gap-1">
-                            ${userPosts.length ? userPosts.map(p => `
-                                <div onclick="switchTab('feed')" class="aspect-square bg-zinc-200 dark:bg-zinc-900 overflow-hidden flex items-center justify-center cursor-pointer">
-                                    ${p.imageUrl ? `<img src="${p.imageUrl}" referrerpolicy="no-referrer" class="w-full h-full object-cover">` : `<span class="p-2 text-[10px] font-bold text-center line-clamp-3">${p.caption}</span>`}
-                                </div>
-                            `).join('') : '<div class="col-span-3 text-center text-xs text-zinc-500 py-10">Henüz gönderi yok.</div>'}
-                        </div>
-                    </div>
                 </div>
             `;
         }
@@ -1463,18 +1896,25 @@
         function renderApp() {
             const nav = document.getElementById('bottomNav');
             const createBtn = document.getElementById('headerCreateBtn');
+            const notifBtn = document.getElementById('headerNotifBtn');
+            const reqDot = document.getElementById('reqBadgeDot');
             const main = document.getElementById('mainContent');
             const dmDot = document.getElementById('dmUnreadBadge');
 
             if (!state.currentUser) {
                 nav.classList.add('hidden');
                 createBtn.classList.add('hidden');
+                notifBtn.classList.add('hidden');
                 main.innerHTML = renderAuthScreen();
                 return;
             }
 
             nav.classList.remove('hidden');
             createBtn.classList.remove('hidden');
+            notifBtn.classList.remove('hidden');
+
+            const pendingReqs = (state.followRequests[state.currentUser.id] || []).length;
+            if (reqDot) reqDot.classList.toggle('hidden', pendingReqs <= 0);
 
             const unreadSum = Object.values(state.unreadDmByUser || {}).reduce((a, b) => a + b, 0);
             if (dmDot) dmDot.classList.toggle('hidden', unreadSum <= 0);
@@ -1493,6 +1933,7 @@
 
             if (state.activeTab === 'feed') main.innerHTML = renderFeedScreen();
             else if (state.activeTab === 'explore') main.innerHTML = renderExploreScreen();
+            else if (state.activeTab === 'reels') main.innerHTML = renderReelsScreen();
             else if (state.activeTab === 'dm') {
                 main.innerHTML = renderDmScreen();
                 const sc = document.getElementById('dmScrollArea');
@@ -1501,7 +1942,7 @@
             else if (state.activeTab === 'profile') main.innerHTML = renderProfileScreen();
         }
 
-        /* Başlatma & Döngüler */
+        /* Başlatma & Canlı Döngüler */
         loadLocal();
         handleRinaOAuthCallback();
         pullWorldState();
