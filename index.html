@@ -67,8 +67,6 @@
             100% { background-position: 0% 50%; filter: brightness(1.1); }
         }
         .vip-rainbow { background-size: 200% 200%; animation: vipRainbowFlow 2.2s ease infinite; }
-        @keyframes frameAuraPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
-        @keyframes spinFrameGlow { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
         .vip-frame-0 { border: 2px solid #3f3f46; }
         .vip-frame-1 { border: 2.5px solid #34d399; box-shadow: 0 0 12px rgba(52, 211, 153, 0.6); }
@@ -82,35 +80,9 @@
             box-shadow: 0 0 22px rgba(244, 114, 182, 0.9);
         }
 
-        .custom-frame-ring { position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; }
-        .cframe-1 { border: 2px solid #94a3b8; }
-        .cframe-2 { border: 2px dashed #34d399; animation: spinFrameGlow 10s linear infinite; }
-        .cframe-3 { border: 2.5px solid #fb7185; animation: frameAuraPulse 1.6s infinite ease-in-out; }
-        .cframe-4 { border: 2.5px dashed #38bdf8; animation: spinFrameGlow 4.5s linear infinite; }
-        .cframe-5 { border: 3px solid #fef08a; }
-        .cframe-6 { border: 3px dashed #a855f7; animation: spinFrameGlow 4.5s linear infinite; }
-        .cframe-7 { border: 3px solid #f97316; }
-        .cframe-8 { border: 3px solid #06b6d4; }
-        .cframe-9 { inset: -4px; border: 3px dashed #22d3ee; box-shadow: 0 0 18px #38bdf8; animation: spinFrameGlow 1.5s linear infinite; }
-        .cframe-10 { border: 3.5px solid #fbbf24; box-shadow: 0 0 22px rgba(251,191,36,0.95); }
-
         .room-theme-default { background: linear-gradient(180deg, #1e1035 0%, #130c24 55%, #09090b 100%); }
-        .room-theme-1 { background: radial-gradient(circle at top, #451a03 0%, #1c1917 55%, #09090b 100%); }
-        .room-theme-2 { background: radial-gradient(circle at top, #0c4a6e 0%, #0f172a 55%, #09090b 100%); }
-        .room-theme-3 { background: radial-gradient(circle at top, #831843 0%, #1f1024 55%, #09090b 100%); }
-        .room-theme-4 { background: radial-gradient(circle at top, #064e3b 0%, #091e1a 55%, #09090b 100%); }
-        .room-theme-5 { background: radial-gradient(circle at top, #581c87 0%, #311042 45%, #09090b 100%); }
-
-        .royal-seat-ring { position: relative; box-shadow: 0 0 8px rgba(251, 191, 36, 0.45); }
-        .royal-seat-ring::before { content: '👑'; position: absolute; top: -7px; left: 50%; transform: translateX(-50%); font-size: 8px; }
-        @keyframes pulseRing { 0% { transform: scale(0.95); opacity: 0.75; } 70% { transform: scale(1.25); opacity: 0; } 100% { transform: scale(1.25); opacity: 0; } }
-        .speaking-ring { animation: pulseRing 1.5s infinite cubic-bezier(0.215, 0.61, 0.355, 1); }
         @keyframes tickerSlide { 0% { transform: translateX(0%); } 100% { transform: translateX(-50%); } }
         .ticker-track { display: flex; width: max-content; animation: tickerSlide 24s linear infinite; }
-        @keyframes floatParticle { 0% { transform: translateY(12px) scale(0.7); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-54px) scale(1.15); opacity: 0; } }
-        .float-particle { animation: floatParticle 2.2s ease-out forwards; }
-        @keyframes giftCenterPop { 0% { transform: scale(0.25); opacity: 0; } 20% { transform: scale(1.1); opacity: 1; } 85% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.8); opacity: 0; } }
-        .gift-center-stage { animation: giftCenterPop 3s ease-out forwards; }
     </style>
     <script>
         function postToRinaPhone(payload) {
@@ -118,6 +90,9 @@
                 try { parent.postMessage(payload, "*"); } catch (__) {}
             }
         }
+        window.addEventListener("error", (e) => {
+            postToRinaPhone({ rinaPhone: "log", text: e.message + " @ " + e.filename + ":" + e.lineno });
+        });
         window.addEventListener("DOMContentLoaded", () => {
             postToRinaPhone({ rinaPhone: "log", level: "info", text: "ready" });
         });
@@ -139,7 +114,6 @@
 <body class="h-screen w-screen overflow-hidden flex items-center justify-center text-zinc-100">
 
     <div id="phoneFrame" class="relative w-full h-screen bg-zinc-950 overflow-hidden flex flex-col">
-        <!-- Üst Bar -->
         <header id="appHeader" class="relative z-20 px-3 py-1 bg-zinc-900/90 border-b border-zinc-800/80 flex items-center justify-between shrink-0">
             <div class="flex items-center gap-2 min-w-0">
                 <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 via-cyan-400 to-emerald-400 flex items-center justify-center shadow-lg shrink-0 border border-white/25">
@@ -150,7 +124,7 @@
                         <h1 class="font-black text-sm tracking-tight bg-gradient-to-r from-sky-300 via-cyan-300 to-emerald-300 bg-clip-text text-transparent leading-tight">LSLive</h1>
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                     </div>
-                    <p id="headerUserSubtitle" class="text-[9.5px] text-zinc-400 truncate leading-tight">Canlı Sohbet Uygulaması</p>
+                    <p id="headerUserSubtitle" class="text-[9.5px] text-zinc-400 truncate leading-tight">Rina V Canlı Sohbet</p>
                 </div>
             </div>
             <div id="headerBalances" class="hidden items-center gap-1.5 shrink-0">
@@ -161,28 +135,14 @@
             </div>
         </header>
 
-        <!-- Reklam Şeridi -->
-        <div id="adBannerBar" class="relative z-20 bg-gradient-to-r from-amber-950/90 via-zinc-900 to-amber-950/90 border-b border-amber-500/25 px-3 py-0.5 shrink-0">
-            <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5 min-w-0 flex-1">
-                    <span class="px-1.5 py-0.5 rounded bg-amber-500 text-zinc-950 font-black text-[8.5px] shrink-0 leading-none">REKLAM</span>
-                    <div id="adBannerTitle" class="text-[10px] font-bold text-amber-200 truncate"></div>
-                </div>
-                <button id="adBannerActionBtn" onclick="triggerActiveAdAction()" class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[8.5px] font-black shrink-0">📍 GPS</button>
-            </div>
-        </div>
-
-        <!-- VIP Hediye Şeridi -->
-        <div id="vipTickerBar" class="relative z-20 bg-zinc-950 border-b border-zinc-800/80 py-0.5 overflow-hidden shrink-0">
+        <div id="vipTickerBar" class="hidden relative z-20 bg-zinc-950 border-b border-zinc-800/80 py-0.5 overflow-hidden shrink-0">
             <div id="vipTickerTrack" class="ticker-track text-[9.5px] font-semibold text-zinc-300 gap-6 px-3">
                 <span>✨ LSLive VIP Hediye Akışı aktif!</span>
             </div>
         </div>
 
-        <!-- Ana İçerik -->
         <main id="mainContent" class="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-zinc-950"></main>
 
-        <!-- Küçültülmüş Mini Oda -->
         <div id="minimizedRoomDock" class="hidden relative z-25 bg-gradient-to-r from-purple-950 via-zinc-900 to-fuchsia-950 border-t border-amber-400/40 px-3 py-1 flex items-center justify-between gap-2 shrink-0">
             <button onclick="expandMinimizedRoom()" class="flex items-center gap-2 min-w-0 flex-1 text-left">
                 <span class="w-6 h-6 rounded-full bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-xs animate-pulse shrink-0">🎙️</span>
@@ -194,7 +154,6 @@
             <button onclick="leaveRoom(false)" class="px-2.5 py-1 rounded-xl bg-rose-500/25 border border-rose-500/40 text-rose-200 font-black text-[10px] shrink-0">Odadan Çık</button>
         </div>
 
-        <!-- Alt Navigasyon -->
         <nav id="bottomNav" class="hidden relative z-20 bg-zinc-900/95 border-t border-zinc-800 px-1 py-1 grid grid-cols-5 gap-0.5 shrink-0">
             <button onclick="switchTab('rooms')" data-tab="rooms" class="nav-btn flex flex-col items-center justify-center py-0.5 rounded-xl text-amber-400">
                 <span class="text-base leading-none">🎙️</span>
@@ -219,7 +178,6 @@
             </button>
         </nav>
 
-        <div id="giftBurstLayer" class="pointer-events-none absolute inset-0 z-40 flex items-center justify-center overflow-hidden"></div>
         <div id="modalOverlay" class="hidden absolute inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
             <div id="modalContent" class="w-full max-h-[86%] overflow-y-auto bg-zinc-900 border border-zinc-700/80 rounded-3xl p-4 shadow-2xl"></div>
         </div>
@@ -228,87 +186,83 @@
         </div>
     </div>
 
-    <!-- Gizli YouTube Oynatıcı (Ses İzinli) -->
     <div id="ytHiddenHost" style="position:fixed; left:-9999px; top:-9999px; width:240px; height:240px; opacity:0.01; pointer-events:none;">
         <div id="ytPlayerFrame"></div>
     </div>
 
     <script>
-        const FIREBASE_RTDB_URL = 'https://lslive-8fee7-default-rtdb.firebaseio.com';
-        const STORAGE_KEY = 'lslive_prod_live_v30_sync';
-        const ACTIVITY_BOX_SECONDS = 600;
-        const AFK_TIMEOUT_MS = 10 * 60 * 1000;
-        const MAX_ROOM_ADMINS = 5;
-        const DAILY_MAX_BOXES = 18;
-        const DOLLAR_PER_DIAMOND = 2;
-        const ROOM_SEAT_COUNT = 6;
-        const PRESENCE_TIMEOUT_MS = 22 * 1000; // 22 sn içinde sinyal gelmezse çevrimdışı + mikrofondan düşer
-        const AVATAR_OPTIONS = ['🕶️', '🎧', '🏎️', '💃', '🔥', '🎩', '💎', '👑', '🎤', '🦊', '🐺', '🦋', '🌹', '⚡', '🎭', '🍸'];
-
-        const VIP_LEVELS = {
-            0: { name: 'Standart', badge: '', bonusPercent: 0, boxDiamonds: 100, diamondPrice: 0, textClass: 'text-zinc-200 font-semibold', borderClass: 'border-zinc-800', frameClass: 'vip-frame-0', perks: '10 Dk Kutu: 100 💎' },
-            1: { name: 'VIP 1', badge: '👑 VIP 1', bonusPercent: 5, boxDiamonds: 105, diamondPrice: 500, textClass: 'text-emerald-400 font-bold', borderClass: 'border-emerald-400/50', frameClass: 'vip-frame-1', perks: '7 Gün • +%5 Kutu Bonusu' },
-            2: { name: 'VIP 2', badge: '👑 VIP 2', bonusPercent: 10, boxDiamonds: 110, diamondPrice: 1000, textClass: 'text-sky-300 font-bold', borderClass: 'border-sky-400/50', frameClass: 'vip-frame-2', perks: '7 Gün • +%10 Kutu Bonusu' },
-            3: { name: 'VIP 3', badge: '👑 VIP 3', bonusPercent: 15, boxDiamonds: 115, diamondPrice: 1500, textClass: 'text-yellow-300 font-extrabold vip-blink', borderClass: 'border-yellow-400/60', frameClass: 'vip-frame-3', perks: '7 Gün • +%15 Kutu Bonusu' },
-            4: { name: 'VIP 4', badge: '👑 VIP 4', bonusPercent: 20, boxDiamonds: 120, diamondPrice: 2000, textClass: 'text-fuchsia-300 font-extrabold vip-blink', borderClass: 'border-fuchsia-400/60', frameClass: 'vip-frame-4', perks: '7 Gün • +%20 Kutu Bonusu' },
-            5: { name: 'VIP 5', badge: '👑 VIP 5', bonusPercent: 30, boxDiamonds: 130, diamondPrice: 3000, textClass: 'text-rose-300 font-black vip-blink', borderClass: 'border-rose-400/70', frameClass: 'vip-frame-5', perks: '7 Gün • +%30 Kutu Bonusu' },
-            6: { name: 'VIP 6', badge: '👑 VIP 6', bonusPercent: 40, boxDiamonds: 140, diamondPrice: 5000, textClass: 'bg-gradient-to-r from-amber-300 via-pink-400 to-sky-400 bg-clip-text text-transparent font-black vip-rainbow', borderClass: 'border-amber-300/80', frameClass: 'vip-frame-6', perks: '7 Gün • +%40 Kutu Bonusu' }
+        const RINA_CONFIG = {
+            GATEWAY_BASE_URL: 'https://www.rina-roleplay.com/gateway/api/v2',
+            CLIENT_ID: 'YOUR_RINA_CLIENT_ID',
+            REDIRECT_URI: window.location.origin + window.location.pathname,
+            BACKEND_PROXY_URL: '/api/rina/gateway',
+            SERVER_ID: 1,
+            SCOPE: 'basic'
         };
 
+        const FIREBASE_RTDB_URL = 'https://lslive-8fee7-default-rtdb.firebaseio.com';
+        const STORAGE_KEY = 'lslive_prod_live_v31_stable';
+        const ROOM_SEAT_COUNT = 6;
+        const PRESENCE_TIMEOUT_MS = 22 * 1000;
+
+        let rinaOAuthSession = { accessToken: null, refreshToken: null, expiresAt: 0, accountId: null, clubUsername: null, activeCharacter: null };
+
+        function startRinaOAuthLogin() {
+            if (!RINA_CONFIG.CLIENT_ID || RINA_CONFIG.CLIENT_ID === 'YOUR_RINA_CLIENT_ID') {
+                showToast('⚠️ RINA_CONFIG.CLIENT_ID henüz eklenmedi! Ticket onaylandıktan sonra alttaki yerel girişi kullanabilirsiniz.');
+                return;
+            }
+            const stateToken = 'rina_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+            try { sessionStorage.setItem('rina_oauth_state', stateToken); } catch (_) {}
+            const authUrl = new URL(`${RINA_CONFIG.GATEWAY_BASE_URL}/oauth/authorize`);
+            authUrl.searchParams.set('client_id', RINA_CONFIG.CLIENT_ID);
+            authUrl.searchParams.set('redirect_uri', RINA_CONFIG.REDIRECT_URI);
+            authUrl.searchParams.set('scope', RINA_CONFIG.SCOPE);
+            authUrl.searchParams.set('state', stateToken);
+            window.location.href = authUrl.toString();
+        }
+
         const GIFTS = [
-            { id: 'norm_15_1', category: 'normal', name: 'Kırmızı Gül', icon: '🌹', price: 15, particles: ['🌹', '✨'] },
-            { id: 'norm_50_1', category: 'normal', name: 'Kahve Keyfi', icon: '☕', price: 50, particles: ['☕', '✨'] },
-            { id: 'norm_100_1', category: 'normal', name: 'Kırmızı Paket', icon: '🧧', price: 100, particles: ['🧧', '🪙'] },
-            { id: 'norm_200_1', category: 'normal', name: 'Şampanya', icon: '🍾', price: 200, particles: ['🍾', '🥂'] },
-            { id: 'norm_1500_3', category: 'normal', name: 'Kraliyet Tacı', icon: '👑', price: 1500, particles: ['👑', '✨'] },
-            { id: 'norm_3500_1', category: 'normal', name: 'Süper Spor Araba', icon: '🏎️', price: 3500, particles: ['🏎️', '🔥'] },
-            { id: 'norm_10000_1', category: 'normal', name: 'Özel Jet', icon: '🛩️', price: 10000, particles: ['🛩️', '✨'] },
-            { id: 'cpl_100_1', category: 'couple', name: 'Aşk Çikolatası', icon: '🍫', price: 100, particles: ['🍫', '💖'] },
-            { id: 'cpl_1500_2', category: 'couple', name: 'Sonsuz Aşk Ateşi', icon: '❤️‍🔥', price: 1500, particles: ['❤️‍🔥', '💖'] },
-            { id: 'bestie_1', category: 'bestie', name: 'Kanka Yumruğu', icon: '🤜', price: 15, particles: ['🤜', '🔥'] },
-            { id: 'bestie_2', category: 'bestie', name: 'Soğuk Bira', icon: '🍻', price: 100, particles: ['🍻', '🎉'] }
+            { id: 'norm_15_1', name: 'Kırmızı Gül', icon: '🌹', price: 15 },
+            { id: 'norm_50_1', name: 'Kahve Keyfi', icon: '☕', price: 50 },
+            { id: 'norm_100_1', name: 'Kırmızı Paket', icon: '🧧', price: 100 },
+            { id: 'norm_200_1', name: 'Şampanya', icon: '🍾', price: 200 },
+            { id: 'norm_1500_3', name: 'Kraliyet Tacı', icon: '👑', price: 1500 },
+            { id: 'norm_3500_1', name: 'Süper Spor Araba', icon: '🏎️', price: 3500 }
         ];
 
         const DIAMOND_IAP_PACKAGES = [
-            { id: 'iap_1', diamonds: 250, usd: 500, label: 'Başlangıç Paketi', icon: '💎' },
-            { id: 'iap_2', diamonds: 1000, usd: 2000, label: 'Popüler Paket', icon: '💠' },
-            { id: 'iap_3', diamonds: 2500, usd: 5000, label: 'VIP Sahne Paketi', icon: '✨' },
-            { id: 'iap_4', diamonds: 5000, usd: 10000, label: 'Kraliyet Paketi', icon: '👑' }
+            { id: 'iap_1', diamonds: 250, usd: 500, icon: '💎' },
+            { id: 'iap_2', diamonds: 1000, usd: 2000, icon: '💠' },
+            { id: 'iap_3', diamonds: 2500, usd: 5000, icon: '✨' },
+            { id: 'iap_4', diamonds: 5000, usd: 10000, icon: '👑' }
         ];
 
         const DEFAULT_USERS = [
-            { id: '10001', username: 'mystisch', recoveryCode: '8502', name: 'mystisch', password: '566311', avatar: '👑', avatarUrl: '', gender: 'Erkek', vip: 6, diamonds: 999999999, cash: 999999999, walletCash: 999999999, isFounder: true, bio: 'LSLive Sunucu Kurucusu', stats: {}, isOnline: false, lastSeenAt: 0 },
-            { id: '10002', username: 'moulinrouge', recoveryCode: '8502', name: 'moulinrouge', password: '566311', avatar: '🌹', avatarUrl: '', gender: 'Kadın', vip: 6, diamonds: 999999999, cash: 999999999, walletCash: 999999999, isFounder: true, bio: 'LSLive Kurucu Ortağı', stats: {}, isOnline: false, lastSeenAt: 0 }
+            { id: '10001', username: 'mystisch', recoveryCode: '8502', name: 'mystisch', password: '566311', avatar: '👑', vip: 6, diamonds: 999999999, cash: 999999999, isFounder: true, bio: 'LSLive Sunucu Kurucusu', isOnline: false, lastSeenAt: 0 },
+            { id: '10002', username: 'moulinrouge', recoveryCode: '8502', name: 'moulinrouge', password: '566311', avatar: '🌹', vip: 6, diamonds: 999999999, cash: 999999999, isFounder: true, bio: 'LSLive Kurucu Ortağı', isOnline: false, lastSeenAt: 0 }
         ];
 
         const DEFAULT_ROOMS = [
             {
                 id: '10001',
                 title: 'Mystisch VIP Sahne & Müzik',
-                category: 'streamer',
-                roomVip: 3,
-                themeId: 't1',
                 ownerId: '10001',
                 admins: ['10002'],
-                password: '',
                 clearedAt: 0,
                 presentUsers: {},
-                music: { playing: false, currentIndex: 0, startedBy: '10001', updatedAt: 0, queue: [{ id: 'jfKfPfyJRdk', title: 'Lo-Fi Chill Radio • Gece Modu', addedBy: 'mystisch' }] },
+                music: { playing: false, currentIndex: 0, startedBy: '10001', queue: [{ id: 'jfKfPfyJRdk', title: 'Lo-Fi Chill Radio • Gece Modu', addedBy: 'mystisch' }] },
                 seats: Array.from({ length: ROOM_SEAT_COUNT }, (_, idx) => ({ index: idx, userId: null, muted: false, locked: false })),
                 messages: []
             },
             {
                 id: '10002',
                 title: 'MoulinRouge Gece Kulübü',
-                category: 'streamer',
-                roomVip: 3,
-                themeId: 't5',
                 ownerId: '10002',
                 admins: ['10001'],
-                password: '',
                 clearedAt: 0,
                 presentUsers: {},
-                music: { playing: false, currentIndex: 0, startedBy: '10002', updatedAt: 0, queue: [] },
+                music: { playing: false, currentIndex: 0, startedBy: '10002', queue: [] },
                 seats: Array.from({ length: ROOM_SEAT_COUNT }, (_, idx) => ({ index: idx, userId: null, muted: false, locked: false })),
                 messages: []
             }
@@ -321,8 +275,6 @@
             activeTab: 'rooms',
             currentRoomId: null,
             roomMinimized: false,
-            roomCategoryFilter: 'all',
-            selectedRecipientId: 'ALL_ROOM',
             musicVolume: 65,
             ytPlayer: null,
             ytReady: false,
@@ -330,18 +282,13 @@
             searchedProfileId: null,
             activeDmUserId: null,
             unreadDmCounts: {},
-            seenDmIds: new Set(),
-            lastRoomActivityAt: Date.now(),
+            seenDmIds: {},
             users: [],
             rooms: [],
             posts: [],
-            ads: [],
             friends: { '10001': ['10002'], '10002': ['10001'] },
-            blockedUsersByUser: {},
             friendRequests: {},
-            dmThreads: {},
-            favoriteRooms: {},
-            vipTickerMessages: ['✨ LSLive VIP Hediye Akışı aktif!']
+            dmThreads: {}
         };
 
         function isInfiniteEconomy(user) {
@@ -354,8 +301,7 @@
             return isInfiniteEconomy(user) ? `<span class="text-[9px] font-black text-rose-500 bg-rose-500/15 border border-rose-500/40 px-1.5 py-0.5 rounded leading-none">Kurucu</span>` : '';
         }
 
-        function getTodayKey() { return new Date().toISOString().slice(0, 10); }
-        function getUser(id) { return state.users.find(u => u.id === id) || { id, name: 'Bilinmeyen', avatar: '👤', vip: 0, stats: {}, isOnline: false, lastSeenAt: 0 }; }
+        function getUser(id) { return state.users.find(u => u.id === id) || { id, name: 'Bilinmeyen', avatar: '👤', vip: 0, isOnline: false, lastSeenAt: 0 }; }
         function getDmKey(id1, id2) { return [id1, id2].sort().join('_'); }
 
         function isUserOnline(user) {
@@ -381,12 +327,9 @@
                     users: state.users,
                     rooms: state.rooms,
                     posts: state.posts,
-                    ads: state.ads,
                     friends: state.friends,
-                    blockedUsersByUser: state.blockedUsersByUser,
                     friendRequests: state.friendRequests,
-                    dmThreads: state.dmThreads,
-                    favoriteRooms: state.favoriteRooms
+                    dmThreads: state.dmThreads
                 }));
             } catch (_) {}
         }
@@ -400,12 +343,9 @@
                     state.users = Array.isArray(p.users) && p.users.length ? p.users : JSON.parse(JSON.stringify(DEFAULT_USERS));
                     state.rooms = Array.isArray(p.rooms) && p.rooms.length ? p.rooms : JSON.parse(JSON.stringify(DEFAULT_ROOMS));
                     state.posts = Array.isArray(p.posts) ? p.posts : [];
-                    state.ads = Array.isArray(p.ads) ? p.ads : [];
                     state.friends = p.friends || state.friends;
-                    state.blockedUsersByUser = p.blockedUsersByUser || {};
                     state.friendRequests = p.friendRequests || {};
                     state.dmThreads = p.dmThreads || {};
-                    state.favoriteRooms = p.favoriteRooms || {};
                     if (state.rememberMe && p.currentUserId) {
                         state.currentUser = state.users.find(u => u.id === p.currentUserId) || null;
                     }
@@ -416,9 +356,6 @@
             state.rooms = JSON.parse(JSON.stringify(DEFAULT_ROOMS));
         }
 
-        // =========================================================================
-        // BAĞIMSIZ FIREBASE RTDB DÜĞÜMLERİ (OVERWRITE / VERİ GERİ GELME ÇÖZÜMÜ)
-        // =========================================================================
         function fbPut(path, data) {
             return fetch(`${FIREBASE_RTDB_URL}/${path}.json`, {
                 method: 'PUT',
@@ -435,7 +372,6 @@
             }).catch(() => {});
         }
 
-        // 1. Kullanıcı Çevrimiçi / Profil Senkronizasyonu
         function pushCurrentUserPresence(online) {
             if (!state.currentUser) return;
             const me = getUser(state.currentUser.id);
@@ -444,20 +380,13 @@
             fbPut(`lslive_users/${me.id}`, { ...me, _syncedAt: Date.now() });
         }
 
-        // 2. Gönderi (Akış) Kalıcı Ekleme ve Kalıcı Silme
-        function pushPostToFirebase(postObj) {
-            fbPut(`lslive_posts/${postObj.id}`, postObj);
-        }
+        function pushPostToFirebase(postObj) { fbPut(`lslive_posts/${postObj.id}`, postObj); }
 
         function deleteFeedPost(postId) {
             const me = getUser(state.currentUser.id);
             const post = state.posts.find(p => p.id === postId);
             if (!post) return;
-            if (post.userId !== me.id && !isInfiniteEconomy(me)) {
-                showToast('❌ Yalnızca kendi paylaşımınızı kaldırabilirsiniz!');
-                return;
-            }
-            // Yerelden anında sil + Firebase düğümünü kalıcı sil + silinenler listesine ekle
+            if (post.userId !== me.id && !isInfiniteEconomy(me)) { showToast('❌ Yalnızca kendi paylaşımınızı kaldırabilirsiniz!'); return; }
             state.posts = state.posts.filter(p => p.id !== postId);
             fbDelete(`lslive_posts/${postId}`);
             fbPut(`lslive_deleted_posts/${postId}`, Date.now());
@@ -466,38 +395,17 @@
             renderApp();
         }
 
-        // 3. Arkadaşlık İsteği & Kabul Senkronizasyonu
         function pushFriendStateToFirebase() {
-            fbPut('lslive_social', {
-                friends: state.friends,
-                friendRequests: state.friendRequests,
-                blockedUsersByUser: state.blockedUsersByUser,
-                updatedAt: Date.now()
-            });
+            fbPut('lslive_social', { friends: state.friends, friendRequests: state.friendRequests, updatedAt: Date.now() });
         }
 
         function sendFriendRequestToUser(targetId) {
             const me = state.currentUser;
             if (!targetId || targetId === me.id) return;
-            const myBlocked = state.blockedUsersByUser[me.id] || [];
-            const targetBlocked = state.blockedUsersByUser[targetId] || [];
-            if (myBlocked.includes(targetId) || targetBlocked.includes(me.id)) {
-                showToast('🚫 Engelleme nedeniyle istek gönderilemez.');
-                return;
-            }
-            if ((state.friends[me.id] || []).includes(targetId)) {
-                showToast('✅ Zaten arkadaşsınız!');
-                return;
-            }
-            // Karşı taraf zaten bize istek atmışsa direkt arkadaş ol!
-            if ((state.friendRequests[me.id] || []).includes(targetId)) {
-                acceptFriendRequest(targetId);
-                return;
-            }
+            if ((state.friends[me.id] || []).includes(targetId)) { showToast('✅ Zaten arkadaşsınız!'); return; }
+            if ((state.friendRequests[me.id] || []).includes(targetId)) { acceptFriendRequest(targetId); return; }
             if (!state.friendRequests[targetId]) state.friendRequests[targetId] = [];
-            if (!state.friendRequests[targetId].includes(me.id)) {
-                state.friendRequests[targetId].push(me.id);
-            }
+            if (!state.friendRequests[targetId].includes(me.id)) state.friendRequests[targetId].push(me.id);
             pushFriendStateToFirebase();
             saveLocalState();
             showToast('📩 Arkadaşlık isteği gönderildi!');
@@ -506,16 +414,12 @@
 
         function acceptFriendRequest(fromId) {
             const me = state.currentUser;
-            // Her iki yöndeki bekleyen istekleri temizle
             state.friendRequests[me.id] = (state.friendRequests[me.id] || []).filter(id => id !== fromId);
-            if (state.friendRequests[fromId]) {
-                state.friendRequests[fromId] = state.friendRequests[fromId].filter(id => id !== me.id);
-            }
+            if (state.friendRequests[fromId]) state.friendRequests[fromId] = state.friendRequests[fromId].filter(id => id !== me.id);
             if (!state.friends[me.id]) state.friends[me.id] = [];
             if (!state.friends[fromId]) state.friends[fromId] = [];
             if (!state.friends[me.id].includes(fromId)) state.friends[me.id].push(fromId);
             if (!state.friends[fromId].includes(me.id)) state.friends[fromId].push(me.id);
-
             pushFriendStateToFirebase();
             saveLocalState();
             showToast('✅ Arkadaşlık isteği kabul edildi!');
@@ -527,7 +431,6 @@
             state.friendRequests[me.id] = (state.friendRequests[me.id] || []).filter(id => id !== fromId);
             pushFriendStateToFirebase();
             saveLocalState();
-            showToast('❌ İstek reddedildi.');
             renderApp();
         }
 
@@ -542,15 +445,12 @@
             renderApp();
         }
 
-        // 4. Oda Canlı Durumu (Koltuklar + Müzik + Sohbet Temizleme Zamanı)
         function pushRoomLiveState(room) {
             if (!room) return;
             fbPut(`lslive_rooms/${room.id}/live_state`, {
                 title: room.title,
                 ownerId: room.ownerId,
                 admins: room.admins || [],
-                password: room.password || '',
-                themeId: room.themeId || 'default',
                 clearedAt: room.clearedAt || 0,
                 seats: room.seats,
                 music: room.music,
@@ -572,11 +472,10 @@
             fbDelete(`lslive_rooms/${room.id}/messages`);
             pushRoomLiveState(room);
             saveLocalState();
-            showToast('🧹 Oda sohbeti kalıcı olarak temizlendi.');
+            showToast('🧹 Oda sohbeti temizlendi.');
             renderApp();
         }
 
-        // Tüm Canlı Verileri Firebase'den Çekme ve Birleştirme (Her 1 Saniyede Bir)
         async function syncFromFirebaseRealtime() {
             if (!FIREBASE_RTDB_URL) return;
             try {
@@ -591,9 +490,8 @@
 
                 let shouldRender = false;
                 const now = Date.now();
-
-                // Kullanıcıları güncelle ve çevrimdışı olanları bul
                 const offlineUserIds = new Set();
+
                 if (usersRes.ok) {
                     const usersMap = await usersRes.json();
                     if (usersMap && typeof usersMap === 'object') {
@@ -612,33 +510,28 @@
                     }
                 }
 
-                // Gönderileri (Akış) güncelle (Silinenler geri gelmez)
                 if (postsRes.ok) {
                     const postsMap = await postsRes.json();
                     const delMap = delPostsRes.ok ? (await delPostsRes.json()) || {} : {};
                     if (postsMap && typeof postsMap === 'object') {
-                        const remotePosts = Object.values(postsMap)
+                        state.posts = Object.values(postsMap)
                             .filter(p => p && p.id && !delMap[p.id])
                             .sort((a, b) => (b.ts || 0) - (a.ts || 0));
-                        state.posts = remotePosts;
                         shouldRender = true;
                     } else if (postsMap === null) {
                         state.posts = [];
                     }
                 }
 
-                // Sosyal / Arkadaşlıklar
                 if (socialRes.ok) {
                     const soc = await socialRes.json();
                     if (soc && typeof soc === 'object') {
                         if (soc.friends) state.friends = soc.friends;
                         if (soc.friendRequests) state.friendRequests = soc.friendRequests;
-                        if (soc.blockedUsersByUser) state.blockedUsersByUser = soc.blockedUsersByUser;
                         shouldRender = true;
                     }
                 }
 
-                // Özel Mesajlar (DM) ve Anlık Bildirim
                 if (dmsRes.ok) {
                     const dmsMap = await dmsRes.json();
                     if (dmsMap && typeof dmsMap === 'object') {
@@ -652,8 +545,8 @@
                             list.forEach(m => {
                                 if (!prevIds.has(m.id)) {
                                     hasNew = true;
-                                    if (state.currentUser && dmKey.includes(state.currentUser.id) && m.senderId !== state.currentUser.id && !state.seenDmIds.has(m.id)) {
-                                        state.seenDmIds.add(m.id);
+                                    if (state.currentUser && dmKey.includes(state.currentUser.id) && m.senderId !== state.currentUser.id && !state.seenDmIds[m.id]) {
+                                        state.seenDmIds[m.id] = true;
                                         if (state.activeDmUserId !== m.senderId) {
                                             state.unreadDmCounts[m.senderId] = (state.unreadDmCounts[m.senderId] || 0) + 1;
                                             const sender = getUser(m.senderId);
@@ -671,7 +564,6 @@
                     }
                 }
 
-                // Odalar (Koltuklar, Müzik Listesi, Mesajlar, Temizlenme Zamanı)
                 if (roomsRes.ok) {
                     const roomsMap = await roomsRes.json();
                     if (roomsMap && typeof roomsMap === 'object') {
@@ -682,12 +574,8 @@
                                 room = {
                                     id: roomId,
                                     title: (rData.live_state && rData.live_state.title) || `Oda #${roomId}`,
-                                    category: 'streamer',
-                                    roomVip: 3,
-                                    themeId: 'default',
                                     ownerId: (rData.live_state && rData.live_state.ownerId) || '10001',
                                     admins: [],
-                                    password: '',
                                     clearedAt: 0,
                                     presentUsers: {},
                                     music: { playing: false, currentIndex: 0, startedBy: '', queue: [] },
@@ -700,11 +588,9 @@
                             if (rData.live_state) {
                                 const ls = rData.live_state;
                                 if (ls.title) room.title = ls.title;
-                                if (ls.themeId) room.themeId = ls.themeId;
                                 if (typeof ls.clearedAt === 'number') room.clearedAt = ls.clearedAt;
                                 if (ls.presentUsers) room.presentUsers = ls.presentUsers;
 
-                                // Koltukları güncelle ve çevrimdışı olanları otomatik mikrofondan düşür
                                 if (Array.isArray(ls.seats)) {
                                     let cleanedOffline = false;
                                     room.seats = Array.from({ length: ROOM_SEAT_COUNT }, (_, idx) => {
@@ -722,13 +608,11 @@
                                     }
                                 }
 
-                                // Müziği tüm odadakilerle eşzamanlı senkronize et
                                 if (ls.music) {
                                     room.music = {
                                         playing: Boolean(ls.music.playing),
                                         currentIndex: Number(ls.music.currentIndex) || 0,
                                         startedBy: ls.music.startedBy || '',
-                                        updatedAt: ls.music.updatedAt || 0,
                                         queue: Array.isArray(ls.music.queue) ? ls.music.queue : []
                                     };
                                     if (state.currentRoomId === room.id) {
@@ -738,13 +622,11 @@
                                 }
                             }
 
-                            // Oda mesajlarını temizlenme zamanına (clearedAt) göre filtrele
                             if (rData.messages && typeof rData.messages === 'object') {
                                 const cutoff = room.clearedAt || 0;
-                                const freshMsgs = Object.values(rData.messages)
+                                room.messages = Object.values(rData.messages)
                                     .filter(m => m && m.id && (m.ts || 0) > cutoff)
                                     .sort((a, b) => (a.ts || 0) - (b.ts || 0));
-                                room.messages = freshMsgs;
                             } else {
                                 room.messages = [];
                             }
@@ -760,9 +642,6 @@
             } catch (_) {}
         }
 
-        // =========================================================================
-        // TELEFON KAPATILINCA MİKROFONDAN DÜŞME & ÇEVRİMDIŞI OLMA
-        // =========================================================================
         function handlePhoneClosedCleanup() {
             if (!state.currentUser) return;
             const me = getUser(state.currentUser.id);
@@ -793,19 +672,12 @@
         }
 
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden) {
-                handlePhoneClosedCleanup();
-            } else if (state.currentUser) {
-                pushCurrentUserPresence(true);
-                syncFromFirebaseRealtime();
-            }
+            if (document.hidden) handlePhoneClosedCleanup();
+            else if (state.currentUser) { pushCurrentUserPresence(true); syncFromFirebaseRealtime(); }
         });
         window.addEventListener('pagehide', handlePhoneClosedCleanup);
         window.addEventListener('beforeunload', handlePhoneClosedCleanup);
 
-        // =========================================================================
-        // YOUTUBE OYNATICI & ODA MÜZİK SİSTEMİ (HERKESTE EŞZAMANLI ÇALMA)
-        // =========================================================================
         function loadYoutubeIframeApi() {
             if (window.YT && window.YT.Player) { createYtPlayer(); return; }
             const tag = document.createElement('script');
@@ -819,20 +691,13 @@
                 state.ytPlayer = new YT.Player('ytPlayerFrame', {
                     height: '240',
                     width: '240',
-                    playerVars: { autoplay: 1, controls: 0, playsinline: 1, origin: window.location.origin },
+                    playerVars: { autoplay: 1, controls: 0, playsinline: 1 },
                     events: {
                         onReady: () => {
                             state.ytReady = true;
                             state.ytPlayer.setVolume(state.musicVolume);
-                            const room = state.rooms.find(r => r.id === state.currentRoomId);
-                            if (room && room.music && room.music.playing && room.music.queue.length) {
-                                const tr = room.music.queue[room.music.currentIndex];
-                                if (tr) syncYoutubePlayback(true, tr.id);
-                            }
                         },
-                        onStateChange: (ev) => {
-                            if (ev.data === 0) nextMusicTrack(true);
-                        }
+                        onStateChange: (ev) => { if (ev.data === 0) nextMusicTrack(true); }
                     }
                 });
             } catch (_) {}
@@ -866,8 +731,7 @@
         }
 
         function canManageRoomMusic(room) {
-            if (!room || !state.currentUser) return false;
-            return room.seats.some(s => s.userId === state.currentUser.id);
+            return Boolean(room && state.currentUser && room.seats.some(s => s.userId === state.currentUser.id));
         }
 
         function stopRoomMusicIfNeeded(room, departedUserId) {
@@ -886,7 +750,6 @@
             if (!room.music.queue || !room.music.queue.length) { openAddMusicModal(); return; }
             room.music.playing = !room.music.playing;
             room.music.startedBy = state.currentUser.id;
-            room.music.updatedAt = Date.now();
             const track = room.music.queue[room.music.currentIndex];
             syncYoutubePlayback(room.music.playing, track ? track.id : null);
             pushRoomLiveState(room);
@@ -900,7 +763,6 @@
             if (!auto && !canManageRoomMusic(room)) { showToast('🎙️ Şarkı değiştirmek için mikrofonda olmalısın!'); return; }
             room.music.currentIndex = (room.music.currentIndex + 1) % room.music.queue.length;
             room.music.playing = true;
-            room.music.updatedAt = Date.now();
             const track = room.music.queue[room.music.currentIndex];
             syncYoutubePlayback(true, track ? track.id : null);
             pushRoomLiveState(room);
@@ -949,17 +811,13 @@
             if (!videoId) { showToast('❌ Geçerli bir YouTube linki girin!'); return; }
             const room = state.rooms.find(r => r.id === state.currentRoomId);
             if (!room || !canManageRoomMusic(room)) return;
-
             room.music.queue = room.music.queue || [];
             if (room.music.queue.length >= 10) { showToast('⚠️ Liste en fazla 10 şarkı alabilir!'); return; }
-
             const trackTitle = titleVal || `YouTube Parça (${videoId})`;
             room.music.queue.push({ id: videoId, title: trackTitle, addedBy: state.currentUser.name });
             room.music.currentIndex = room.music.queue.length - 1;
             room.music.playing = true;
             room.music.startedBy = state.currentUser.id;
-            room.music.updatedAt = Date.now();
-
             syncYoutubePlayback(true, videoId);
             pushRoomLiveState(room);
             saveLocalState();
@@ -974,7 +832,6 @@
             room.music.currentIndex = idx;
             room.music.playing = true;
             room.music.startedBy = state.currentUser.id;
-            room.music.updatedAt = Date.now();
             syncYoutubePlayback(true, room.music.queue[idx].id);
             pushRoomLiveState(room);
             saveLocalState();
@@ -1001,25 +858,19 @@
             if (state.ytReady && state.ytPlayer) { try { state.ytPlayer.setVolume(state.musicVolume); } catch (_) {} }
         }
 
-        // =========================================================================
-        // ODA GİRİŞ / ÇIKIŞ / MİKROFON KOLTUKLARI
-        // =========================================================================
         function joinRoom(roomId) {
             const room = state.rooms.find(r => r.id === roomId);
             if (!room) return;
             const me = getUser(state.currentUser.id);
             if (state.currentRoomId && state.currentRoomId !== roomId) leaveRoom(true);
-
             state.currentRoomId = roomId;
             state.roomMinimized = false;
             room.presentUsers = room.presentUsers || {};
             room.presentUsers[me.id] = Date.now();
-
-            const joinMsg = { id: 'vipin_' + Date.now() + '_' + me.id, vipJoin: true, vipLevel: me.vip || 0, userId: me.id, userName: me.name, ts: Date.now() };
+            const joinMsg = { id: 'vipin_' + Date.now() + '_' + me.id, vipJoin: true, userId: me.id, userName: me.name, ts: Date.now() };
             room.messages.push(joinMsg);
             pushRoomMessage(room.id, joinMsg);
             pushRoomLiveState(room);
-
             if (room.music && room.music.playing && room.music.queue && room.music.queue.length) {
                 const tr = room.music.queue[room.music.currentIndex];
                 syncYoutubePlayback(true, tr ? tr.id : null);
@@ -1096,7 +947,6 @@
             if (!text) return;
             const room = state.rooms.find(r => r.id === state.currentRoomId);
             if (!room) return;
-
             const msgObj = { id: 'msg_' + Date.now() + '_' + state.currentUser.id, userId: state.currentUser.id, text, ts: Date.now() };
             room.messages.push(msgObj);
             pushRoomMessage(room.id, msgObj);
@@ -1105,9 +955,6 @@
             renderApp();
         }
 
-        // =========================================================================
-        // AKIŞ (POST PAYLAŞMA VE SİLME)
-        // =========================================================================
         function openNewPostModal() {
             openModal(`
                 <div class="space-y-3 text-zinc-100">
@@ -1127,7 +974,7 @@
             const cap = document.getElementById('newPostCaption').value.trim();
             if (!cap) { showToast('❌ Bir açıklama yazın!'); return; }
             const me = getUser(state.currentUser.id);
-            const postObj = { id: 'p_' + Date.now() + '_' + me.id, userId: me.id, imageTag: tag, caption: cap, likes: [], giftsReceived: 0, comments: [], ts: Date.now() };
+            const postObj = { id: 'p_' + Date.now() + '_' + me.id, userId: me.id, imageTag: tag, caption: cap, likes: [], ts: Date.now() };
             state.posts.unshift(postObj);
             pushPostToFirebase(postObj);
             closeModal();
@@ -1149,19 +996,12 @@
             renderApp();
         }
 
-        // =========================================================================
-        // SOSYAL & ÖZEL MESAJ (DM) & ARAMA
-        // =========================================================================
         function searchFriendProfile() {
             const q = document.getElementById('friendSearchInput').value.trim().toLowerCase();
             if (!q) return;
             const found = state.users.find(u => u.id === q.replace('#', '') || u.name.toLowerCase().includes(q));
-            if (!found || found.id === state.currentUser.id) {
-                showToast('❌ Oyuncu bulunamadı.');
-                state.searchedProfileId = null;
-            } else {
-                state.searchedProfileId = found.id;
-            }
+            if (!found || found.id === state.currentUser.id) { showToast('❌ Oyuncu bulunamadı.'); state.searchedProfileId = null; }
+            else state.searchedProfileId = found.id;
             renderApp();
         }
 
@@ -1172,13 +1012,8 @@
             if (!text || !state.activeDmUserId) return;
             const key = getDmKey(state.currentUser.id, state.activeDmUserId);
             if (!state.dmThreads[key]) state.dmThreads[key] = [];
-            const msgObj = {
-                id: 'dm_' + Date.now() + '_' + state.currentUser.id + '_' + Math.random().toString(36).slice(2, 5),
-                senderId: state.currentUser.id,
-                text,
-                ts: Date.now()
-            };
-            state.seenDmIds.add(msgObj.id);
+            const msgObj = { id: 'dm_' + Date.now() + '_' + state.currentUser.id + '_' + Math.random().toString(36).slice(2, 5), senderId: state.currentUser.id, text, ts: Date.now() };
+            state.seenDmIds[msgObj.id] = true;
             state.dmThreads[key].push(msgObj);
             fbPut(`lslive_dms/${key}/${msgObj.id}`, msgObj);
             inp.value = '';
@@ -1195,9 +1030,6 @@
             renderApp();
         }
 
-        // =========================================================================
-        // GİRİŞ / KAYIT / ARAYÜZ RENDER
-        // =========================================================================
         function handleAuthSubmit(e) {
             e.preventDefault();
             if (state.authMode === 'login') {
@@ -1222,7 +1054,7 @@
                 const newId = String(Math.floor(10000 + Math.random() * 90000));
                 const newUser = {
                     id: newId, username: usernameVal, recoveryCode: codeVal, name: nicknameVal, password: passVal,
-                    avatar: '🕶️', vip: 0, diamonds: 1000, cash: 5000, walletCash: 1000, bio: 'LSLive üyesi.', isOnline: true, lastSeenAt: Date.now()
+                    avatar: '🕶️', vip: 0, diamonds: 1000, cash: 5000, bio: 'LSLive üyesi.', isOnline: true, lastSeenAt: Date.now()
                 };
                 state.users.push(newUser);
                 state.currentUser = newUser;
@@ -1330,15 +1162,13 @@
             const sub = document.getElementById('headerUserSubtitle');
             const bal = document.getElementById('headerBalances');
             const nav = document.getElementById('bottomNav');
-            const adBar = document.getElementById('adBannerBar');
             const tickerBar = document.getElementById('vipTickerBar');
             const miniDock = document.getElementById('minimizedRoomDock');
 
             if (!state.currentUser) {
-                if (sub) sub.textContent = 'Canlı Sohbet Uygulaması';
+                if (sub) sub.textContent = 'Rina V Canlı Sohbet';
                 if (bal) { bal.classList.add('hidden'); bal.classList.remove('flex'); }
                 if (nav) nav.classList.add('hidden');
-                if (adBar) adBar.classList.add('hidden');
                 if (tickerBar) tickerBar.classList.add('hidden');
                 if (miniDock) miniDock.classList.add('hidden');
                 return;
@@ -1360,7 +1190,6 @@
                 });
             }
 
-            // Okunmamış mesaj & istek sayacı rozeti
             const badge = document.getElementById('socialUnreadBadge');
             if (badge) {
                 const reqCount = (state.friendRequests[me.id] || []).length;
@@ -1383,7 +1212,6 @@
                     } else miniDock.classList.add('hidden');
                 } else miniDock.classList.add('hidden');
             }
-            if (adBar) adBar.classList.add('hidden');
             if (tickerBar) tickerBar.classList.remove('hidden');
         }
 
@@ -1395,10 +1223,17 @@
                         <h2 class="text-xl font-black text-sky-300">LSLive</h2>
                         <p class="text-xs text-zinc-400">Canlı Sohbet & Sosyal Sahne</p>
                     </div>
+
+                    <button type="button" onclick="startRinaOAuthLogin()" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-zinc-950 font-black text-xs shadow-xl flex items-center justify-center gap-2">
+                        <span>👑</span>
+                        <span>Rina ile Giriş Yap (RINA Club)</span>
+                    </button>
+
                     <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-zinc-900 border border-zinc-800">
                         <button onclick="state.authMode='login'; renderApp()" class="py-2 rounded-xl text-xs font-black ${isLogin ? 'bg-sky-400 text-zinc-950' : 'text-zinc-400'}">Giriş Yap</button>
                         <button onclick="state.authMode='register'; renderApp()" class="py-2 rounded-xl text-xs font-black ${!isLogin ? 'bg-sky-400 text-zinc-950' : 'text-zinc-400'}">Kayıt Ol</button>
                     </div>
+
                     ${isLogin ? `
                         <form onsubmit="handleAuthSubmit(event)" class="space-y-3 bg-zinc-900/90 border border-zinc-800 p-3.5 rounded-3xl">
                             <input id="authUsernameInput" type="text" maxlength="20" placeholder="Kullanıcı Adı" class="w-full px-3 py-2.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-xs text-white">
@@ -1469,9 +1304,9 @@
             const me = getUser(state.currentUser.id);
             const newId = String(Math.floor(10000 + Math.random() * 90000));
             const newRoom = {
-                id: newId, title, category: 'streamer', roomVip: 0, themeId: 'default', ownerId: me.id, admins: [], password: '', clearedAt: 0,
+                id: newId, title, ownerId: me.id, admins: [], clearedAt: 0,
                 presentUsers: { [me.id]: Date.now() },
-                music: { playing: false, currentIndex: 0, startedBy: me.id, updatedAt: Date.now(), queue: [] },
+                music: { playing: false, currentIndex: 0, startedBy: me.id, queue: [] },
                 seats: Array.from({ length: ROOM_SEAT_COUNT }, (_, idx) => ({ index: idx, userId: idx === 0 ? me.id : null, muted: false, locked: false })),
                 messages: []
             };
@@ -1500,7 +1335,6 @@
                         </div>
                     </div>
 
-                    <!-- Müzik Çubuğu (Herkeste Eşzamanlı) -->
                     <div class="px-2.5 py-1 rounded-xl bg-black/50 border border-fuchsia-500/35 shrink-0 flex items-center justify-between gap-1.5">
                         <div class="min-w-0 flex-1 text-[10px] font-bold text-fuchsia-200 truncate">
                             🎵 ${currentTrack ? `${room.music.playing ? '🔊' : '⏸'} ${currentTrack.title} (${room.music.currentIndex + 1}/${room.music.queue.length})` : 'Şarkı seçilmedi'}
@@ -1516,7 +1350,6 @@
                         </div>
                     </div>
 
-                    <!-- 6 Mikrofon Koltuğu (Canlı Senkronize) -->
                     <div class="grid grid-cols-3 gap-1.5 p-2 rounded-2xl bg-black/35 border border-white/10 shrink-0">
                         ${room.seats.map(s => {
                             const occ = s.userId ? getUser(s.userId) : null;
@@ -1537,7 +1370,6 @@
                         </div>
                     ` : ''}
 
-                    <!-- Oda Sohbeti (Her Zaman En Alta Kayar) -->
                     <div id="roomChatScroll" class="flex-1 min-h-0 overflow-y-auto p-2.5 rounded-2xl bg-black/65 border border-white/15 space-y-1.5">
                         ${room.messages.map(m => {
                             if (m.system || m.vipJoin) {
@@ -1594,7 +1426,6 @@
             const me = state.currentUser;
             const myFriendIds = state.friends[me.id] || [];
             const myFriends = myFriendIds.map(id => getUser(id));
-            // Zaten arkadaş olanları gelen istek listesinden filtrele
             const incomingReqs = (state.friendRequests[me.id] || []).filter(id => !myFriendIds.includes(id)).map(id => getUser(id));
             const searchedUser = state.searchedProfileId ? getUser(state.searchedProfileId) : null;
 
@@ -1632,7 +1463,6 @@
             return `
                 <div class="p-3 space-y-3">
                     <h2 class="text-sm font-black text-white">💬 Sosyal</h2>
-
                     <div class="p-3 rounded-3xl bg-zinc-900 border border-zinc-800 space-y-2">
                         <div class="flex gap-1.5">
                             <input id="friendSearchInput" type="text" placeholder="ID veya Takma Ad Ara..." class="flex-1 px-3 py-2 rounded-2xl bg-zinc-950 border border-zinc-800 text-xs text-white">
@@ -1698,7 +1528,7 @@
                                         </div>
                                     </div>
                                     <div class="flex items-center gap-1 shrink-0">
-                                        <button onclick="state.activeDmUserId='${f.id}'; renderApp()" class="relative px-2.5 py-1.5 rounded-xl bg-zinc-800 text-xs font-bold text-white">💬</button>
+                                        <button onclick="state.activeDmUserId='${f.id}'; renderApp()" class="px-2.5 py-1.5 rounded-xl bg-zinc-800 text-xs font-bold text-white">💬</button>
                                         <button onclick="removeFriend('${f.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 text-[10px] font-black">Çıkar</button>
                                     </div>
                                 </div>
@@ -1793,10 +1623,7 @@
             else if (state.activeTab === 'profile') main.innerHTML = renderProfileTab();
         }
 
-        // Kalp Atışı (Heartbeat - Her 5 Saniyede Bir) & Gerçek Zamanlı Senkronizasyon (Her 1 Saniyede Bir)
-        setInterval(() => {
-            syncFromFirebaseRealtime();
-        }, 1000);
+        setInterval(() => { syncFromFirebaseRealtime(); }, 1000);
 
         setInterval(() => {
             if (state.currentUser) {
