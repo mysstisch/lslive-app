@@ -69,8 +69,21 @@
         .gift-banner-anim {
             animation: giftToastPop 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
+        @keyframes adTickerFlow {
+            0% { transform: translateX(0%); }
+            100% { transform: translateX(-50%); }
+        }
+        .ad-ticker-track {
+            display: flex;
+            width: max-content;
+            animation: adTickerFlow 22s linear infinite;
+        }
+        .ad-ticker-track:hover {
+            animation-play-state: paused;
+        }
     </style>
     <script>
+        /* Rina Gateway API v2 & iFruit Store Telefon Köprüsü */
         const RINA_GATEWAY_BASE = "https://www.rina-roleplay.com/gateway/api/v2";
         const RINA_SERVER_ID = 1;
         const RINA_APP_SLUG = "lsgram";
@@ -105,36 +118,41 @@
     <div id="appShell" class="relative w-full h-screen flex flex-col bg-white dark:bg-black overflow-hidden">
         
         <!-- Üst Bar -->
-        <header id="topHeader" class="relative z-20 px-3.5 py-2.5 bg-white/95 dark:bg-black/95 border-b border-zinc-200 dark:border-zinc-800/90 flex items-center justify-between shrink-0">
-            <div class="flex items-center gap-2">
-                <h1 onclick="switchTab('feed')" class="font-black text-xl tracking-tight italic cursor-pointer text-zinc-900 dark:text-white">
+        <header id="topHeader" class="relative z-20 px-3 py-2 bg-white/95 dark:bg-black/95 border-b border-zinc-200 dark:border-zinc-800/90 flex items-center justify-between gap-1.5 shrink-0">
+            <div class="flex items-center gap-1.5 shrink-0">
+                <h1 onclick="switchTab('feed')" class="font-black text-lg tracking-tight italic cursor-pointer text-zinc-900 dark:text-white">
                     LSGram
                 </h1>
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Canlı Senkronizasyon"></span>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5 shrink-0">
+                <!-- Reklam Butonu -->
+                <button id="headerAdBtn" onclick="openNewAdModal()" class="hidden px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-[10.5px] font-black">
+                    Reklam
+                </button>
+
                 <!-- Elmas Bakiyesi & Mağaza -->
-                <button id="headerDiamondBtn" onclick="openDiamondStoreModal()" class="hidden px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-600 dark:text-sky-300 text-[11px] font-black items-center gap-1">
+                <button id="headerDiamondBtn" onclick="openDiamondStoreModal()" class="hidden px-2 py-1 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-600 dark:text-sky-300 text-[10.5px] font-black items-center gap-1">
                     <span id="headerDiamondCount">0</span>
                     <span>Elmas</span>
                 </button>
 
                 <!-- Takip İstekleri -->
-                <button id="headerNotifBtn" onclick="openFollowRequestsModal()" class="hidden relative p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition" title="Takip İstekleri">
+                <button id="headerNotifBtn" onclick="openFollowRequestsModal()" class="hidden relative p-1 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition" title="Takip İstekleri">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/>
                     </svg>
-                    <span id="reqBadgeDot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500"></span>
+                    <span id="reqBadgeDot" class="hidden absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-500"></span>
                 </button>
 
                 <!-- Siyah / Beyaz Tema -->
-                <button onclick="toggleTheme()" id="themeToggleBtn" class="px-2 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-800 text-[11px] font-bold transition">
+                <button onclick="toggleTheme()" id="themeToggleBtn" class="px-2 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-800 text-[10.5px] font-bold transition">
                     <span id="themeLabel">Beyaz</span>
                 </button>
 
                 <!-- Oluştur (+) -->
-                <button id="headerCreateBtn" onclick="openCreateChoiceModal()" class="hidden p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition" title="Oluştur">
+                <button id="headerCreateBtn" onclick="openCreateChoiceModal()" class="hidden p-1 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition" title="Oluştur">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                         <rect x="3" y="3" width="18" height="18" rx="5"></rect>
                         <path stroke-linecap="round" d="M12 8v8M8 12h8"></path>
@@ -143,11 +161,11 @@
             </div>
         </header>
 
-        <!-- Aktif Müzik Çubuğu (30 Saniye Döngü Göstergesi) -->
+        <!-- Aktif Müzik Çubuğu (1 Dakika Döngü) -->
         <div id="miniAudioBar" class="hidden relative z-20 px-3.5 py-1.5 bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
             <div class="flex items-center gap-2 min-w-0">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0"></span>
-                <span id="miniAudioTitle" class="text-[11px] font-bold truncate">Müzik çalıyor (30 sn döngü)</span>
+                <span id="miniAudioTitle" class="text-[11px] font-bold truncate">Müzik çalıyor (1 dk)</span>
             </div>
             <button onclick="stopGlobalMusic()" class="text-[10.5px] font-black text-rose-500 shrink-0">Durdur</button>
         </div>
@@ -206,7 +224,7 @@
         </div>
     </div>
 
-    <!-- Gizli 30 Saniyelik YouTube Müzik Oynatıcı -->
+    <!-- Gizli 1 Dakikalık YouTube Müzik Oynatıcı (Gönderi, Reels & Hikaye için) -->
     <div style="position:fixed; left:-9999px; top:-9999px; width:200px; height:200px; opacity:0.01; pointer-events:none;">
         <div id="ytMusicHost"></div>
     </div>
@@ -215,34 +233,44 @@
         /* =========================================================================
            1. SABİTLER, 10 HEDİYELİK SİSTEM VE LİMİT ROZETLERİ
            ========================================================================= */
-        const STORAGE_KEY = 'lsgram_complete_v3';
+        const STORAGE_KEY = 'lsgram_complete_v5';
         const THEME_KEY = 'lsgram_theme_mode';
         const FIREBASE_RTDB_URL = 'https://lslive-8fee7-default-rtdb.firebaseio.com';
         const RINA_CFG_KEY = 'lsgram_rina_cfg';
         const RINA_TOKEN_KEY = 'lsgram_rina_tokens';
         const RINA_STATE_KEY = 'lsgram_rina_oauth_state';
         const DOLLAR_PER_DIAMOND = 2;
+        const PRESENCE_TIMEOUT_MS = 45 * 1000;
+        const CLIP_DURATION_SEC = 60; // Tüm paylaşımlarda 1 dakika (60 sn) müzik
 
-        // Tam 10 Adetlik Hediye Listesi (İkonsuz, modern rozet/etiket tasarımlı)
+        // Tam 10 Adetlik Hediye Listesi (Kalp, Gül, Dostluk ve istenen elmas tutarları)
         const TEN_GIFTS = [
-            { id: 'g1', name: 'Kahve İkramı', price: 10, tier: 'Bronz' },
-            { id: 'g2', name: 'Kırmızı Gül', price: 50, tier: 'Bronz' },
-            { id: 'g3', name: 'Şans Yıldızı', price: 150, tier: 'Gümüş' },
-            { id: 'g4', name: 'Altın Plak', price: 500, tier: 'Gümüş' },
-            { id: 'g5', name: 'Neon Taç', price: 1000, tier: 'Altın' },
-            { id: 'g6', name: 'VIP Şampanya', price: 2500, tier: 'Altın' },
-            { id: 'g7', name: 'Spor Araba', price: 5000, tier: 'Platin' },
-            { id: 'g8', name: 'Özel Helikopter', price: 10000, tier: 'Elmas' },
-            { id: 'g9', name: 'Vinewood Villası', price: 25000, tier: 'Elmas' },
-            { id: 'g10', name: 'LS İmparatorluk Tacı', price: 50000, tier: 'Efsane' }
+            { id: 'g1', name: 'Kalp', price: 10, tier: '10 Elmas' },
+            { id: 'g2', name: 'Gül', price: 20, tier: '20 Elmas' },
+            { id: 'g3', name: 'Dostluk', price: 50, tier: '50 Elmas' },
+            { id: 'g4', name: 'Altın Kalp', price: 100, tier: '100 Elmas' },
+            { id: 'g5', name: 'Kırmızı Buket', price: 150, tier: '150 Elmas' },
+            { id: 'g6', name: 'Sıkı Dostluk', price: 200, tier: '200 Elmas' },
+            { id: 'g7', name: 'Parlayan Yıldız', price: 250, tier: '250 Elmas' },
+            { id: 'g8', name: 'Kraliyet Tacı', price: 500, tier: '500 Elmas' },
+            { id: 'g9', name: 'VIP Şampanya', price: 1000, tier: '1.000 Elmas' },
+            { id: 'g10', name: 'LS Efsane Elması', price: 10000, tier: '10.000 Elmas' }
         ];
 
-        // Hediye Satın Alma / Harcama Limitine Bağlı Otomatik Rozetler
+        // Yazılı Hikayeler için Arka Plan Temaları
+        const STORY_BG_PRESETS = [
+            { id: 'bg_dark', name: 'Gece Siyahı', cls: 'bg-gradient-to-br from-zinc-900 via-neutral-900 to-black' },
+            { id: 'bg_sunset', name: 'Gün Batımı', cls: 'bg-gradient-to-br from-rose-600 via-orange-500 to-amber-500' },
+            { id: 'bg_ocean', name: 'Okyanus', cls: 'bg-gradient-to-br from-sky-600 via-blue-700 to-indigo-900' },
+            { id: 'bg_purple', name: 'Mor Gece', cls: 'bg-gradient-to-br from-purple-700 via-fuchsia-800 to-zinc-950' },
+            { id: 'bg_emerald', name: 'Zümrüt', cls: 'bg-gradient-to-br from-emerald-600 via-teal-700 to-zinc-950' }
+        ];
+
+        // 3 Aşamalı Limit Rozetleri: 10.000 (Alan/Atan), 100.000 (Mavi Tık / Onaylı Hesap), 1.000.000 (Tanınmış Kişi)
         const LIMIT_BADGES = [
-            { id: 'b_supporter', title: 'Destekçi', minSpent: 500, color: 'bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-200' },
-            { id: 'b_vip', title: 'VIP Üye', minSpent: 2500, color: 'bg-amber-500/20 text-amber-500 border border-amber-500/40' },
-            { id: 'b_sponsor', title: 'Baş Sponsor', minSpent: 10000, color: 'bg-sky-500/20 text-sky-400 border border-sky-500/40' },
-            { id: 'b_legend', title: 'LS Efsanesi', minSpent: 50000, color: 'bg-rose-500/20 text-rose-400 border border-rose-500/40' }
+            { id: 'b_10k', title: '10K Hediye', minTotal: 10000, mode: 'either', isBlueTick: false, color: 'bg-amber-500/20 text-amber-500 border border-amber-500/40' },
+            { id: 'b_100k', title: 'Onaylı Hesap', minTotal: 100000, mode: 'received', isBlueTick: true, color: 'bg-sky-500/20 text-sky-400 border border-sky-500/40' },
+            { id: 'b_1m', title: 'Tanınmış Kişi', minTotal: 1000000, mode: 'either', isBlueTick: false, color: 'bg-rose-500/20 text-rose-400 border border-rose-500/40' }
         ];
 
         const DIAMOND_PACKAGES = [
@@ -268,17 +296,17 @@
         const DEFAULT_USERS = [
             {
                 id: '10001', username: 'mystisch', name: 'mystisch', password: '566311', recoveryCode: '8502',
-                avatarUrl: '', bio: 'Los Santos • LSGram Kurucusu', isPrivate: false, isFounder: true,
+                gender: 'Erkek', avatarUrl: '', bio: 'Los Santos • LSGram Kurucusu', isPrivate: false, isFounder: true,
                 diamonds: 999999, cash: 999999, walletCash: 999999,
-                giftsSentTotal: 60000, giftsReceivedTotal: 15000,
-                profileMusic: { videoId: 'jfKfPfyJRdk', title: 'Lo-Fi Night Radio', startSec: 15 }
+                giftsSentTotal: 1200000, giftsReceivedTotal: 150000,
+                isOnline: false, lastSeenAt: 0
             },
             {
                 id: '10002', username: 'moulinrouge', name: 'moulinrouge', password: '566311', recoveryCode: '8502',
-                avatarUrl: '', bio: 'Vinewood & Bahama Mamas', isPrivate: false, isFounder: true,
+                gender: 'Bayan', avatarUrl: '', bio: 'Vinewood & Bahama Mamas', isPrivate: false, isFounder: true,
                 diamonds: 999999, cash: 999999, walletCash: 999999,
-                giftsSentTotal: 12000, giftsReceivedTotal: 25000,
-                profileMusic: null
+                giftsSentTotal: 120000, giftsReceivedTotal: 250000,
+                isOnline: false, lastSeenAt: 0
             }
         ];
 
@@ -289,7 +317,7 @@
                 type: 'post',
                 location: 'Vinewood Bulvarı, Los Santos',
                 imageUrl: '',
-                caption: 'LSGram yayında! Gönderilere 30 saniyelik müzik ekleyebilir, canlı yayın açabilir ve hediye gönderebilirsiniz @moulinrouge',
+                caption: 'LSGram yayında! Gönderilere ve Reels videolarına 1 dakikalık müzik ekleyebilir, canlı yayın açabilir ve hediye gönderebilirsiniz @moulinrouge',
                 music: { videoId: 'jfKfPfyJRdk', title: 'Vinewood Chill Mix', startSec: 10 },
                 likes: ['10002'],
                 giftsCount: 3,
@@ -303,9 +331,9 @@
                 id: 'story_init_1',
                 userId: '10001',
                 imageUrl: '',
-                text: 'LSGram Hikayeler Aktif! 30 saniyelik şarkı ve hediye desteği yayında.',
+                text: 'LSGram Hikayeler Aktif! İster sadece yazı yazarak ister albümden fotoğraf seçerek paylaş.',
+                bgClass: 'bg-gradient-to-br from-purple-700 via-fuchsia-800 to-zinc-950',
                 music: { videoId: '5qap5aO4i9A', title: 'Sunset Synthwave', startSec: 20 },
-                giftsCount: 1,
                 expiresAt: Date.now() + 86400000,
                 viewers: ['10001']
             }
@@ -339,13 +367,14 @@
             authMode: 'login',
             activeTab: 'feed',
             profileSubTab: 'posts',
-            activeAdIndex: 0,
             exploreQuery: '',
             viewedProfileId: null,
             activeDmUserId: null,
             activeLiveId: null,
+            renderedLiveMediaSig: null,
+            selectedStoryBg: 'bg-gradient-to-br from-zinc-900 via-neutral-900 to-black',
             unreadDmByUser: {},
-            activeMusicKey: null, // Şu an çalan öğenin ID'si (postId, storyId veya 'profile_uid')
+            activeMusicKey: null,
             musicMuted: false,
             users: [],
             posts: [],
@@ -370,24 +399,52 @@
             return Boolean(u.isFounder) || n === 'mystisch' || n === 'moulinrouge';
         }
 
-        function getUserLimitBadge(user) {
-            if (!user) return null;
-            const spent = isFounderUser(user) ? 999999 : (user.giftsSentTotal || 0);
-            let earnedBadge = null;
-            LIMIT_BADGES.forEach(b => {
-                if (spent >= b.minSpent) earnedBadge = b;
-            });
-            return earnedBadge;
+        function isUserOnline(u) {
+            if (!u) return false;
+            if (state.currentUser && u.id === state.currentUser.id) return true;
+            return Boolean(u.isOnline) && (Date.now() - (u.lastSeenAt || 0) < PRESENCE_TIMEOUT_MS);
+        }
+
+        function updateCurrentUserPresence(online = true, syncNow = false) {
+            if (!state.currentUser) return;
+            const me = getUser(state.currentUser.id);
+            if (!me) return;
+            me.isOnline = Boolean(online);
+            me.lastSeenAt = online ? Date.now() : 0;
+            if (syncNow) syncWorldState();
+        }
+
+        function getUserUnlockedBadges(user) {
+            if (!user) return [];
+            const sent = isFounderUser(user) ? 1200000 : (user.giftsSentTotal || 0);
+            const received = isFounderUser(user) ? 200000 : (user.giftsReceivedTotal || 0);
+            const unlocked = [];
+            if (sent >= 10000 || received >= 10000) unlocked.push(LIMIT_BADGES[0]);
+            if (received >= 100000) unlocked.push(LIMIT_BADGES[1]);
+            if (sent >= 1000000 || received >= 1000000) unlocked.push(LIMIT_BADGES[2]);
+            return unlocked;
+        }
+
+        function hasVerifiedBlueTick(user) {
+            if (!user) return false;
+            return isFounderUser(user) || (user.giftsReceivedTotal || 0) >= 100000;
+        }
+
+        function renderBlueTickIcon() {
+            return `<svg title="Onaylı Hesap (100.000+ Elmas)" class="w-3.5 h-3.5 text-sky-500 inline-block shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.998-3.818-3.998-.47 0-.92.084-1.336.25C14.818 2.415 13.51 1.5 12 1.5s-2.816.917-3.437 2.25c-.415-.165-.866-.25-1.336-.25-2.11 0-3.818 1.79-3.818 4 0 .494.083.964.237 1.4-1.272.65-2.147 2.018-2.147 3.6 0 1.495.782 2.798 1.942 3.486-.02.17-.032.34-.032.514 0 2.21 1.708 4 3.818 4 .47 0 .92-.086 1.335-.25.62 1.334 1.926 2.25 3.437 2.25 1.512 0 2.818-.916 3.437-2.25.415.163.865.248 1.336.248 2.11 0 3.818-1.79 3.818-4 0-.174-.012-.344-.033-.513 1.158-.687 1.943-1.99 1.943-3.484zm-6.616-3.334l-4.334 6.5c-.145.217-.382.334-.625.334-.143 0-.288-.04-.416-.126l-.115-.094-2.415-2.415c-.293-.293-.293-.768 0-1.06s.768-.294 1.06 0l1.77 1.767 3.825-5.74c.23-.345.696-.436 1.04-.207.346.23.44.696.21 1.04z"/></svg>`;
         }
 
         function renderBadgePill(user) {
-            const b = getUserLimitBadge(user);
-            if (!b) return '';
-            return `<span class="text-[9px] px-1.5 py-0.5 rounded font-black ${b.color}">${b.title}</span>`;
+            const list = getUserUnlockedBadges(user);
+            const nonTick = list.filter(b => !b.isBlueTick);
+            const top = nonTick.length ? nonTick[nonTick.length - 1] : null;
+            const tickHtml = hasVerifiedBlueTick(user) ? renderBlueTickIcon() : '';
+            const pillHtml = top ? `<span class="text-[9px] px-1.5 py-0.5 rounded font-black ${top.color}">${top.title}</span>` : '';
+            return `${tickHtml}${pillHtml}`;
         }
 
         /* =========================================================================
-           2. 30 SANİYELİK YOUTUBE MÜZİK MOTORU (GÖNDERİ, HİKAYE & PROFİL)
+           2. 1 DAKİKALIK YOUTUBE MÜZİK MOTORU (GÖNDERİ, REELS & HİKAYE)
            ========================================================================= */
         function extractYoutubeId(url) {
             if (!url) return null;
@@ -430,28 +487,27 @@
             const bar = document.getElementById('miniAudioBar');
             const titleEl = document.getElementById('miniAudioTitle');
             if (bar && titleEl) {
-                titleEl.textContent = `${title} • 30 sn çalıyor`;
+                titleEl.textContent = `${title} • 1 dk çalıyor`;
                 bar.classList.remove('hidden');
             }
 
-            playThirtySecondLoop(videoId, Number(startSec) || 0);
+            playOneMinuteLoop(videoId, Number(startSec) || 0);
             renderApp();
         }
 
-        function playThirtySecondLoop(videoId, startSec) {
+        function playOneMinuteLoop(videoId, startSec) {
             clearInterval(clipLoopTimer);
             if (!ytMusicReady || !ytMusicPlayer) return;
             try {
                 ytMusicPlayer.loadVideoById({
                     videoId,
                     startSeconds: startSec,
-                    endSeconds: startSec + 30
+                    endSeconds: startSec + CLIP_DURATION_SEC
                 });
                 ytMusicPlayer.unMute();
                 ytMusicPlayer.setVolume(75);
                 ytMusicPlayer.playVideo();
 
-                // Her 30 saniyede bir başlangıç saniyesine geri sar
                 clipLoopTimer = setInterval(() => {
                     if (!state.activeMusicKey || state.musicMuted) {
                         clearInterval(clipLoopTimer);
@@ -461,7 +517,7 @@
                         ytMusicPlayer.seekTo(startSec, true);
                         ytMusicPlayer.playVideo();
                     } catch (_) {}
-                }, 30000);
+                }, CLIP_DURATION_SEC * 1000);
             } catch (_) {}
         }
 
@@ -560,7 +616,7 @@
             if (!FIREBASE_RTDB_URL) return;
             clearTimeout(fbWriteTimer);
             fbWriteTimer = setTimeout(() => {
-                fetch(`${FIREBASE_RTDB_URL}/lsgram_ig_v3.json`, {
+                fetch(`${FIREBASE_RTDB_URL}/lsgram_ig_v5.json`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -582,13 +638,21 @@
         async function pullWorldState() {
             if (!FIREBASE_RTDB_URL) return;
             try {
-                const res = await fetch(`${FIREBASE_RTDB_URL}/lsgram_ig_v3.json?t=${Date.now()}`, { cache: 'no-store' });
+                const res = await fetch(`${FIREBASE_RTDB_URL}/lsgram_ig_v5.json?t=${Date.now()}`, { cache: 'no-store' });
                 if (!res.ok) return;
                 const data = await res.json();
                 if (!data) { syncWorldState(); return; }
                 if (data.updatedAt && data.updatedAt > lastSyncTs) {
                     lastSyncTs = data.updatedAt;
-                    if (Array.isArray(data.users) && data.users.length) state.users = data.users;
+                    if (Array.isArray(data.users) && data.users.length) {
+                        const myId = state.currentUser ? state.currentUser.id : null;
+                        state.users = data.users.map(u => {
+                            if (myId && u.id === myId) {
+                                return { ...u, isOnline: true, lastSeenAt: Date.now() };
+                            }
+                            return u;
+                        });
+                    }
                     if (Array.isArray(data.posts)) state.posts = data.posts;
                     if (Array.isArray(data.stories)) state.stories = data.stories;
                     if (Array.isArray(data.highlights)) state.highlights = data.highlights;
@@ -747,6 +811,7 @@
                             rinaAccountId: accId,
                             username: uname,
                             name: charName,
+                            gender: 'Belirtilmedi',
                             password: Math.random().toString(36).slice(2, 10),
                             recoveryCode: String(Math.floor(1000 + Math.random() * 9000)),
                             avatarUrl: '',
@@ -757,12 +822,13 @@
                             walletCash: 1000,
                             giftsSentTotal: 0,
                             giftsReceivedTotal: 0,
-                            profileMusic: null
+                            isOnline: true,
+                            lastSeenAt: Date.now()
                         };
                         state.users.push(user);
                     }
                     state.currentUser = user;
-                    syncWorldState();
+                    updateCurrentUserPresence(true, true);
                     showToast(`Rina Club ile giriş yapıldı: ${user.name}`);
                     renderApp();
                 }
@@ -770,45 +836,70 @@
         }
 
         /* =========================================================================
-           6. ALBÜMDEN GÖRSEL YÜKLEME & GENEL YARDIMCILAR
+           6. ALBÜMDEN GÖRSEL SEÇME & GENEL YARDIMCILAR
            ========================================================================= */
+        window._selectedAlbumDataUrl = '';
+
+        function triggerAlbumPicker(fileInputId) {
+            const inp = document.getElementById(fileInputId);
+            if (inp) {
+                inp.value = '';
+                inp.click();
+            }
+        }
+
         function handleAlbumFileSelect(fileInput, targetInputId, previewBoxId, previewImgId) {
             const file = fileInput.files && fileInput.files[0];
             if (!file) return;
+
+            const applyFinalDataUrl = (finalUrl) => {
+                window._selectedAlbumDataUrl = finalUrl;
+                const urlInp = document.getElementById(targetInputId);
+                if (urlInp) urlInp.value = finalUrl;
+
+                if (previewBoxId && previewImgId) {
+                    const prevBox = document.getElementById(previewBoxId);
+                    const prevImg = document.getElementById(previewImgId);
+                    if (prevBox && prevImg) {
+                        prevImg.src = finalUrl;
+                        prevImg.style.display = 'block';
+                        prevBox.classList.remove('hidden');
+                    }
+                }
+                const avatarPrev = document.getElementById('editAvatarPrevWrap');
+                if (avatarPrev && targetInputId === 'editAvatarUrlInp') {
+                    avatarPrev.innerHTML = `<div class="w-16 h-16 rounded-full overflow-hidden border border-sky-500"><img src="${finalUrl}" class="w-full h-full object-cover"></div>`;
+                }
+                showToast('Albümden fotoğraf seçildi.');
+            };
+
             const reader = new FileReader();
             reader.onload = (ev) => {
+                const rawData = ev.target.result;
                 const img = new Image();
                 img.onload = () => {
-                    const maxDim = 960;
-                    let w = img.width;
-                    let h = img.height;
-                    if (w > maxDim || h > maxDim) {
-                        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
-                    }
-                    const canvas = document.createElement('canvas');
-                    canvas.width = w;
-                    canvas.height = h;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, w, h);
-                    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-
-                    const urlInp = document.getElementById(targetInputId);
-                    if (urlInp) urlInp.value = dataUrl;
-
-                    if (previewBoxId && previewImgId) {
-                        const prevBox = document.getElementById(previewBoxId);
-                        const prevImg = document.getElementById(previewImgId);
-                        if (prevBox && prevImg) {
-                            prevImg.src = dataUrl;
-                            prevImg.style.display = 'block';
-                            prevBox.classList.remove('hidden');
+                    try {
+                        const maxDim = 960;
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                            else { w = Math.round((w * maxDim) / h); h = maxDim; }
                         }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        applyFinalDataUrl(canvas.toDataURL('image/jpeg', 0.82));
+                    } catch (_) {
+                        applyFinalDataUrl(rawData);
                     }
-                    showToast('Albümden fotoğraf seçildi.');
                 };
-                img.src = ev.target.result;
+                img.onerror = () => applyFinalDataUrl(rawData);
+                img.src = rawData;
             };
+            reader.onerror = () => showToast('Dosya okunamadı.');
             reader.readAsDataURL(file);
         }
 
@@ -849,7 +940,7 @@
         }
 
         function getUser(id) {
-            return state.users.find(u => u.id === id) || { id, name: 'Kullanıcı', username: 'user', avatarUrl: '', bio: '', isPrivate: false };
+            return state.users.find(u => u.id === id) || { id, name: 'Kullanıcı', username: 'user', gender: 'Belirtilmedi', avatarUrl: '', bio: '', isPrivate: false };
         }
 
         function timeAgo(ts) {
@@ -875,11 +966,13 @@
         }
 
         function openModal(html) {
+            window._selectedAlbumDataUrl = '';
             document.getElementById('modalContent').innerHTML = html;
             document.getElementById('modalOverlay').classList.remove('hidden');
         }
 
         function closeModal() {
+            window._selectedAlbumDataUrl = '';
             document.getElementById('modalOverlay').classList.add('hidden');
         }
 
@@ -895,53 +988,67 @@
            ========================================================================= */
         function openDiamondStoreModal() {
             const me = getUser(state.currentUser.id);
-            const curBadge = getUserLimitBadge(me);
-            const totalSpent = isFounderUser(me) ? 999999 : (me.giftsSentTotal || 0);
+            const sentTotal = isFounderUser(me) ? 1200000 : (me.giftsSentTotal || 0);
+            const recvTotal = isFounderUser(me) ? 200000 : (me.giftsReceivedTotal || 0);
 
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">Elmas Mağazası & Limit Rozetleri</h3>
+                        <h3 class="text-sm font-black">Bakiye & Rozetler</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
 
                     <div class="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
                         <div>
-                            <div class="text-[11px] text-zinc-500">Mevcut Bakiyen</div>
+                            <div class="text-[11px] text-zinc-500">Elmas Bakiyen</div>
                             <div class="text-base font-black text-sky-500">${isFounderUser(me) ? 'Sınırsız' : (me.diamonds || 0).toLocaleString('tr-TR')} Elmas</div>
                         </div>
-                        <div class="text-right">
-                            <div class="text-[11px] text-zinc-500">Toplam Hediye Limitin</div>
-                            <div class="text-xs font-black">${totalSpent.toLocaleString('tr-TR')} Elmas</div>
-                            ${curBadge ? `<div class="mt-0.5">${renderBadgePill(me)}</div>` : ''}
+                        <div class="text-right text-[10.5px]">
+                            <div class="text-zinc-500">Atılan: <strong class="text-zinc-900 dark:text-white">${sentTotal.toLocaleString('tr-TR')}</strong></div>
+                            <div class="text-zinc-500">Alınan: <strong class="text-zinc-900 dark:text-white">${recvTotal.toLocaleString('tr-TR')}</strong></div>
                         </div>
                     </div>
 
-                    <!-- Limit Bazlı Rozet Hedefleri -->
+                    <!-- Limit Rozetleri -->
                     <div class="space-y-1.5">
-                        <div class="text-[11px] font-black text-zinc-500">Hediye Limit Rozetleri</div>
-                        <div class="grid grid-cols-2 gap-1.5">
-                            ${LIMIT_BADGES.map(b => {
-                                const unlocked = totalSpent >= b.minSpent;
-                                return `
-                                    <div class="p-2 rounded-xl border ${unlocked ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-zinc-200 dark:border-zinc-800 opacity-60'} flex items-center justify-between">
-                                        <span class="text-[10.5px] font-black">${b.title}</span>
-                                        <span class="text-[10px] font-bold ${unlocked ? 'text-emerald-500' : 'text-zinc-400'}">${unlocked ? 'Açık' : `${b.minSpent.toLocaleString('tr-TR')}`}</span>
-                                    </div>
-                                `;
-                            }).join('')}
+                        <div class="text-[11px] font-black text-zinc-500">Prestij & Limit Rozetleri</div>
+                        <div class="space-y-1.5">
+                            <div class="p-2.5 rounded-xl border ${(sentTotal >= 10000 || recvTotal >= 10000) ? 'border-amber-500/40 bg-amber-500/5' : 'border-zinc-200 dark:border-zinc-800 opacity-60'} flex items-center justify-between">
+                                <div>
+                                    <div class="text-xs font-black">10K Hediye Rozeti</div>
+                                    <div class="text-[10px] text-zinc-500">10.000 Elmas hediye atan veya alan</div>
+                                </div>
+                                <span class="text-[10px] font-black ${(sentTotal >= 10000 || recvTotal >= 10000) ? 'text-amber-500' : 'text-zinc-400'}">${(sentTotal >= 10000 || recvTotal >= 10000) ? 'Açık' : '10.000'}</span>
+                            </div>
+                            <div class="p-2.5 rounded-xl border ${recvTotal >= 100000 ? 'border-sky-500/40 bg-sky-500/5' : 'border-zinc-200 dark:border-zinc-800 opacity-60'} flex items-center justify-between">
+                                <div>
+                                    <div class="text-xs font-black flex items-center gap-1">Onaylı Hesap (Mavi Tık) ${renderBlueTickIcon()}</div>
+                                    <div class="text-[10px] text-zinc-500">100.000 Elmas hediye alana otomatik verilir</div>
+                                </div>
+                                <span class="text-[10px] font-black ${recvTotal >= 100000 ? 'text-sky-500' : 'text-zinc-400'}">${recvTotal >= 100000 ? 'Açık' : '100.000'}</span>
+                            </div>
+                            <div class="p-2.5 rounded-xl border ${(sentTotal >= 1000000 || recvTotal >= 1000000) ? 'border-rose-500/40 bg-rose-500/5' : 'border-zinc-200 dark:border-zinc-800 opacity-60'} flex items-center justify-between">
+                                <div>
+                                    <div class="text-xs font-black">Tanınmış Kişi Rozeti</div>
+                                    <div class="text-[10px] text-zinc-500">1.000.000 Elmas hacmine ulaşan hesap</div>
+                                </div>
+                                <span class="text-[10px] font-black ${(sentTotal >= 1000000 || recvTotal >= 1000000) ? 'text-rose-500' : 'text-zinc-400'}">${(sentTotal >= 1000000 || recvTotal >= 1000000) ? 'Açık' : '1.000.000'}</span>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Elmas Paketleri -->
+                    <!-- Bakiye Yükleme Bölümü -->
                     <div class="space-y-1.5">
-                        <div class="text-[11px] font-black text-zinc-500">Elmas Satın Al (1 Elmas = $2)</div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-black text-zinc-500">Elmas Bakiye Yükle</span>
+                            <span class="text-[10px] text-zinc-400">Rina Ticket / Oyun İçi</span>
+                        </div>
                         <div class="grid grid-cols-2 gap-2">
                             ${DIAMOND_PACKAGES.map(pkg => `
                                 <button onclick="buyDiamondPack(${pkg.diamonds}, ${pkg.usd})" class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 hover:border-sky-500 text-center space-y-1 transition">
                                     <div class="text-xs font-black">${pkg.diamonds.toLocaleString('tr-TR')} Elmas</div>
                                     <div class="text-[10px] text-zinc-500">${pkg.label}</div>
-                                    <div class="py-1 rounded-lg bg-sky-500 text-white font-black text-[11px]">$${pkg.usd.toLocaleString('tr-TR')} Al</div>
+                                    <div class="py-1 rounded-lg bg-sky-500 text-white font-black text-[11px]">$${pkg.usd.toLocaleString('tr-TR')} Yükle</div>
                                 </button>
                             `).join('')}
                         </div>
@@ -953,21 +1060,19 @@
         function buyDiamondPack(diamonds, usd) {
             const me = getUser(state.currentUser.id);
             if (!isFounderUser(me)) {
-                if ((me.cash || 0) >= usd) {
-                    me.cash -= usd;
-                } else if ((me.walletCash || 0) >= usd) {
-                    me.walletCash -= usd;
-                }
+                if ((me.cash || 0) >= usd) me.cash -= usd;
+                else if ((me.walletCash || 0) >= usd) me.walletCash -= usd;
                 me.diamonds = (me.diamonds || 0) + diamonds;
             }
             postToRinaPhone({ rinaPhone: 'pay', app: RINA_APP_SLUG, amount: usd, diamonds });
             syncWorldState();
-            showToast(`+${diamonds.toLocaleString('tr-TR')} Elmas hesabına eklendi.`);
+            showToast(`+${diamonds.toLocaleString('tr-TR')} Elmas bakiyene eklendi.`);
             openDiamondStoreModal();
             renderApp();
         }
 
         function openSendGiftModal(targetUserId, contextType = 'post', contextId = '') {
+            if (contextType === 'story') return;
             const me = getUser(state.currentUser.id);
             const target = getUser(targetUserId);
             openModal(`
@@ -983,7 +1088,6 @@
                     <div class="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-0.5">
                         ${TEN_GIFTS.map(g => `
                             <button onclick="executeSendGift('${g.id}', '${targetUserId}', '${contextType}', '${contextId}')" class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 hover:border-sky-500 flex flex-col items-start text-left gap-1 transition">
-                                <span class="text-[9px] px-1.5 py-0.2 rounded bg-zinc-200 dark:bg-zinc-800 font-bold text-zinc-500">${g.tier}</span>
                                 <span class="text-xs font-black truncate w-full">${g.name}</span>
                                 <span class="text-[11px] font-black text-sky-500">${g.price.toLocaleString('tr-TR')} Elmas</span>
                             </button>
@@ -991,13 +1095,14 @@
                     </div>
 
                     <button onclick="openDiamondStoreModal()" class="w-full py-2 rounded-xl bg-zinc-200 dark:bg-zinc-800 text-xs font-black">
-                        + Elmas Yükle
+                        + Bakiye Yükle
                     </button>
                 </div>
             `);
         }
 
         function executeSendGift(giftId, targetUserId, contextType, contextId) {
+            if (contextType === 'story') return;
             const gift = TEN_GIFTS.find(g => g.id === giftId);
             if (!gift) return;
             const me = getUser(state.currentUser.id);
@@ -1008,18 +1113,13 @@
                 return;
             }
 
-            const prevBadge = getUserLimitBadge(me);
             if (!isFounderUser(me)) me.diamonds -= gift.price;
             me.giftsSentTotal = (me.giftsSentTotal || 0) + gift.price;
             target.giftsReceivedTotal = (target.giftsReceivedTotal || 0) + gift.price;
-            const newBadge = getUserLimitBadge(me);
 
             if (contextType === 'post') {
                 const post = state.posts.find(p => p.id === contextId);
                 if (post) post.giftsCount = (post.giftsCount || 0) + 1;
-            } else if (contextType === 'story') {
-                const st = state.stories.find(s => s.id === contextId);
-                if (st) st.giftsCount = (st.giftsCount || 0) + 1;
             } else if (contextType === 'live') {
                 const room = state.liveRooms.find(r => r.id === contextId);
                 if (room) {
@@ -1036,10 +1136,6 @@
             closeModal();
             syncWorldState();
             triggerGiftPopup(`${me.name} ➔ ${target.name}: ${gift.name} (${gift.price.toLocaleString('tr-TR')} Elmas)`);
-
-            if (newBadge && (!prevBadge || prevBadge.id !== newBadge.id)) {
-                showToast(`Tebrikler! "${newBadge.title}" rozetinin kilidi açıldı.`);
-            }
             renderApp();
         }
 
@@ -1056,7 +1152,7 @@
         }
 
         /* =========================================================================
-           8. YOUTUBE VİDEOLU CANLI YAYIN ODASI (YAYINCI + İZLEYİCİ SOHBETİ)
+           8. YOUTUBE VİDEOLU CANLI YAYIN ODASI
            ========================================================================= */
         function openStartLiveModal() {
             openModal(`
@@ -1065,18 +1161,21 @@
                         <h3 class="text-sm font-black">Canlı Yayın Başlat</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
-                    <input id="liveTitleInp" type="text" maxlength="45" placeholder="Canlı Yayın Başlığı (Örn: Gece Sohbeti & Müzik)" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <input id="liveTitleInp" type="text" maxlength="45" placeholder="Canlı Yayın Başlığı" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
 
                     <div class="space-y-1">
-                        <label class="text-[11px] font-bold text-zinc-500">YouTube Video / Canlı Yayın Linki (Opsiyonel)</label>
-                        <input id="liveYtInp" type="text" placeholder="https://youtu.be/... (Yayında video olarak oynar)" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                        <label class="text-[11px] font-bold text-zinc-500">YouTube Video / Müzik Linki (Opsiyonel)</label>
+                        <input id="liveYtInp" type="text" placeholder="https://youtu.be/..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     </div>
 
-                    <label class="w-full py-2 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 flex items-center justify-center text-xs font-black cursor-pointer">
-                        <span>Veya Albümden Arka Plan Görseli Seç</span>
-                        <input type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'liveCoverInp', '', '')">
-                    </label>
-                    <input id="liveCoverInp" type="text" placeholder="Veya arka plan görsel URL'si..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <button type="button" onclick="triggerAlbumPicker('liveCoverFileInp')" class="w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black">
+                        Albümden Arka Plan Görseli Seç
+                    </button>
+                    <input id="liveCoverFileInp" type="file" accept="image/*" style="display:none" onchange="handleAlbumFileSelect(this, 'liveCoverInp', 'livePrevBox', 'livePrevImg')">
+                    <input id="liveCoverInp" type="text" oninput="previewImgInput(this.value, 'livePrevBox', 'livePrevImg')" placeholder="Veya arka plan görsel URL'si..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <div id="livePrevBox" class="hidden">
+                        <img id="livePrevImg" src="" referrerpolicy="no-referrer" class="w-full max-h-36 object-cover rounded-xl">
+                    </div>
 
                     <button onclick="startLiveBroadcast()" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-black text-xs">Canlı Yayını Başlat</button>
                 </div>
@@ -1087,10 +1186,9 @@
             const me = getUser(state.currentUser.id);
             const title = (document.getElementById('liveTitleInp')?.value || '').trim() || `${me.name} Canlı Yayında`;
             const ytRaw = (document.getElementById('liveYtInp')?.value || '').trim();
-            const coverRaw = (document.getElementById('liveCoverInp')?.value || '').trim();
+            const coverRaw = (document.getElementById('liveCoverInp')?.value || window._selectedAlbumDataUrl || '').trim();
             const videoId = extractYoutubeId(ytRaw);
 
-            // Kullanıcının varsa eski açık yayınını kapat
             state.liveRooms = state.liveRooms.filter(r => r.hostId !== me.id);
 
             const room = {
@@ -1101,12 +1199,13 @@
                 coverUrl: normalizeImageUrl(coverRaw),
                 viewers: [me.id],
                 messages: [
-                    { id: 'lm_' + Date.now(), userId: me.id, text: 'Canlı yayın başladı! Sohbete katılabilirsiniz.', isSystem: true }
+                    { id: 'lm_' + Date.now(), userId: me.id, text: `${me.name} canlı yayını başlattı.`, isJoin: true }
                 ],
                 startedAt: Date.now()
             };
             state.liveRooms.unshift(room);
             state.activeLiveId = room.id;
+            state.renderedLiveMediaSig = null;
             stopGlobalMusic();
             closeModal();
             syncWorldState();
@@ -1117,11 +1216,23 @@
         function joinLiveBroadcast(liveId) {
             const room = state.liveRooms.find(r => r.id === liveId);
             if (!room) { showToast('Bu canlı yayın sona ermiş.'); renderApp(); return; }
+            const me = getUser(state.currentUser.id);
             room.viewers = room.viewers || [];
-            if (!room.viewers.includes(state.currentUser.id)) {
-                room.viewers.push(state.currentUser.id);
+            room.messages = room.messages || [];
+
+            if (!room.viewers.includes(me.id)) {
+                room.viewers.push(me.id);
             }
+            room.messages.push({
+                id: 'ljoin_' + Date.now() + '_' + me.id,
+                userId: me.id,
+                text: `${me.name} canlı yayına katıldı`,
+                isJoin: true,
+                ts: Date.now()
+            });
+
             state.activeLiveId = liveId;
+            state.renderedLiveMediaSig = null;
             stopGlobalMusic();
             syncWorldState();
             renderLiveRoomOverlay();
@@ -1130,16 +1241,25 @@
         function leaveOrEndLiveBroadcast() {
             const room = state.liveRooms.find(r => r.id === state.activeLiveId);
             if (room) {
-                if (room.hostId === state.currentUser.id) {
-                    // Yayıncı kapatırsa canlı yayın tamamen kapanır
+                const me = getUser(state.currentUser.id);
+                if (room.hostId === me.id) {
                     state.liveRooms = state.liveRooms.filter(r => r.id !== room.id);
                     showToast('Canlı yayın sonlandırıldı.');
                 } else {
-                    room.viewers = (room.viewers || []).filter(id => id !== state.currentUser.id);
+                    room.viewers = (room.viewers || []).filter(id => id !== me.id);
+                    room.messages = room.messages || [];
+                    room.messages.push({
+                        id: 'lleave_' + Date.now() + '_' + me.id,
+                        userId: me.id,
+                        text: `${me.name} canlı yayından ayrıldı`,
+                        isJoin: true,
+                        ts: Date.now()
+                    });
                 }
                 syncWorldState();
             }
             state.activeLiveId = null;
+            state.renderedLiveMediaSig = null;
             const ov = document.getElementById('liveRoomOverlay');
             if (ov) { ov.innerHTML = ''; ov.classList.add('hidden'); }
             renderApp();
@@ -1180,6 +1300,7 @@
             const room = state.liveRooms.find(r => r.id === state.activeLiveId);
             if (!room) {
                 state.activeLiveId = null;
+                state.renderedLiveMediaSig = null;
                 ov.innerHTML = '';
                 ov.classList.add('hidden');
                 return;
@@ -1190,63 +1311,75 @@
             const msgs = room.messages || [];
 
             ov.classList.remove('hidden');
-            ov.innerHTML = `
-                <!-- Arka Plan Görseli -->
-                ${room.coverUrl ? `<img src="${room.coverUrl}" referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full object-cover opacity-40 pointer-events-none">` : ''}
 
-                <!-- Üst Bar -->
-                <div class="relative z-10 p-3.5 bg-gradient-to-b from-black/90 to-transparent flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        ${renderAvatar(host, 'w-9 h-9 text-xs')}
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-xs font-black text-white truncate">${host.name}</span>
-                                <span class="px-1.5 py-0.2 rounded bg-rose-600 text-white font-black text-[9px]">CANLI</span>
+            if (!document.getElementById('liveRoomShell')) {
+                ov.innerHTML = `
+                    <div id="liveRoomShell" class="relative w-full h-full flex flex-col justify-between overflow-hidden">
+                        <div id="liveBgLayer" class="pointer-events-none absolute inset-0"></div>
+                        <div id="liveHeaderSlot" class="relative z-20"></div>
+                        <div id="liveMediaStage" class="relative z-10 px-3 my-auto"></div>
+                        <div class="relative z-20 p-3 bg-gradient-to-t from-black via-black/85 to-transparent space-y-2">
+                            <div id="liveHeartSpawnArea" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
+                            <div id="liveMessagesBox" class="max-h-44 overflow-y-auto space-y-1.5 pr-1"></div>
+                            <div id="liveFooterControls"></div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const mediaSig = `${room.id}_${room.youtubeVideoId}_${room.coverUrl}`;
+            if (state.renderedLiveMediaSig !== mediaSig) {
+                state.renderedLiveMediaSig = mediaSig;
+                const bgLayer = document.getElementById('liveBgLayer');
+                if (bgLayer) {
+                    bgLayer.innerHTML = room.coverUrl
+                        ? `<img src="${room.coverUrl}" referrerpolicy="no-referrer" class="w-full h-full object-cover opacity-40">`
+                        : '';
+                }
+                const mediaStage = document.getElementById('liveMediaStage');
+                if (mediaStage) {
+                    if (room.youtubeVideoId) {
+                        mediaStage.innerHTML = `
+                            <div class="relative w-full aspect-video rounded-2xl overflow-hidden border border-white/20 bg-black shadow-2xl">
+                                <iframe class="w-full h-full ${!isHost ? 'pointer-events-none' : ''}" src="https://www.youtube.com/embed/${room.youtubeVideoId}?autoplay=1&playsinline=1&controls=${isHost ? 1 : 0}&disablekb=1&modestbranding=1&rel=0" frameborder="0" allow="autoplay; encrypted-media"></iframe>
+                                ${!isHost ? `<div class="absolute inset-0 z-10 bg-transparent"></div>` : ''}
                             </div>
-                            <div class="text-[10.5px] text-zinc-300 truncate">${room.title} • ${(room.viewers || []).length} izleyici</div>
-                        </div>
-                    </div>
-                    <button onclick="leaveOrEndLiveBroadcast()" class="px-3 py-1.5 rounded-full ${isHost ? 'bg-rose-600 text-white' : 'bg-white/15 text-white'} font-black text-xs shrink-0">
-                        ${isHost ? 'Yayını Bitir' : 'Ayrıl'}
-                    </button>
-                </div>
+                        `;
+                    } else {
+                        mediaStage.innerHTML = `
+                            <div class="py-12 text-center">
+                                <div class="text-sm font-black text-white/90">${room.title}</div>
+                                <div class="text-xs text-zinc-400 mt-1">Canlı sohbet odası aktif</div>
+                            </div>
+                        `;
+                    }
+                }
+            }
 
-                <!-- Orta Alan: YouTube Video Oynatıcı (Varsa) -->
-                <div class="relative z-10 px-3 my-auto">
-                    ${room.youtubeVideoId ? `
-                        <div class="w-full aspect-video rounded-2xl overflow-hidden border border-white/20 bg-black shadow-2xl">
-                            <iframe class="w-full h-full" src="https://www.youtube.com/embed/${room.youtubeVideoId}?autoplay=1&playsinline=1&rel=0" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
-                        </div>
-                    ` : `
-                        <div class="py-12 text-center">
-                            <div class="text-sm font-black text-white/90">${room.title}</div>
-                            <div class="text-xs text-zinc-400 mt-1">Canlı sohbet odası aktif</div>
-                        </div>
-                    `}
-                </div>
-
-                <!-- Alt Alan: Canlı Sohbet Akışı (Yayıncı & İzleyiciler) + Hediye + Kalp -->
-                <div class="relative z-10 p-3 bg-gradient-to-t from-black via-black/85 to-transparent space-y-2">
-                    <div id="liveHeartSpawnArea" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
-
-                    <div id="liveMessagesBox" class="max-h-44 overflow-y-auto space-y-1.5 pr-1">
-                        ${msgs.map(m => {
-                            const sender = getUser(m.userId);
-                            const isBroadcaster = sender.id === room.hostId;
-                            if (m.isGift) {
-                                return `<div class="px-3 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/40 text-xs font-black text-sky-200">${sender.name} ${m.text}</div>`;
-                            }
-                            return `
-                                <div class="text-xs leading-snug bg-white/10 backdrop-blur-xs px-3 py-1.5 rounded-2xl">
-                                    <span class="font-black text-white mr-1">${sender.name}</span>
-                                    ${isBroadcaster ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-600 text-white font-black mr-1">YAYINCI</span>' : ''}
-                                    ${renderBadgePill(sender)}
-                                    <span class="text-zinc-200 ml-1">${m.text}</span>
+            const headerSlot = document.getElementById('liveHeaderSlot');
+            if (headerSlot) {
+                headerSlot.innerHTML = `
+                    <div class="p-3.5 bg-gradient-to-b from-black/90 to-transparent flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            ${renderAvatar(host, 'w-9 h-9 text-xs')}
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-black text-white truncate">${host.name}</span>
+                                    <span class="px-1.5 py-0.2 rounded bg-rose-600 text-white font-black text-[9px]">CANLI</span>
                                 </div>
-                            `;
-                        }).join('')}
+                                <div class="text-[10.5px] text-zinc-300 truncate">${room.title} • ${(room.viewers || []).length} izleyici</div>
+                            </div>
+                        </div>
+                        <button onclick="leaveOrEndLiveBroadcast()" class="px-3 py-1.5 rounded-full ${isHost ? 'bg-rose-600 text-white' : 'bg-white/15 text-white'} font-black text-xs shrink-0">
+                            ${isHost ? 'Yayını Bitir' : 'Ayrıl'}
+                        </button>
                     </div>
+                `;
+            }
 
+            const footerSlot = document.getElementById('liveFooterControls');
+            if (footerSlot && !document.getElementById('liveChatInput')) {
+                footerSlot.innerHTML = `
                     <div class="flex items-center gap-1.5">
                         <form onsubmit="sendLiveChatMessage(event)" class="flex-1 flex gap-1.5">
                             <input id="liveChatInput" type="text" placeholder="Yorum yaz..." class="flex-1 px-3.5 py-2 rounded-full bg-white/15 border border-white/20 text-xs text-white placeholder-zinc-400 outline-none">
@@ -1259,11 +1392,31 @@
                             <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
                         </button>
                     </div>
-                </div>
-            `;
+                `;
+            }
 
             const mBox = document.getElementById('liveMessagesBox');
-            if (mBox) mBox.scrollTop = mBox.scrollHeight;
+            if (mBox) {
+                mBox.innerHTML = msgs.map(m => {
+                    const sender = getUser(m.userId);
+                    const isBroadcaster = sender.id === room.hostId;
+                    if (m.isJoin) {
+                        return `<div class="px-3 py-1 rounded-full bg-white/10 text-[11px] font-bold text-zinc-200 inline-block">${m.text}</div>`;
+                    }
+                    if (m.isGift) {
+                        return `<div class="px-3 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/40 text-xs font-black text-sky-200">${sender.name} ${m.text}</div>`;
+                    }
+                    return `
+                        <div class="text-xs leading-snug bg-white/10 backdrop-blur-xs px-3 py-1.5 rounded-2xl">
+                            <span class="font-black text-white mr-1">${sender.name}</span>
+                            ${isBroadcaster ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-rose-600 text-white font-black mr-1">YAYINCI</span>' : ''}
+                            ${renderBadgePill(sender)}
+                            <span class="text-zinc-200 ml-1">${m.text}</span>
+                        </div>
+                    `;
+                }).join('');
+                mBox.scrollTop = mBox.scrollHeight;
+            }
         }
 
         /* =========================================================================
@@ -1277,12 +1430,13 @@
                 const found = state.users.find(u => (u.username.toLowerCase() === uInp || u.name.toLowerCase() === uInp) && u.password === pInp);
                 if (!found) { showToast('Kullanıcı adı veya şifre hatalı.'); return; }
                 state.currentUser = found;
-                syncWorldState();
+                updateCurrentUserPresence(true, true);
                 showToast(`Hoş geldin ${found.name}`);
                 renderApp();
             } else {
                 const username = document.getElementById('regUser').value.trim();
                 const name = document.getElementById('regNick').value.trim();
+                const gender = document.getElementById('regGender')?.value || 'Belirtilmedi';
                 const password = document.getElementById('regPass').value.trim();
                 const code = document.getElementById('regCode').value.trim();
                 if (!username || !name || !password || !/^\d{4}$/.test(code)) {
@@ -1297,6 +1451,7 @@
                     id: String(Math.floor(10000 + Math.random() * 90000)),
                     username: username.slice(0, 20),
                     name: name.slice(0, 20),
+                    gender,
                     password: password.slice(0, 12),
                     recoveryCode: code,
                     avatarUrl: '',
@@ -1307,17 +1462,19 @@
                     walletCash: 1000,
                     giftsSentTotal: 0,
                     giftsReceivedTotal: 0,
-                    profileMusic: null
+                    isOnline: true,
+                    lastSeenAt: Date.now()
                 };
                 state.users.push(newUser);
                 state.currentUser = newUser;
-                syncWorldState();
+                updateCurrentUserPresence(true, true);
                 showToast(`Hesabın oluşturuldu (#${newUser.id})`);
                 renderApp();
             }
         }
 
         function logout() {
+            updateCurrentUserPresence(false, true);
             stopGlobalMusic();
             state.currentUser = null;
             saveLocal();
@@ -1436,7 +1593,7 @@
                     <button onclick="openNewPostModal('post')" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-left">
                         <div>
                             <div class="text-xs font-black">Gönderi</div>
-                            <div class="text-[11px] text-zinc-500">Albümden fotoğraf ve 30 sn YouTube müziği ekle</div>
+                            <div class="text-[11px] text-zinc-500">Albümden fotoğraf ve 1 dk YouTube müziği ekle</div>
                         </div>
                         <span class="text-xs font-black text-zinc-400">›</span>
                     </button>
@@ -1450,7 +1607,7 @@
                     <button onclick="openNewStoryModal()" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-left">
                         <div>
                             <div class="text-xs font-black">Hikaye (Story)</div>
-                            <div class="text-[11px] text-zinc-500">24 saatlik fotoğraf + 30 sn YouTube müziği</div>
+                            <div class="text-[11px] text-zinc-500">Sadece yazılı veya fotoğraflı 24 saatlik hikaye paylaş</div>
                         </div>
                         <span class="text-xs font-black text-zinc-400">›</span>
                     </button>
@@ -1458,13 +1615,6 @@
                         <div>
                             <div class="text-xs font-black">Hikaye Öne Çıkanları</div>
                             <div class="text-[11px] text-zinc-500">Profiline kalıcı öne çıkanlar ekle</div>
-                        </div>
-                        <span class="text-xs font-black text-zinc-400">›</span>
-                    </button>
-                    <button onclick="openNewAdModal()" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-left">
-                        <div>
-                            <div class="text-xs font-black">Sponsorlu Reklam Şeridi</div>
-                            <div class="text-[11px] text-zinc-500">Hikayelerin altındaki reklam alanında yayınla</div>
                         </div>
                         <span class="text-xs font-black text-zinc-400">›</span>
                     </button>
@@ -1496,18 +1646,18 @@
                         <h3 class="text-sm font-black">${isReel ? 'Yeni Reels Oluştur' : 'Yeni Gönderi'}</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
-                    <label class="w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 flex items-center justify-center gap-2 text-xs font-black cursor-pointer">
-                        <span>Telefon Albümünden Seç</span>
-                        <input type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'postImgInput', 'postPrevBox', 'postPrevImg')">
-                    </label>
+                    <button type="button" onclick="triggerAlbumPicker('postAlbumFileInp')" class="w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black">
+                        Albümden Fotoğraf Seç
+                    </button>
+                    <input id="postAlbumFileInp" type="file" accept="image/*" style="display:none" onchange="handleAlbumFileSelect(this, 'postImgInput', 'postPrevBox', 'postPrevImg')">
                     <input id="postImgInput" type="text" oninput="previewImgInput(this.value, 'postPrevBox', 'postPrevImg')" placeholder="Veya görsel bağlantısı (URL)..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     <div id="postPrevBox" class="hidden">
                         <img id="postPrevImg" src="" referrerpolicy="no-referrer" class="w-full max-h-44 object-cover rounded-xl">
                     </div>
 
-                    <!-- 30 Saniyelik Müzik Ekleme -->
+                    <!-- 1 Dakikalık Müzik Ekleme -->
                     <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
-                        <div class="text-[11px] font-black">Müzik Ekle (YouTube • 30 Saniye)</div>
+                        <div class="text-[11px] font-black">Müzik Ekle (YouTube • 1 Dakika)</div>
                         <input id="postMusicUrl" type="text" placeholder="YouTube Şarkı Linki..." class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
                         <div class="grid grid-cols-2 gap-1.5">
                             <input id="postMusicTitle" type="text" placeholder="Şarkı Adı" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
@@ -1524,7 +1674,7 @@
 
         function submitNewPost(postType = 'post') {
             const loc = document.getElementById('postLocInput').value.trim() || 'Los Santos';
-            const rawImg = document.getElementById('postImgInput').value.trim();
+            const rawImg = (document.getElementById('postImgInput').value || window._selectedAlbumDataUrl || '').trim();
             const cap = document.getElementById('postCapInput').value.trim();
             const mUrl = document.getElementById('postMusicUrl').value.trim();
             const mTitle = document.getElementById('postMusicTitle').value.trim() || 'Gönderi Müziği';
@@ -1578,9 +1728,10 @@
             renderApp();
         }
 
-        function submitComment(e, postId) {
+        function submitComment(e, postId, inputId = null) {
             e.preventDefault();
-            const inp = document.getElementById(`cmt_${postId}`);
+            const targetInpId = inputId || `cmt_${postId}`;
+            const inp = document.getElementById(targetInpId);
             const text = (inp?.value || '').trim();
             if (!text) return;
             const post = state.posts.find(p => p.id === postId);
@@ -1589,27 +1740,106 @@
             post.comments.push({ id: 'c_' + Date.now(), userId: state.currentUser.id, text, ts: Date.now() });
             inp.value = '';
             syncWorldState();
+            if (inputId && inputId.startsWith('reelCmt_')) {
+                openPostCommentsModal(postId);
+            }
             renderApp();
         }
 
-        function openNewStoryModal() {
+        function deleteComment(postId, commentId, reopenModal = false) {
+            const post = state.posts.find(p => p.id === postId);
+            if (!post || !Array.isArray(post.comments)) return;
+            const c = post.comments.find(x => x.id === commentId);
+            if (!c) return;
+            const me = state.currentUser;
+            if (c.userId !== me.id && post.userId !== me.id && !isFounderUser(me)) return;
+            post.comments = post.comments.filter(x => x.id !== commentId);
+            syncWorldState();
+            showToast('Yorum silindi.');
+            if (reopenModal) openPostCommentsModal(postId);
+            renderApp();
+        }
+
+        function openPostCommentsModal(postId) {
+            const post = state.posts.find(p => p.id === postId);
+            if (!post) return;
+            const me = state.currentUser;
+            const comments = post.comments || [];
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">Hikayene Ekle</h3>
+                        <h3 class="text-sm font-black">Yorumlar (${comments.length})</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
-                    <label class="w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 flex items-center justify-center gap-2 text-xs font-black cursor-pointer">
-                        <span>Telefon Albümünden Seç</span>
-                        <input type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'storyImgInput', 'storyPrevBox', 'storyPrevImg')">
-                    </label>
+                    <div class="space-y-2 max-h-60 overflow-y-auto">
+                        ${comments.length ? comments.map(c => {
+                            const cu = getUser(c.userId);
+                            const canDel = c.userId === me.id || post.userId === me.id || isFounderUser(me);
+                            return `
+                                <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <span class="text-xs font-black mr-1">${cu.name}</span>
+                                        <span class="text-xs text-zinc-700 dark:text-zinc-300 break-words">${c.text}</span>
+                                    </div>
+                                    ${canDel ? `<button onclick="deleteComment('${post.id}', '${c.id}', true)" class="text-[10px] text-rose-500 font-black shrink-0">Sil</button>` : ''}
+                                </div>
+                            `;
+                        }).join('') : '<div class="text-center text-xs text-zinc-500 py-6">Henüz yorum yok.</div>'}
+                    </div>
+                    <form onsubmit="submitComment(event, '${post.id}', 'reelCmt_${post.id}')" class="flex gap-2">
+                        <input id="reelCmt_${post.id}" type="text" placeholder="Yorum yaz..." class="flex-1 px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-sky-500 text-white font-black text-xs">Gönder</button>
+                    </form>
+                </div>
+            `);
+        }
+
+        /* Hikaye Oluşturma: Sadece Yazılı veya Fotoğraflı */
+        function selectStoryBgPreset(cls, btnEl) {
+            state.selectedStoryBg = cls;
+            document.querySelectorAll('.story-bg-swatch').forEach(el => el.classList.remove('ring-2', 'ring-sky-400'));
+            if (btnEl) btnEl.classList.add('ring-2', 'ring-sky-400');
+            const card = document.getElementById('storyTextPreviewCard');
+            if (card) {
+                card.className = `p-4 rounded-2xl text-white text-center font-bold text-sm min-h-[96px] flex items-center justify-center ${cls}`;
+            }
+        }
+
+        function openNewStoryModal() {
+            state.selectedStoryBg = STORY_BG_PRESETS[0].cls;
+            openModal(`
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-black">Hikayene Ekle (Yazı veya Fotoğraf)</h3>
+                        <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
+                    </div>
+
+                    <div id="storyTextPreviewCard" class="p-4 rounded-2xl text-white text-center font-bold text-sm min-h-[96px] flex items-center justify-center ${state.selectedStoryBg}">
+                        Hikaye yazın burada görünür...
+                    </div>
+
+                    <textarea id="storyTextInput" rows="2" maxlength="160" oninput="document.getElementById('storyTextPreviewCard').textContent = this.value.trim() || 'Hikaye yazın burada görünür...'" placeholder="Hikayene ne yazmak istersin? (Fotoğraf seçmeden direkt paylaşabilirsin)" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs"></textarea>
+
+                    <div class="flex items-center justify-between gap-1.5">
+                        <span class="text-[10.5px] font-bold text-zinc-500">Arka Plan:</span>
+                        <div class="flex items-center gap-1.5">
+                            ${STORY_BG_PRESETS.map((bg, i) => `
+                                <button type="button" onclick="selectStoryBgPreset('${bg.cls}', this)" title="${bg.name}" class="story-bg-swatch w-7 h-7 rounded-full ${bg.cls} border border-white/25 ${i === 0 ? 'ring-2 ring-sky-400' : ''}"></button>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="triggerAlbumPicker('storyAlbumFileInp')" class="w-full py-2 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black">
+                        İsteğe Bağlı: Albümden Fotoğraf Seç
+                    </button>
+                    <input id="storyAlbumFileInp" type="file" accept="image/*" style="display:none" onchange="handleAlbumFileSelect(this, 'storyImgInput', 'storyPrevBox', 'storyPrevImg')">
                     <input id="storyImgInput" type="text" oninput="previewImgInput(this.value, 'storyPrevBox', 'storyPrevImg')" placeholder="Veya görsel bağlantısı (URL)..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     <div id="storyPrevBox" class="hidden">
-                        <img id="storyPrevImg" src="" referrerpolicy="no-referrer" class="w-full max-h-40 object-cover rounded-xl">
+                        <img id="storyPrevImg" src="" referrerpolicy="no-referrer" class="w-full max-h-36 object-cover rounded-xl">
                     </div>
 
                     <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
-                        <div class="text-[11px] font-black">Hikaye Müziği (YouTube • 30 Saniye)</div>
+                        <div class="text-[11px] font-black">Hikaye Müziği (YouTube • 1 Dakika)</div>
                         <input id="storyMusicUrl" type="text" placeholder="YouTube Şarkı Linki..." class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
                         <div class="grid grid-cols-2 gap-1.5">
                             <input id="storyMusicTitle" type="text" placeholder="Şarkı Adı" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
@@ -1617,28 +1847,27 @@
                         </div>
                     </div>
 
-                    <input id="storyTextInput" type="text" maxlength="120" placeholder="Hikaye metni..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     <button onclick="submitNewStory()" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Hikayeyi Paylaş</button>
                 </div>
             `);
         }
 
         function submitNewStory() {
-            const rawImg = document.getElementById('storyImgInput').value.trim();
+            const rawImg = (document.getElementById('storyImgInput').value || window._selectedAlbumDataUrl || '').trim();
             const text = document.getElementById('storyTextInput').value.trim();
             const mUrl = document.getElementById('storyMusicUrl').value.trim();
             const mTitle = document.getElementById('storyMusicTitle').value.trim() || 'Hikaye Müziği';
             const mSec = Math.max(0, Number(document.getElementById('storyMusicSec').value) || 0);
             const videoId = extractYoutubeId(mUrl);
 
-            if (!rawImg && !text) { showToast('Albümden fotoğraf seçin veya metin yazın.'); return; }
+            if (!rawImg && !text) { showToast('Hikayeye bir yazı yazın veya albümden fotoğraf seçin.'); return; }
             state.stories.unshift({
                 id: 'st_' + Date.now(),
                 userId: state.currentUser.id,
                 imageUrl: normalizeImageUrl(rawImg),
                 text,
+                bgClass: state.selectedStoryBg || STORY_BG_PRESETS[0].cls,
                 music: videoId ? { videoId, title: mTitle, startSec: mSec } : null,
-                giftsCount: 0,
                 expiresAt: Date.now() + 86400000,
                 viewers: [state.currentUser.id]
             });
@@ -1657,13 +1886,15 @@
                 syncWorldState();
             }
             const author = getUser(st.userId);
-            const canDelete = st.userId === state.currentUser.id || state.currentUser.isFounder;
+            const canDelete = st.userId === state.currentUser.id || isFounderUser(state.currentUser);
             const viewer = document.getElementById('storyViewerOverlay');
+            const bgTheme = !st.imageUrl ? (st.bgClass || STORY_BG_PRESETS[0].cls) : 'bg-black';
 
             if (st.music && st.music.videoId) {
                 toggleClipMusic(`story_${st.id}`, st.music.videoId, st.music.startSec || 0, st.music.title || 'Hikaye Müziği');
             }
 
+            viewer.className = `absolute inset-0 z-50 ${bgTheme} text-white flex flex-col justify-between p-4`;
             viewer.innerHTML = `
                 <div class="space-y-3">
                     <div class="w-full h-1 bg-white/25 rounded-full overflow-hidden">
@@ -1674,28 +1905,22 @@
                             ${renderAvatar(author, 'w-8 h-8 text-xs')}
                             <div>
                                 <div class="text-xs font-black text-white">${author.name}</div>
-                                <div class="text-[10px] text-zinc-300">${st.viewers.length} görüntülenme</div>
+                                <div class="text-[10px] text-zinc-200">${st.viewers.length} görüntülenme</div>
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
-                            ${st.music ? `<button onclick="toggleClipMusic('story_${st.id}', '${st.music.videoId}', ${st.music.startSec || 0}, '${st.music.title}')" class="px-2.5 py-1 rounded-full bg-white/15 text-[10px] font-bold">Ses Aç/Kapa</button>` : ''}
+                            ${st.music ? `<button onclick="toggleClipMusic('story_${st.id}', '${st.music.videoId}', ${st.music.startSec || 0}, '${st.music.title}')" class="px-2.5 py-1 rounded-full bg-white/20 text-[10px] font-bold">Ses Aç/Kapa</button>` : ''}
                             ${canDelete ? `<button onclick="deleteStory('${st.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-black">Sil</button>` : ''}
-                            <button onclick="closeStoryViewer()" class="w-8 h-8 rounded-full bg-white/15 text-white font-black text-sm">✕</button>
+                            <button onclick="closeStoryViewer()" class="w-8 h-8 rounded-full bg-white/20 text-white font-black text-sm">✕</button>
                         </div>
                     </div>
                 </div>
-                <div class="flex-1 flex flex-col items-center justify-center my-4 overflow-hidden">
-                    ${st.imageUrl ? `<img src="${st.imageUrl}" referrerpolicy="no-referrer" class="max-h-[60vh] w-auto object-contain rounded-2xl border border-white/15">` : ''}
-                    ${st.text ? `<div class="mt-3 px-4 py-2.5 rounded-2xl bg-black/70 border border-white/15 text-sm font-bold text-center max-w-xs">${st.text}</div>` : ''}
+                <div class="flex-1 flex flex-col items-center justify-center my-4 overflow-hidden px-3">
+                    ${st.imageUrl ? `<img src="${st.imageUrl}" referrerpolicy="no-referrer" class="max-h-[62vh] w-auto object-contain rounded-2xl border border-white/15">` : ''}
+                    ${st.text ? `<div class="${st.imageUrl ? 'mt-3 px-4 py-2.5 rounded-2xl bg-black/70 border border-white/15 text-sm' : 'text-lg leading-relaxed px-4'} font-black text-center max-w-sm break-words">${st.text}</div>` : ''}
                 </div>
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-[10px] text-zinc-400">${st.giftsCount || 0} hediye alındı</span>
-                    <button onclick="openSendGiftModal('${author.id}', 'story', '${st.id}')" class="px-4 py-2 rounded-full bg-sky-500 text-white font-black text-xs">
-                        Hediye Gönder
-                    </button>
-                </div>
+                <div class="text-center text-[10px] text-white/70">Kapatmak için ✕ dokunun</div>
             `;
-            viewer.classList.remove('hidden');
             clearTimeout(window._storyAutoClose);
             window._storyAutoClose = setTimeout(() => closeStoryViewer(), 5000);
         }
@@ -1703,7 +1928,8 @@
         function closeStoryViewer() {
             clearTimeout(window._storyAutoClose);
             stopGlobalMusic();
-            document.getElementById('storyViewerOverlay').classList.add('hidden');
+            const viewer = document.getElementById('storyViewerOverlay');
+            if (viewer) viewer.classList.add('hidden');
             renderApp();
         }
 
@@ -1723,10 +1949,10 @@
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
                     <input id="hlTitleInp" type="text" maxlength="18" placeholder="Öne Çıkanlar Başlığı" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                    <label class="w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 flex items-center justify-center gap-2 text-xs font-black cursor-pointer">
-                        <span>Telefon Albümünden Kapak Seç</span>
-                        <input type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'hlImgInp', 'hlPrevBox', 'hlPrevImg')">
-                    </label>
+                    <button type="button" onclick="triggerAlbumPicker('hlAlbumFileInp')" class="w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black">
+                        Albümden Kapak Seç
+                    </button>
+                    <input id="hlAlbumFileInp" type="file" accept="image/*" style="display:none" onchange="handleAlbumFileSelect(this, 'hlImgInp', 'hlPrevBox', 'hlPrevImg')">
                     <input id="hlImgInp" type="text" oninput="previewImgInput(this.value, 'hlPrevBox', 'hlPrevImg')" placeholder="Veya görsel bağlantısı (URL)..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     <div id="hlPrevBox" class="hidden">
                         <img id="hlPrevImg" src="" referrerpolicy="no-referrer" class="w-full max-h-40 object-cover rounded-xl">
@@ -1739,7 +1965,7 @@
 
         function submitNewHighlight() {
             const title = document.getElementById('hlTitleInp').value.trim() || 'Öne Çıkan';
-            const rawImg = document.getElementById('hlImgInp').value.trim();
+            const rawImg = (document.getElementById('hlImgInp').value || window._selectedAlbumDataUrl || '').trim();
             const note = document.getElementById('hlNoteInp').value.trim();
             const cleanUrl = normalizeImageUrl(rawImg);
             state.highlights.unshift({
@@ -1760,8 +1986,9 @@
             if (!hl) return;
             const author = getUser(hl.userId);
             const item = (hl.items && hl.items[0]) || { imageUrl: hl.coverUrl, text: hl.title };
-            const canDelete = hl.userId === state.currentUser.id || state.currentUser.isFounder;
+            const canDelete = hl.userId === state.currentUser.id || isFounderUser(state.currentUser);
             const viewer = document.getElementById('storyViewerOverlay');
+            viewer.className = 'absolute inset-0 z-50 bg-black text-white flex flex-col justify-between p-4';
             viewer.innerHTML = `
                 <div class="space-y-3">
                     <div class="w-full h-1 bg-white/25 rounded-full overflow-hidden">
@@ -1787,7 +2014,6 @@
                 </div>
                 <div class="text-center text-[10px] text-zinc-400">Kapatmak için ✕ dokunun</div>
             `;
-            viewer.classList.remove('hidden');
             clearTimeout(window._storyAutoClose);
             window._storyAutoClose = setTimeout(() => closeStoryViewer(), 5000);
         }
@@ -1799,67 +2025,81 @@
             showToast('Öne Çıkanlar kaldırıldı.');
         }
 
-        /* Reklam Şeridi */
+        /* Reklam Şeridi (Eski sistem fiyatlandırma: 1 Gün 1.500 Elmas / 3 Gün 3.500 Elmas + Sürekli Akış) */
         function openNewAdModal() {
+            const me = getUser(state.currentUser.id);
+            const myAds = state.ads.filter(a => a.expiresAt > Date.now() && (a.ownerId === me.id || isFounderUser(me)));
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
                         <h3 class="text-sm font-black">Sponsorlu Reklam Yayınla</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
-                    <input id="adTitleInp" type="text" maxlength="45" placeholder="İşletme / Etkinlik Başlığı" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                    <input id="adSubInp" type="text" maxlength="75" placeholder="Kısa açıklama" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                    <select id="adDaysInp" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-bold">
-                        <option value="1">1 Günlük Reklam Şeridi</option>
-                        <option value="3">3 Günlük Reklam Şeridi</option>
-                    </select>
+                    <input id="adTitleInp" type="text" maxlength="45" placeholder="Reklam Başlığı (Örn: Bahama Mamas Parti)" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <input id="adSubInp" type="text" maxlength="75" placeholder="Alt Açıklama / Adres" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <div class="space-y-1">
+                        <label class="text-[10.5px] font-bold text-amber-500">Reklam Süresi & Fiyatlandırma:</label>
+                        <select id="adDaysInp" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-amber-500/40 text-xs font-bold">
+                            <option value="1">1 Günlük Reklam — 1.500 Elmas</option>
+                            <option value="3">3 Günlük Reklam — 3.500 Elmas</option>
+                        </select>
+                    </div>
                     <input id="adGpsInp" type="text" placeholder="GPS Adresi / Konum" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                    <button onclick="submitNewAd()" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Reklamı Yayınla</button>
+                    <button onclick="submitNewAd()" class="w-full py-2.5 rounded-xl bg-amber-500 text-zinc-950 font-black text-xs">Reklamı Yayınla</button>
+
+                    ${myAds.length ? `
+                        <div class="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-1.5">
+                            <div class="text-[11px] font-black text-zinc-500">Aktif Reklamlar (${myAds.length})</div>
+                            ${myAds.map(ad => `
+                                <div class="p-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 flex items-center justify-between gap-2 text-xs">
+                                    <span class="font-bold truncate">${ad.title}</span>
+                                    <button onclick="deleteAd('${ad.id}'); openNewAdModal();" class="text-rose-500 font-black text-[10px] shrink-0">Kaldır</button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
                 </div>
             `);
         }
 
         function submitNewAd() {
+            const me = getUser(state.currentUser.id);
             const title = document.getElementById('adTitleInp').value.trim();
             const sub = document.getElementById('adSubInp').value.trim() || 'Los Santos';
             const days = Number(document.getElementById('adDaysInp').value || 1);
+            const cost = days === 3 ? 3500 : 1500;
             const gps = document.getElementById('adGpsInp').value.trim() || 'Los Santos';
             if (!title) { showToast('Reklam başlığı yazın.'); return; }
+            if (!isFounderUser(me) && (me.diamonds || 0) < cost) {
+                showToast(`${days} günlük reklam için ${cost.toLocaleString('tr-TR')} Elmas gerekli.`);
+                return;
+            }
+            if (!isFounderUser(me)) me.diamonds -= cost;
             state.ads.unshift({
                 id: 'ad_' + Date.now(),
-                ownerId: state.currentUser.id,
-                ownerName: state.currentUser.name,
+                ownerId: me.id,
+                ownerName: me.name,
                 title,
                 sub,
                 targetValue: gps,
                 expiresAt: Date.now() + (days * 86400000)
             });
-            state.activeAdIndex = 0;
             closeModal();
             syncWorldState();
-            showToast('Reklam şeridi yayına alındı.');
+            showToast(`${days} günlük reklamınız yayına alındı.`);
             renderApp();
         }
 
         function deleteAd(adId) {
             state.ads = state.ads.filter(a => a.id !== adId);
-            state.activeAdIndex = 0;
             syncWorldState();
             showToast('Reklam kaldırıldı.');
             renderApp();
         }
 
-        function shiftAd(dir) {
-            const activeAds = state.ads.filter(a => a.expiresAt > Date.now());
-            if (!activeAds.length) return;
-            state.activeAdIndex = (state.activeAdIndex + dir + activeAds.length) % activeAds.length;
-            renderApp();
-        }
-
-        /* Profil Düzenleme (Albüm + Gizli Hesap + 30 Sn Profil Müziği) */
+        /* Profil Düzenleme (Albümden Seç + Bayan/Erkek Cinsiyet + Gizli Hesap) */
         function openEditProfileModal() {
             const me = state.currentUser;
-            const pm = me.profileMusic || { videoId: '', title: '', startSec: 0 };
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
@@ -1868,11 +2108,13 @@
                     </div>
 
                     <div class="flex flex-col items-center gap-2 py-1">
-                        ${renderAvatar(me, 'w-16 h-16 text-lg')}
-                        <label class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-black text-sky-500 cursor-pointer">
-                            Telefon Albümünden Fotoğraf Seç
-                            <input type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'editAvatarUrlInp', '', '')">
-                        </label>
+                        <div id="editAvatarPrevWrap">
+                            ${renderAvatar(me, 'w-16 h-16 text-lg')}
+                        </div>
+                        <button type="button" onclick="triggerAlbumPicker('editAvatarFileInp')" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-black text-sky-500">
+                            Albümden Fotoğraf Seç
+                        </button>
+                        <input id="editAvatarFileInp" type="file" accept="image/*" style="display:none" onchange="handleAlbumFileSelect(this, 'editAvatarUrlInp', '', '')">
                     </div>
 
                     <div>
@@ -1886,18 +2128,17 @@
                     </div>
 
                     <div>
-                        <label class="text-[11px] font-bold text-zinc-500">Biyografi</label>
-                        <input id="editBioInp" type="text" maxlength="90" value="${me.bio || ''}" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                        <label class="text-[11px] font-bold text-zinc-500">Cinsiyet</label>
+                        <select id="editGenderInp" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-bold">
+                            <option value="Erkek" ${me.gender === 'Erkek' ? 'selected' : ''}>Erkek</option>
+                            <option value="Bayan" ${me.gender === 'Bayan' ? 'selected' : ''}>Bayan</option>
+                            <option value="Belirtilmedi" ${(!me.gender || me.gender === 'Belirtilmedi') ? 'selected' : ''}>Belirtilmedi</option>
+                        </select>
                     </div>
 
-                    <!-- Profil Müziği (30 Saniye) -->
-                    <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
-                        <div class="text-[11px] font-black">Profil Müziği (YouTube • 30 Saniye)</div>
-                        <input id="editProfMusicUrl" type="text" value="${pm.videoId ? 'https://youtu.be/' + pm.videoId : ''}" placeholder="YouTube Şarkı Linki..." class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
-                        <div class="grid grid-cols-2 gap-1.5">
-                            <input id="editProfMusicTitle" type="text" value="${pm.title || ''}" placeholder="Şarkı Adı" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
-                            <input id="editProfMusicSec" type="number" min="0" value="${pm.startSec || 0}" placeholder="Başlangıç (sn)" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
-                        </div>
+                    <div>
+                        <label class="text-[11px] font-bold text-zinc-500">Biyografi</label>
+                        <input id="editBioInp" type="text" maxlength="90" value="${me.bio || ''}" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     </div>
 
                     <div class="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
@@ -1916,20 +2157,18 @@
         function saveProfileChanges() {
             const me = getUser(state.currentUser.id);
             const newName = document.getElementById('editNameInp').value.trim();
-            const newUrl = normalizeImageUrl(document.getElementById('editAvatarUrlInp').value);
+            const newGender = document.getElementById('editGenderInp')?.value || 'Belirtilmedi';
+            const rawAvatar = (document.getElementById('editAvatarUrlInp').value || window._selectedAlbumDataUrl || '').trim();
+            const newUrl = normalizeImageUrl(rawAvatar);
             const newBio = document.getElementById('editBioInp').value.trim();
             const isPrivate = Boolean(document.getElementById('editPrivateChk')?.checked);
-            const pmUrl = document.getElementById('editProfMusicUrl').value.trim();
-            const pmTitle = document.getElementById('editProfMusicTitle').value.trim() || 'Profil Müziği';
-            const pmSec = Math.max(0, Number(document.getElementById('editProfMusicSec').value) || 0);
-            const pmVid = extractYoutubeId(pmUrl);
 
             if (!newName) { showToast('Ad alanı boş olamaz.'); return; }
             me.name = newName.slice(0, 20);
+            me.gender = newGender;
             me.avatarUrl = newUrl;
             me.bio = newBio;
             me.isPrivate = isPrivate;
-            me.profileMusic = pmVid ? { videoId: pmVid, title: pmTitle, startSec: pmSec } : null;
 
             closeModal();
             syncWorldState();
@@ -1969,6 +2208,15 @@
             state.dmThreads[key].push({ id: 'dm_' + Date.now(), senderId: state.currentUser.id, text, ts: Date.now() });
             inp.value = '';
             syncWorldState();
+            renderApp();
+        }
+
+        function unsendDmMessage(partnerId, msgId) {
+            const key = getDmKey(state.currentUser.id, partnerId);
+            if (!state.dmThreads[key]) return;
+            state.dmThreads[key] = state.dmThreads[key].filter(m => !(m.id === msgId && m.senderId === state.currentUser.id));
+            syncWorldState();
+            showToast('Mesaj geri alındı.');
             renderApp();
         }
 
@@ -2019,6 +2267,10 @@
                         <form onsubmit="handleAuth(event)" class="space-y-2.5 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-4 rounded-3xl">
                             <input id="regUser" type="text" maxlength="20" placeholder="Kullanıcı Adı" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
                             <input id="regNick" type="text" maxlength="20" placeholder="Görünecek Ad" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <select id="regGender" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs font-bold outline-none">
+                                <option value="Erkek">Erkek</option>
+                                <option value="Bayan">Bayan</option>
+                            </select>
                             <div class="grid grid-cols-2 gap-2">
                                 <input id="regPass" type="password" maxlength="12" placeholder="Şifre" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
                                 <input id="regCode" type="text" maxlength="4" placeholder="4 Haneli Kod" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
@@ -2035,14 +2287,12 @@
             const now = Date.now();
             const activeStories = state.stories.filter(s => s.expiresAt > now && canViewUserContent(getUser(s.userId)));
             const activeAds = state.ads.filter(a => a.expiresAt > now);
-            const currentAd = activeAds.length ? activeAds[state.activeAdIndex % activeAds.length] : null;
             const visiblePosts = state.posts.filter(p => canViewUserContent(getUser(p.userId)));
 
             return `
                 <div class="max-w-lg mx-auto pb-6">
                     <!-- 1. CANLI YAYINLAR & HİKAYELER ŞERİDİ -->
                     <div class="px-3 py-2.5 bg-white dark:bg-black border-b border-zinc-200 dark:border-zinc-800/90 flex items-center gap-3 overflow-x-auto">
-                        <!-- Hikayen / Canlı Aç -->
                         <button onclick="openNewStoryModal()" class="flex flex-col items-center gap-1 shrink-0">
                             <div class="relative">
                                 ${renderAvatar(me, 'w-14 h-14 text-sm')}
@@ -2086,34 +2336,30 @@
                         }).join('')}
                     </div>
 
-                    <!-- 2. HİKAYELERİN ALTINDA REKLAM ŞERİDİ -->
-                    <div class="px-3 py-2 bg-zinc-100/90 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800/90">
-                        ${currentAd ? `
-                            <div class="flex items-center justify-between gap-2">
-                                <div class="flex items-center gap-2 min-w-0 flex-1">
-                                    <span class="px-1.5 py-0.5 rounded bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-[9px] tracking-wider shrink-0">SPONSORLU</span>
-                                    <div class="min-w-0">
-                                        <div class="text-xs font-black truncate">${currentAd.title}</div>
-                                        <div class="text-[10.5px] text-zinc-500 dark:text-zinc-400 truncate">${currentAd.sub}</div>
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-1 shrink-0">
-                                    ${activeAds.length > 1 ? `
-                                        <button onclick="shiftAd(-1)" class="w-6 h-6 rounded-lg bg-zinc-200 dark:bg-zinc-800 text-xs font-black">‹</button>
-                                        <button onclick="shiftAd(1)" class="w-6 h-6 rounded-lg bg-zinc-200 dark:bg-zinc-800 text-xs font-black">›</button>
-                                    ` : ''}
-                                    <button onclick="showToast('GPS İşaretlendi: ${currentAd.targetValue}')" class="px-2.5 py-1 rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-[10px]">
+                    <!-- 2. HİKAYELERİN ALTINDA SÜREKLİ AKAN REKLAM ŞERİDİ -->
+                    <div class="py-2 bg-zinc-100/95 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800/90 overflow-hidden">
+                        ${activeAds.length ? (() => {
+                            const trackItems = activeAds.map(ad => `
+                                <div class="inline-flex items-center gap-2 px-3 shrink-0">
+                                    <span class="px-1.5 py-0.5 rounded bg-amber-500 text-zinc-950 font-black text-[9px] tracking-wider">REKLAM</span>
+                                    <span class="text-xs font-black">${ad.title}</span>
+                                    <span class="text-[11px] text-zinc-500 dark:text-zinc-400">• ${ad.sub}</span>
+                                    <button onclick="showToast('GPS İşaretlendi: ${ad.targetValue}')" class="px-2 py-0.5 rounded bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-[9.5px]">
                                         GPS
                                     </button>
-                                    ${(currentAd.ownerId === me.id || isFounderUser(me)) ? `
-                                        <button onclick="deleteAd('${currentAd.id}')" title="Reklamı Kaldır" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-500 font-black text-[10px]">✕</button>
-                                    ` : ''}
                                 </div>
-                            </div>
-                        ` : `
-                            <div class="flex items-center justify-between">
-                                <span class="text-[11px] text-zinc-500">Sponsorlu reklam alanı</span>
-                                <button onclick="openNewAdModal()" class="text-[11px] font-black underline">+ Reklam Ver</button>
+                            `).join('<span class="text-zinc-400 px-2">|</span>');
+                            return `
+                                <div class="ad-ticker-track items-center">
+                                    ${trackItems}
+                                    <span class="text-zinc-400 px-4">|</span>
+                                    ${trackItems}
+                                </div>
+                            `;
+                        })() : `
+                            <div class="px-3 flex items-center justify-between">
+                                <span class="text-[11px] text-zinc-500">Sponsorlu reklam akışı aktif</span>
+                                <button onclick="openNewAdModal()" class="text-[11px] font-black text-amber-500 underline">+ Reklam Ver</button>
                             </div>
                         `}
                     </div>
@@ -2144,7 +2390,6 @@
                                         ${canDelete ? `<button onclick="deletePost('${post.id}')" class="text-xs text-rose-500 font-bold px-2 py-1">Sil</button>` : ''}
                                     </div>
 
-                                    <!-- Görsel Alanı + Sağ Alt 30 Sn Müzik Ses Aç/Kapa -->
                                     <div ondblclick="toggleLike('${post.id}', true)" class="relative w-full bg-zinc-100 dark:bg-zinc-950 border-y border-zinc-200 dark:border-zinc-900 flex items-center justify-center overflow-hidden cursor-pointer">
                                         ${post.imageUrl ? `
                                             <img src="${post.imageUrl}" referrerpolicy="no-referrer" onerror="handleImgFallback(this, '${post.imageUrl.replace(/'/g, "\\'")}')" class="w-full max-h-[440px] object-cover">
@@ -2156,7 +2401,7 @@
                                         ${post.music && post.music.videoId ? `
                                             <button type="button" onclick="event.stopPropagation(); toggleClipMusic('post_${post.id}', '${post.music.videoId}', ${post.music.startSec || 0}, '${(post.music.title || '').replace(/'/g, "\\'")}')" class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/75 text-white border border-white/20 text-[10px] font-bold flex items-center gap-1.5 backdrop-blur-xs">
                                                 <span class="w-2 h-2 rounded-full ${isPlayingThis ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
-                                                <span class="max-w-[110px] truncate">${isPlayingThis ? post.music.title : 'Sesi Aç (30s)'}</span>
+                                                <span class="max-w-[110px] truncate">${isPlayingThis ? post.music.title : 'Sesi Aç (1 dk)'}</span>
                                             </button>
                                         ` : ''}
 
@@ -2167,7 +2412,6 @@
                                         </div>
                                     </div>
 
-                                    <!-- Etkileşim Çubuğu (Beğen, Yorum, DM, Hediye) -->
                                     <div class="px-3 space-y-1.5">
                                         <div class="flex items-center justify-between">
                                             <div class="flex items-center gap-4">
@@ -2207,9 +2451,18 @@
 
                                         ${comments.length ? `
                                             <div class="space-y-1 pt-0.5">
-                                                ${comments.slice(-3).map(c => {
+                                                ${comments.slice(-4).map(c => {
                                                     const cu = getUser(c.userId);
-                                                    return `<div class="text-[11.5px]"><span class="font-bold mr-1">${cu.name}</span><span class="text-zinc-600 dark:text-zinc-300">${c.text}</span></div>`;
+                                                    const canDelCmt = c.userId === me.id || post.userId === me.id || isFounderUser(me);
+                                                    return `
+                                                        <div class="text-[11.5px] flex items-center justify-between gap-2">
+                                                            <div class="min-w-0 break-words">
+                                                                <span class="font-bold mr-1">${cu.name}</span>
+                                                                <span class="text-zinc-600 dark:text-zinc-300">${c.text}</span>
+                                                            </div>
+                                                            ${canDelCmt ? `<button onclick="deleteComment('${post.id}', '${c.id}')" class="text-[10px] text-rose-500 font-bold shrink-0">Sil</button>` : ''}
+                                                        </div>
+                                                    `;
                                                 }).join('')}
                                             </div>
                                         ` : ''}
@@ -2241,6 +2494,7 @@
                     ${reelPosts.length ? reelPosts.map(r => {
                         const author = getUser(r.userId);
                         const isLiked = (r.likes || []).includes(me.id);
+                        const isPlayingThis = state.activeMusicKey === `post_${r.id}` && !state.musicMuted;
                         return `
                             <div class="snap-start relative min-h-[78vh] border-b border-zinc-900 flex flex-col justify-end p-4 bg-zinc-950">
                                 ${r.imageUrl ? `<img src="${r.imageUrl}" referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full object-cover opacity-80">` : ''}
@@ -2254,6 +2508,12 @@
                                             ${renderBadgePill(author)}
                                         </div>
                                         <p class="text-xs text-zinc-200 line-clamp-3">${r.caption || r.location || ''}</p>
+                                        ${r.music && r.music.videoId ? `
+                                            <button type="button" onclick="toggleClipMusic('post_${r.id}', '${r.music.videoId}', ${r.music.startSec || 0}, '${(r.music.title || '').replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-[10.5px] font-bold text-white">
+                                                <span class="w-2 h-2 rounded-full ${isPlayingThis ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
+                                                <span class="max-w-[140px] truncate">${isPlayingThis ? `${r.music.title} (Durdur)` : `${r.music.title} • Sesi Aç (1 dk)`}</span>
+                                            </button>
+                                        ` : ''}
                                     </div>
 
                                     <div class="flex flex-col items-center gap-4 shrink-0">
@@ -2262,6 +2522,12 @@
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/>
                                             </svg>
                                             <span class="text-[11px] font-black">${(r.likes || []).length}</span>
+                                        </button>
+                                        <button onclick="openPostCommentsModal('${r.id}')" class="flex flex-col items-center gap-1 text-white">
+                                            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 20.25c4.97 0 9-3.694 9-8.25s-4.03-8.25-9-8.25S3 7.444 3 12c0 2.104.859 4.023 2.273 5.48.432.447.74 1.04.586 1.641a4.483 4.483 0 01-.923 1.785A5.969 5.969 0 006 21c1.282 0 2.47-.402 3.445-1.087.81.22 1.668.337 2.555.337z"/>
+                                            </svg>
+                                            <span class="text-[11px] font-black">${(r.comments || []).length}</span>
                                         </button>
                                         <button onclick="openSendGiftModal('${author.id}', 'post', '${r.id}')" class="px-2.5 py-1.5 rounded-full bg-sky-500 text-white text-[10px] font-black">
                                             Hediye
@@ -2334,6 +2600,7 @@
             if (state.activeDmUserId) {
                 state.unreadDmByUser[state.activeDmUserId] = 0;
                 const partner = getUser(state.activeDmUserId);
+                const partnerOnline = isUserOnline(partner);
                 const key = getDmKey(me.id, partner.id);
                 const msgs = state.dmThreads[key] || [];
                 return `
@@ -2341,20 +2608,30 @@
                         <div class="flex items-center justify-between pb-2 border-b border-zinc-200 dark:border-zinc-800">
                             <div class="flex items-center gap-2">
                                 <button onclick="state.activeDmUserId=null; renderApp()" class="text-sm font-black px-2">←</button>
-                                ${renderAvatar(partner, 'w-8 h-8 text-xs')}
-                                <span class="text-xs font-black">${partner.name}</span>
+                                <div class="relative">
+                                    ${renderAvatar(partner, 'w-8 h-8 text-xs')}
+                                    <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-black ${partnerOnline ? 'bg-emerald-500' : 'bg-zinc-400'}"></span>
+                                </div>
+                                <div>
+                                    <div class="text-xs font-black leading-tight">${partner.name}</div>
+                                    <div class="text-[9.5px] font-bold ${partnerOnline ? 'text-emerald-500' : 'text-zinc-400'}">${partnerOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</div>
+                                </div>
                             </div>
                             <button onclick="clearDm('${partner.id}')" class="text-[11px] text-rose-500 font-bold">Temizle</button>
                         </div>
 
                         <div id="dmScrollArea" class="flex-1 overflow-y-auto space-y-2 py-2">
-                            ${msgs.length ? msgs.map(m => `
-                                <div class="flex ${m.senderId === me.id ? 'justify-end' : 'justify-start'}">
-                                    <div class="max-w-[78%] px-3.5 py-2 rounded-2xl text-xs ${m.senderId === me.id ? 'bg-sky-500 text-white font-semibold' : 'bg-zinc-200 dark:bg-zinc-800'}">
-                                        ${m.text}
+                            ${msgs.length ? msgs.map(m => {
+                                const isMine = m.senderId === me.id;
+                                return `
+                                    <div class="flex flex-col ${isMine ? 'items-end' : 'items-start'} gap-0.5">
+                                        <div class="max-w-[78%] px-3.5 py-2 rounded-2xl text-xs break-words ${isMine ? 'bg-sky-500 text-white font-semibold' : 'bg-zinc-200 dark:bg-zinc-800'}">
+                                            ${m.text}
+                                        </div>
+                                        ${isMine ? `<button onclick="unsendDmMessage('${partner.id}', '${m.id}')" class="text-[9.5px] text-zinc-400 hover:text-rose-500 px-1 font-bold">Geri Al</button>` : ''}
                                     </div>
-                                </div>
-                            `).join('') : '<div class="text-center text-xs text-zinc-500 py-10">Direkt mesaj başlatın.</div>'}
+                                `;
+                            }).join('') : '<div class="text-center text-xs text-zinc-500 py-10">Direkt mesaj başlatın.</div>'}
                         </div>
 
                         <form onsubmit="sendDm(event)" class="flex gap-2">
@@ -2370,6 +2647,7 @@
                 <div class="max-w-lg mx-auto p-3 space-y-2">
                     <h2 class="text-sm font-black pb-1">Mesajlar</h2>
                     ${others.map(u => {
+                        const online = isUserOnline(u);
                         const key = getDmKey(me.id, u.id);
                         const list = state.dmThreads[key] || [];
                         const last = list.length ? list[list.length - 1] : null;
@@ -2377,9 +2655,15 @@
                         return `
                             <div onclick="state.activeDmUserId='${u.id}'; renderApp()" class="p-2.5 rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between cursor-pointer">
                                 <div class="flex items-center gap-2.5 min-w-0">
-                                    ${renderAvatar(u, 'w-11 h-11 text-xs')}
+                                    <div class="relative shrink-0">
+                                        ${renderAvatar(u, 'w-11 h-11 text-xs')}
+                                        <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-zinc-950 ${online ? 'bg-emerald-500' : 'bg-zinc-400'}"></span>
+                                    </div>
                                     <div class="min-w-0">
-                                        <div class="text-xs font-black truncate">${u.name}</div>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="text-xs font-black truncate">${u.name}</span>
+                                            <span class="text-[9.5px] font-bold ${online ? 'text-emerald-500' : 'text-zinc-400'}">${online ? '• Çevrimiçi' : '• Çevrimdışı'}</span>
+                                        </div>
                                         <div class="text-[11px] text-zinc-500 truncate">${last ? last.text : 'Mesaj göndermek için dokun'}</div>
                                     </div>
                                 </div>
@@ -2396,6 +2680,7 @@
             const user = getUser(uid);
             const isMe = uid === state.currentUser.id;
             const canSee = canViewUserContent(user);
+            const online = isUserOnline(user);
 
             const allUserPosts = state.posts.filter(p => p.userId === uid);
             const userHighlights = state.highlights.filter(h => h.userId === uid);
@@ -2403,7 +2688,6 @@
             const following = getFollowingCount(uid);
             const isFol = (state.following[state.currentUser.id] || []).includes(uid);
             const isReq = (state.followRequests[uid] || []).includes(state.currentUser.id);
-            const isPlayingProfileSong = state.activeMusicKey === `profile_${uid}` && !state.musicMuted;
 
             let tabItems = [];
             if (state.profileSubTab === 'posts') tabItems = allUserPosts;
@@ -2419,7 +2703,6 @@
 
             return `
                 <div class="max-w-lg mx-auto pb-8">
-                    <!-- Üst Kullanıcı Adı & Gizlilik -->
                     <div class="px-3.5 pt-3 pb-1 flex items-center justify-between">
                         <div class="flex items-center gap-1.5">
                             ${!isMe ? `<button onclick="state.viewedProfileId=null; renderApp()" class="text-sm font-black pr-1">←</button>` : ''}
@@ -2435,9 +2718,11 @@
                         ${isMe ? `<button onclick="logout()" class="text-xs font-bold text-rose-500">Çıkış</button>` : ''}
                     </div>
 
-                    <!-- Profil Fotoğrafı & İstatistikler -->
                     <div class="px-3.5 py-2 flex items-center justify-between gap-4">
-                        ${renderAvatar(user, 'w-20 h-20 text-xl')}
+                        <div class="relative">
+                            ${renderAvatar(user, 'w-20 h-20 text-xl')}
+                            <span class="absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full border-2 border-white dark:border-black ${online ? 'bg-emerald-500' : 'bg-zinc-400'}"></span>
+                        </div>
                         <div class="flex-1 grid grid-cols-3 text-center">
                             <div>
                                 <div class="text-sm font-black">${allUserPosts.length}</div>
@@ -2454,24 +2739,16 @@
                         </div>
                     </div>
 
-                    <!-- Ad & Biyografi -->
                     <div class="px-3.5 space-y-1">
-                        <div class="text-xs font-black">${user.name} <span class="text-[10px] font-normal text-zinc-500">#${user.id}</span></div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-xs font-black">${user.name}</span>
+                            <span class="text-[10px] text-zinc-500">#${user.id}</span>
+                            ${user.gender && user.gender !== 'Belirtilmedi' ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 font-bold">${user.gender}</span>` : ''}
+                            <span class="text-[10px] font-bold ${online ? 'text-emerald-500' : 'text-zinc-400'}">• ${online ? 'Çevrimiçi' : 'Çevrimdışı'}</span>
+                        </div>
                         <p class="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">${user.bio || ''}</p>
-
-                        <!-- Instagram Tarzı Profil Müziği Çubuğu (30 Saniye) -->
-                        ${user.profileMusic && user.profileMusic.videoId ? `
-                            <div class="pt-1">
-                                <button onclick="toggleClipMusic('profile_${uid}', '${user.profileMusic.videoId}', ${user.profileMusic.startSec || 0}, '${(user.profileMusic.title || '').replace(/'/g, "\\'")}')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[11px] font-bold">
-                                    <span class="w-2 h-2 rounded-full ${isPlayingProfileSong ? 'bg-emerald-500 animate-ping' : 'bg-zinc-400'}"></span>
-                                    <span>${user.profileMusic.title}</span>
-                                    <span class="text-sky-500 font-black">${isPlayingProfileSong ? 'Durdur' : 'Dinle (30s)'}</span>
-                                </button>
-                            </div>
-                        ` : ''}
                     </div>
 
-                    <!-- Profili Düzenle & Profili Paylaş Butonları -->
                     <div class="px-3.5 pt-3">
                         ${isMe ? `
                             <div class="grid grid-cols-2 gap-2">
@@ -2497,7 +2774,6 @@
                         `}
                     </div>
 
-                    <!-- Öne Çıkanlar (Highlights) -->
                     ${canSee ? `
                         <div class="px-3.5 pt-4 pb-2 flex items-center gap-3 overflow-x-auto">
                             ${isMe ? `
@@ -2522,7 +2798,6 @@
                         </div>
                     ` : ''}
 
-                    <!-- Gizli Hesap Uyarısı veya Gönderi / Reels / Etiketlenenler Sekmeleri -->
                     ${!canSee ? `
                         <div class="mt-4 mx-3.5 p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 text-center space-y-1.5">
                             <div class="text-sm font-black">Bu Hesap Gizli</div>
@@ -2565,6 +2840,7 @@
             const nav = document.getElementById('bottomNav');
             const createBtn = document.getElementById('headerCreateBtn');
             const notifBtn = document.getElementById('headerNotifBtn');
+            const adBtn = document.getElementById('headerAdBtn');
             const diaBtn = document.getElementById('headerDiamondBtn');
             const diaCount = document.getElementById('headerDiamondCount');
             const reqDot = document.getElementById('reqBadgeDot');
@@ -2575,6 +2851,7 @@
                 nav.classList.add('hidden');
                 createBtn.classList.add('hidden');
                 notifBtn.classList.add('hidden');
+                adBtn.classList.add('hidden');
                 diaBtn.classList.add('hidden');
                 main.innerHTML = renderAuthScreen();
                 return;
@@ -2586,6 +2863,7 @@
             nav.classList.remove('hidden');
             createBtn.classList.remove('hidden');
             notifBtn.classList.remove('hidden');
+            adBtn.classList.remove('hidden');
             diaBtn.classList.remove('hidden');
             diaBtn.classList.add('flex');
             if (diaCount) diaCount.textContent = isFounderUser(me) ? '∞' : (me.diamonds || 0).toLocaleString('tr-TR');
@@ -2621,19 +2899,20 @@
             else if (state.activeTab === 'profile') main.innerHTML = renderProfileScreen();
         }
 
+        window.addEventListener('beforeunload', () => {
+            if (state.currentUser) updateCurrentUserPresence(false, true);
+        });
+
         /* Başlatma & Canlı Döngüler */
         loadLocal();
+        if (state.currentUser) updateCurrentUserPresence(true, false);
         initYoutubeMusicApi();
         handleRinaOAuthCallback();
         pullWorldState();
         setInterval(pullWorldState, 2000);
         setInterval(() => {
-            const activeAds = state.ads.filter(a => a.expiresAt > Date.now());
-            if (activeAds.length > 1 && state.currentUser && state.activeTab === 'feed') {
-                state.activeAdIndex = (state.activeAdIndex + 1) % activeAds.length;
-                renderApp();
-            }
-        }, 7000);
+            if (state.currentUser) updateCurrentUserPresence(true, true);
+        }, 10000);
         renderApp();
     </script>
 </body>
