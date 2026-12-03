@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LSGram • Rina Social</title>
+    <title>LSLive • Rina Social</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = { darkMode: 'class' };
@@ -60,6 +60,9 @@
         .story-bar-fill {
             animation: storyProgress 5s linear forwards;
         }
+        .story-bar-paused {
+            animation-play-state: paused !important;
+        }
         @keyframes giftToastPop {
             0% { transform: translateY(16px) scale(0.9); opacity: 0; }
             15% { transform: translateY(0) scale(1.02); opacity: 1; }
@@ -111,7 +114,7 @@
         /* Rina Gateway API v2 & iFruit Store Telefon Köprüsü */
         const RINA_GATEWAY_BASE = "https://www.rina-roleplay.com/gateway/api/v2";
         const RINA_SERVER_ID = 1;
-        const RINA_APP_SLUG = "lsgram";
+        const RINA_APP_SLUG = "lslive";
 
         function postToRinaPhone(payload) {
             try {
@@ -146,19 +149,12 @@
         <header id="topHeader" class="relative z-20 px-3 py-2 bg-white/95 dark:bg-black/95 border-b border-zinc-200 dark:border-zinc-800/90 flex items-center justify-between gap-1 shrink-0">
             <div class="flex items-center gap-1.5 shrink-0">
                 <h1 onclick="switchTab('feed')" class="font-black text-lg tracking-tight italic cursor-pointer text-zinc-900 dark:text-white">
-                    LSGram
+                    LSLive
                 </h1>
                 <span class="w-2 h-2 rounded-full bg-emerald-500" title="Canlı Senkronizasyon"></span>
             </div>
 
             <div class="flex items-center gap-1 shrink-0">
-                <!-- Sayfa Yenileme Butonu -->
-                <button onclick="manualRefreshPage()" title="Sayfayı Yenile" class="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
-                    </svg>
-                </button>
-
                 <!-- Reklam Butonu -->
                 <button id="headerAdBtn" onclick="openNewAdModal()" class="hidden px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-[11px] font-black">
                     Reklam
@@ -199,7 +195,12 @@
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0"></span>
                 <span id="miniAudioTitle" class="text-xs font-bold truncate">Müzik çalıyor (1 dk)</span>
             </div>
-            <button onclick="stopGlobalMusic()" class="text-xs font-black text-rose-500 shrink-0">Durdur</button>
+            <button onclick="toggleGlobalMute()" id="miniAudioMuteBtn" class="text-xs font-black text-sky-500 shrink-0">Sessize Al</button>
+        </div>
+
+        <!-- Pull-to-Refresh Göstergesi -->
+        <div id="pullRefreshIndicator" class="hidden py-2 text-center text-xs font-black text-sky-500 bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
+            Yenileniyor...
         </div>
 
         <!-- Ana İçerik -->
@@ -330,7 +331,7 @@
         const DEFAULT_USERS = [
             {
                 id: '10001', username: 'mystisch', name: 'mystisch', password: '566311', recoveryCode: '8502',
-                gender: 'Erkek', avatarUrl: '', bio: 'Los Santos • LSGram Kurucusu', isPrivate: false, isFounder: true,
+                gender: 'Erkek', avatarUrl: '', bio: 'Los Santos • LSLive Kurucusu', isPrivate: false, isFounder: true,
                 diamonds: 999999, cash: 999999, walletCash: 999999,
                 giftsSentTotal: 1200000, giftsReceivedTotal: 1500000,
                 equippedBadgeId: 'recv_100k',
@@ -352,10 +353,11 @@
                 userId: '10001',
                 type: 'post',
                 location: 'Vinewood Bulvarı',
+                taggedUsers: ['moulinrouge'],
                 imageUrl: '',
-                overlayText: 'LSGram Yayında!',
-                caption: 'Gönderilere ve Reels videolarına 1 dakikalık müzik ekleyebilir, resmin üzerine yazı yazabilir ve hediye gönderebilirsiniz @moulinrouge',
-                music: { videoId: 'jfKfPfyJRdk', title: 'Vinewood Chill Mix', startSec: 10 },
+                overlayText: 'LSLive Yayında!',
+                caption: 'Gönderilere ve Reels videolarına 1 dakikalık müzik ekleyebilir, resmin üzerine yazı yazabilir ve kişi etiketleyebilirsiniz @moulinrouge',
+                music: { videoId: 'jfKfPfyJRdk', startSec: 10 },
                 likes: ['10002'],
                 giftsCount: 2,
                 giftLogs: [
@@ -372,8 +374,9 @@
                 id: 'story_init_1',
                 userId: '10001',
                 imageUrl: '',
-                text: 'LSGram Hikayeler Aktif! İster sadece yazı yazarak ister albümden fotoğraf seçerek paylaş.',
+                text: 'LSLive Hikayeler Aktif! İster yazı yazarak ister PC/albümden fotoğraf seçerek paylaş.',
                 location: 'Los Santos',
+                taggedUsers: [],
                 bgClass: 'bg-gradient-to-br from-purple-700 via-fuchsia-800 to-zinc-950',
                 expiresAt: Date.now() + 86400000,
                 viewers: ['10001']
@@ -422,6 +425,10 @@
         let ytMusicPlayer = null;
         let ytMusicReady = false;
         let clipLoopTimer = null;
+        let activeYtVideoId = null;
+        let feedScrollObserver = null;
+        let storyTimerObj = { remaining: 5000, startedAt: 0, timeoutId: null, paused: false };
+        let modalTagSelection = [];
 
         function isFounderUser(u) {
             if (!u) return false;
@@ -514,14 +521,47 @@
         }
 
         async function manualRefreshPage() {
-            showToast('Sayfa yenileniyor...');
+            const ind = document.getElementById('pullRefreshIndicator');
+            if (ind) ind.classList.remove('hidden');
             lastSyncTs = 0;
             await pullWorldState();
             renderApp();
+            setTimeout(() => { if (ind) ind.classList.add('hidden'); }, 600);
+            showToast('Sayfa yenilendi.');
+        }
+
+        function initPullToRefresh() {
+            const main = document.getElementById('mainContent');
+            if (!main) return;
+            let startY = 0;
+            let pulling = false;
+
+            const onStart = (y) => {
+                if (main.scrollTop <= 0) {
+                    startY = y;
+                    pulling = true;
+                }
+            };
+            const onMove = (y) => {
+                if (!pulling) return;
+                if (y - startY > 75 && main.scrollTop <= 0) {
+                    pulling = false;
+                    manualRefreshPage();
+                }
+            };
+            const onEnd = () => { pulling = false; };
+
+            main.addEventListener('touchstart', (e) => { if (e.touches[0]) onStart(e.touches[0].clientY); }, { passive: true });
+            main.addEventListener('touchmove', (e) => { if (e.touches[0]) onMove(e.touches[0].clientY); }, { passive: true });
+            main.addEventListener('touchend', onEnd);
+
+            main.addEventListener('mousedown', (e) => onStart(e.clientY));
+            main.addEventListener('mousemove', (e) => { if (e.buttons === 1) onMove(e.clientY); });
+            main.addEventListener('mouseup', onEnd);
         }
 
         /* =========================================================================
-           2. 1 DAKİKALIK YOUTUBE MÜZİK MOTORU (GÖNDERİ & REELS İÇİN)
+           2. 1 DAKİKALIK YOUTUBE MÜZİK MOTORU (OTOMATİK ÇALMA + SESSİZE AL / AÇ)
            ========================================================================= */
         function extractYoutubeId(url) {
             if (!url) return null;
@@ -544,32 +584,69 @@
                 ytMusicPlayer = new YT.Player('ytMusicHost', {
                     height: '200',
                     width: '200',
-                    playerVars: { autoplay: 0, controls: 0, playsinline: 1 },
+                    playerVars: { autoplay: 1, controls: 0, playsinline: 1 },
                     events: {
-                        onReady: () => { ytMusicReady = true; }
+                        onReady: () => {
+                            ytMusicReady = true;
+                            setupAutoMusicObserver();
+                        }
                     }
                 });
             } catch (_) {}
         }
 
-        function toggleClipMusic(uniqueKey, videoId, startSec = 0, title = 'Müzik') {
-            if (!videoId) return;
-            if (state.activeMusicKey === uniqueKey && !state.musicMuted) {
-                stopGlobalMusic();
-                return;
-            }
+        function autoPlayPostMusic(uniqueKey, videoId, startSec = 0) {
+            if (!videoId || state.activeLiveId) return;
+            if (state.activeMusicKey === uniqueKey && activeYtVideoId === videoId) return;
+
             state.activeMusicKey = uniqueKey;
-            state.musicMuted = false;
+            activeYtVideoId = videoId;
 
             const bar = document.getElementById('miniAudioBar');
             const titleEl = document.getElementById('miniAudioTitle');
+            const muteBtn = document.getElementById('miniAudioMuteBtn');
             if (bar && titleEl) {
-                titleEl.textContent = `${title} • 1 dk çalıyor`;
+                titleEl.textContent = state.musicMuted ? 'Müzik (Sessizde • 1 dk)' : 'Müzik çalıyor (1 dk)';
                 bar.classList.remove('hidden');
             }
+            if (muteBtn) muteBtn.textContent = state.musicMuted ? 'Sesi Aç' : 'Sessize Al';
 
             playOneMinuteLoop(videoId, Number(startSec) || 0);
-            renderApp();
+            updateMusicButtonsUi();
+        }
+
+        function toggleGlobalMute() {
+            state.musicMuted = !state.musicMuted;
+            if (ytMusicReady && ytMusicPlayer) {
+                try {
+                    if (state.musicMuted) ytMusicPlayer.mute();
+                    else {
+                        ytMusicPlayer.unMute();
+                        ytMusicPlayer.setVolume(75);
+                        ytMusicPlayer.playVideo();
+                    }
+                } catch (_) {}
+            }
+            const titleEl = document.getElementById('miniAudioTitle');
+            const muteBtn = document.getElementById('miniAudioMuteBtn');
+            if (titleEl) titleEl.textContent = state.musicMuted ? 'Müzik (Sessizde • 1 dk)' : 'Müzik çalıyor (1 dk)';
+            if (muteBtn) muteBtn.textContent = state.musicMuted ? 'Sesi Aç' : 'Sessize Al';
+            updateMusicButtonsUi();
+        }
+
+        function updateMusicButtonsUi() {
+            document.querySelectorAll('[data-music-btn]').forEach(btn => {
+                const key = btn.getAttribute('data-music-btn');
+                const isActive = key === state.activeMusicKey && !state.musicMuted;
+                const dot = btn.querySelector('[data-music-dot]');
+                const lbl = btn.querySelector('[data-music-lbl]');
+                if (dot) {
+                    dot.className = `w-2 h-2 rounded-full ${isActive ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}`;
+                }
+                if (lbl) {
+                    lbl.textContent = isActive ? 'Ses Açık (1 dk)' : 'Sessiz • Sesi Aç';
+                }
+            });
         }
 
         function playOneMinuteLoop(videoId, startSec) {
@@ -581,12 +658,15 @@
                     startSeconds: startSec,
                     endSeconds: startSec + CLIP_DURATION_SEC
                 });
-                ytMusicPlayer.unMute();
-                ytMusicPlayer.setVolume(75);
+                if (state.musicMuted) ytMusicPlayer.mute();
+                else {
+                    ytMusicPlayer.unMute();
+                    ytMusicPlayer.setVolume(75);
+                }
                 ytMusicPlayer.playVideo();
 
                 clipLoopTimer = setInterval(() => {
-                    if (!state.activeMusicKey || state.musicMuted) {
+                    if (!state.activeMusicKey) {
                         clearInterval(clipLoopTimer);
                         return;
                     }
@@ -601,13 +681,67 @@
         function stopGlobalMusic() {
             clearInterval(clipLoopTimer);
             state.activeMusicKey = null;
-            state.musicMuted = true;
+            activeYtVideoId = null;
             const bar = document.getElementById('miniAudioBar');
             if (bar) bar.classList.add('hidden');
             if (ytMusicReady && ytMusicPlayer) {
                 try { ytMusicPlayer.stopVideo(); } catch (_) {}
             }
-            renderApp();
+            updateMusicButtonsUi();
+        }
+
+        function setupAutoMusicObserver() {
+            if (feedScrollObserver) feedScrollObserver.disconnect();
+            const main = document.getElementById('mainContent');
+            if (!main) return;
+
+            if (state.activeTab !== 'feed' && state.activeTab !== 'reels') {
+                stopGlobalMusic();
+                return;
+            }
+
+            const items = Array.from(main.querySelectorAll('[data-auto-music-key]'));
+            if (!items.length) {
+                stopGlobalMusic();
+                return;
+            }
+
+            feedScrollObserver = new IntersectionObserver((entries) => {
+                let bestEntry = null;
+                entries.forEach(en => {
+                    if (en.isIntersecting && en.intersectionRatio >= 0.55) {
+                        if (!bestEntry || en.intersectionRatio > bestEntry.intersectionRatio) bestEntry = en;
+                    }
+                });
+                if (bestEntry) {
+                    const el = bestEntry.target;
+                    const key = el.getAttribute('data-auto-music-key');
+                    const vid = el.getAttribute('data-video-id');
+                    const sec = Number(el.getAttribute('data-start-sec') || 0);
+                    if (vid) autoPlayPostMusic(key, vid, sec);
+                } else {
+                    const anyVisible = items.some(el => {
+                        const r = el.getBoundingClientRect();
+                        return r.top < window.innerHeight * 0.75 && r.bottom > window.innerHeight * 0.25;
+                    });
+                    if (!anyVisible) stopGlobalMusic();
+                }
+            }, { root: main, threshold: [0.25, 0.55, 0.85] });
+
+            items.forEach(el => feedScrollObserver.observe(el));
+
+            // İlk ekrandaki müzikli içeriği hemen başlat
+            const first = items[0];
+            if (first) {
+                const r = first.getBoundingClientRect();
+                if (r.top < window.innerHeight * 0.85 && r.bottom > 0) {
+                    autoPlayPostMusic(
+                        first.getAttribute('data-auto-music-key'),
+                        first.getAttribute('data-video-id'),
+                        Number(first.getAttribute('data-start-sec') || 0)
+                    );
+                }
+            }
         }
 
         /* =========================================================================
@@ -751,7 +885,7 @@
                                 if (lastMsg && lastMsg.senderId !== state.currentUser.id && state.activeDmUserId !== lastMsg.senderId) {
                                     state.unreadDmByUser[lastMsg.senderId] = (state.unreadDmByUser[lastMsg.senderId] || 0) + 1;
                                     const sender = getUser(lastMsg.senderId);
-                                    notifyRinaPhone(`LSGram • ${sender.name}`, lastMsg.text);
+                                    notifyRinaPhone(`LSLive • ${sender.name}`, lastMsg.text);
                                 }
                             }
                             state.dmThreads[k] = merged;
@@ -761,7 +895,6 @@
                         state.currentUser = state.users.find(u => u.id === state.currentUser.id) || state.currentUser;
                     }
                     saveLocal();
-                    // Kullanıcı input veya textarea içinde yazı yazıyorsa ekranı yeniden çizme (yazısı silinmez)
                     const activeEl = document.activeElement;
                     const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
                     if (!isTyping) {
@@ -1295,9 +1428,9 @@
                     </div>
 
                     <label for="liveCoverFileInp" class="block w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black text-sky-500 text-center cursor-pointer">
-                        Albümden Arka Plan Görseli Seç
+                        PC / Albümden Arka Plan Görseli Seç
                     </label>
-                    <input id="liveCoverFileInp" type="file" accept="image/*" class="sr-only" onchange="handleAlbumFileSelect(this, 'liveCoverInp', 'livePrevBox', 'livePrevImg')">
+                    <input id="liveCoverFileInp" type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'liveCoverInp', 'livePrevBox', 'livePrevImg')">
                     <input id="liveCoverInp" type="text" oninput="previewImgInput(this.value, 'livePrevBox', 'livePrevImg')" placeholder="Veya arka plan görsel URL'si..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     <div id="livePrevBox" class="hidden">
                         <img id="livePrevImg" src="" referrerpolicy="no-referrer" class="w-full max-h-36 object-cover rounded-xl">
@@ -1757,9 +1890,32 @@
             }
         }
 
-        /* Gönderi & Reels Oluşturma (Resmin Üstüne Yazı Yazma + Konum İşareti Yanında Yazı + 1 Dk Müzik) */
+        /* Kişi Etiketleme Yardımcısı (Instagram Tarzı @Kullanıcı Seçimi) */
+        function toggleTagUserInModal(username) {
+            const idx = modalTagSelection.indexOf(username);
+            if (idx === -1) modalTagSelection.push(username);
+            else modalTagSelection.splice(idx, 1);
+            renderModalTaggedUsersBox();
+        }
+
+        function renderModalTaggedUsersBox() {
+            const box = document.getElementById('modalTaggedUsersList');
+            if (!box) return;
+            const others = state.users.filter(u => u.id !== state.currentUser.id);
+            box.innerHTML = others.map(u => {
+                const selected = modalTagSelection.includes(u.username);
+                return `
+                    <button type="button" onclick="toggleTagUserInModal('${u.username}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${selected ? 'bg-sky-500 text-white border-sky-500' : 'bg-white dark:bg-zinc-900 border-zinc-300 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'}">
+                        @${u.username} ${selected ? '✓' : '+'}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        /* Gönderi & Reels Oluşturma (PC/Albüm + Resim Üstü Yazı + Konum + Kişi Etiketleme + 1 Dk Müzik Linki) */
         function openNewPostModal(postType = 'post') {
             const isReel = postType === 'reel';
+            modalTagSelection = [];
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
@@ -1767,9 +1923,9 @@
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
                     <label for="postAlbumFileInp" class="block w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black text-sky-500 text-center cursor-pointer">
-                        Albümden Fotoğraf Seç
+                        PC / Albümden Fotoğraf Seç
                     </label>
-                    <input id="postAlbumFileInp" type="file" accept="image/*" class="sr-only" onchange="handleAlbumFileSelect(this, 'postImgInput', 'postPrevBox', 'postPrevImg')">
+                    <input id="postAlbumFileInp" type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'postImgInput', 'postPrevBox', 'postPrevImg')">
                     <input id="postImgInput" type="text" oninput="previewImgInput(this.value, 'postPrevBox', 'postPrevImg')" placeholder="Veya görsel bağlantısı (URL)..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
 
                     <div id="postPrevBox" class="hidden relative rounded-xl overflow-hidden border border-zinc-300 dark:border-zinc-700">
@@ -1777,7 +1933,7 @@
                         <div id="postOverlayLivePreview" class="hidden absolute inset-x-3 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-black/65 text-white font-black text-xs text-center backdrop-blur-xs"></div>
                     </div>
 
-                    <!-- Instagram Tarzı Resmin Üstüne Yazı & Konum -->
+                    <!-- Resmin Üstüne Yazı & Konum -->
                     <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
                         <div class="text-xs font-black">Resmin Üstüne Yazı & Konum</div>
                         <input id="postOverlayTextInp" type="text" maxlength="80" oninput="const el=document.getElementById('postOverlayLivePreview'); if(el){ el.textContent=this.value.trim(); el.classList.toggle('hidden', !this.value.trim()); }" placeholder="Resmin üzerine yazılacak yazı..." class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
@@ -1790,12 +1946,17 @@
                         </div>
                     </div>
 
-                    <!-- 1 Dakikalık Müzik Ekleme -->
+                    <!-- Kişileri Etiketle -->
+                    <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1.5">
+                        <div class="text-xs font-black">Kişileri Etiketle</div>
+                        <div id="modalTaggedUsersList" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <!-- 1 Dakikalık Müzik Ekleme (Sadece Link + Başlangıç Saniyesi) -->
                     <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
-                        <div class="text-xs font-black">Müzik Ekle (YouTube • 1 Dakika)</div>
-                        <input id="postMusicUrl" type="text" placeholder="YouTube Şarkı Linki..." class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
-                        <div class="grid grid-cols-2 gap-1.5">
-                            <input id="postMusicTitle" type="text" placeholder="Şarkı Adı" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
+                        <div class="text-xs font-black">Müzik Ekle (YouTube Linki • 1 Dakika)</div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <input id="postMusicUrl" type="text" placeholder="YouTube Şarkı Linki..." class="col-span-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
                             <input id="postMusicSec" type="number" min="0" value="0" placeholder="Başlangıç (sn)" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
                         </div>
                     </div>
@@ -1804,6 +1965,7 @@
                     <button onclick="submitNewPost('${postType}')" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Paylaş</button>
                 </div>
             `);
+            renderModalTaggedUsersBox();
         }
 
         function submitNewPost(postType = 'post') {
@@ -1812,7 +1974,6 @@
             const rawImg = (document.getElementById('postImgInput').value || window._selectedAlbumDataUrl || '').trim();
             const cap = document.getElementById('postCapInput').value.trim();
             const mUrl = document.getElementById('postMusicUrl').value.trim();
-            const mTitle = document.getElementById('postMusicTitle').value.trim() || 'Gönderi Müziği';
             const mSec = Math.max(0, Number(document.getElementById('postMusicSec').value) || 0);
             const videoId = extractYoutubeId(mUrl);
 
@@ -1822,10 +1983,11 @@
                 userId: state.currentUser.id,
                 type: postType,
                 location: loc,
+                taggedUsers: [...modalTagSelection],
                 imageUrl: normalizeImageUrl(rawImg),
                 overlayText,
                 caption: cap,
-                music: videoId ? { videoId, title: mTitle, startSec: mSec } : null,
+                music: videoId ? { videoId, startSec: mSec } : null,
                 likes: [],
                 giftsCount: 0,
                 giftLogs: [],
@@ -1944,6 +2106,7 @@
 
         function openNewStoryModal() {
             state.selectedStoryBg = STORY_BG_PRESETS[0].cls;
+            modalTagSelection = [];
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
@@ -1966,6 +2129,12 @@
                         <input id="storyLocInput" type="text" placeholder="Konum yazın (İsteğe bağlı)..." class="flex-1 bg-transparent text-xs outline-none">
                     </div>
 
+                    <!-- Hikayede Kişi Etiketle -->
+                    <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1.5">
+                        <div class="text-xs font-black">Kişileri Etiketle</div>
+                        <div id="modalTaggedUsersList" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
                     <div class="flex items-center justify-between gap-1.5">
                         <span class="text-xs font-bold text-zinc-500">Arka Plan:</span>
                         <div class="flex items-center gap-1.5">
@@ -1976,9 +2145,9 @@
                     </div>
 
                     <label for="storyAlbumFileInp" class="block w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black text-sky-500 text-center cursor-pointer">
-                        İsteğe Bağlı: Albümden Fotoğraf Seç
+                        PC / Albümden Fotoğraf Seç
                     </label>
-                    <input id="storyAlbumFileInp" type="file" accept="image/*" class="sr-only" onchange="handleAlbumFileSelect(this, 'storyImgInput', 'storyPrevBox', 'storyPrevImg')">
+                    <input id="storyAlbumFileInp" type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'storyImgInput', 'storyPrevBox', 'storyPrevImg')">
                     <input id="storyImgInput" type="text" oninput="previewImgInput(this.value, 'storyPrevBox', 'storyPrevImg')" placeholder="Veya görsel bağlantısı (URL)..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     <div id="storyPrevBox" class="hidden">
                         <img id="storyPrevImg" src="" referrerpolicy="no-referrer" class="w-full max-h-36 object-cover rounded-xl">
@@ -1987,6 +2156,7 @@
                     <button onclick="submitNewStory()" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Hikayeyi Paylaş</button>
                 </div>
             `);
+            renderModalTaggedUsersBox();
         }
 
         function submitNewStory() {
@@ -2002,6 +2172,7 @@
                 imageUrl: normalizeImageUrl(rawImg),
                 text,
                 location,
+                taggedUsers: [...modalTagSelection],
                 bgClass: state.selectedStoryBg || STORY_BG_PRESETS[0].cls,
                 expiresAt: Date.now() + 86400000,
                 viewers: [state.currentUser.id]
@@ -2010,6 +2181,33 @@
             syncWorldState();
             showToast('Hikayen paylaşıldı.');
             renderApp();
+        }
+
+        function startStoryTimer(durationMs = 5000) {
+            clearTimeout(storyTimerObj.timeoutId);
+            storyTimerObj.remaining = durationMs;
+            storyTimerObj.startedAt = Date.now();
+            storyTimerObj.paused = false;
+            storyTimerObj.timeoutId = setTimeout(() => closeStoryViewer(), durationMs);
+        }
+
+        function pauseStoryTimer() {
+            if (storyTimerObj.paused) return;
+            storyTimerObj.paused = true;
+            clearTimeout(storyTimerObj.timeoutId);
+            const elapsed = Date.now() - storyTimerObj.startedAt;
+            storyTimerObj.remaining = Math.max(200, storyTimerObj.remaining - elapsed);
+            const bar = document.getElementById('storyProgressFillBar');
+            if (bar) bar.classList.add('story-bar-paused');
+        }
+
+        function resumeStoryTimer() {
+            if (!storyTimerObj.paused) return;
+            storyTimerObj.paused = false;
+            storyTimerObj.startedAt = Date.now();
+            const bar = document.getElementById('storyProgressFillBar');
+            if (bar) bar.classList.remove('story-bar-paused');
+            storyTimerObj.timeoutId = setTimeout(() => closeStoryViewer(), storyTimerObj.remaining);
         }
 
         function viewStory(storyId) {
@@ -2025,12 +2223,13 @@
             const viewer = document.getElementById('storyViewerOverlay');
             const bgTheme = !st.imageUrl ? (st.bgClass || STORY_BG_PRESETS[0].cls) : 'bg-black';
             const viewerUsers = st.viewers.map(vid => getUser(vid));
+            const taggedList = Array.isArray(st.taggedUsers) ? st.taggedUsers : [];
 
             viewer.className = `absolute inset-0 z-50 ${bgTheme} text-white flex flex-col justify-between p-4 pb-8`;
             viewer.innerHTML = `
                 <div class="space-y-3">
                     <div class="w-full h-1 bg-white/25 rounded-full overflow-hidden">
-                        <div class="h-full bg-white story-bar-fill"></div>
+                        <div id="storyProgressFillBar" class="h-full bg-white story-bar-fill"></div>
                     </div>
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2">
@@ -2041,23 +2240,28 @@
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
-                            ${canDelete ? `<button onclick="deleteStory('${st.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-black">Sil</button>` : ''}
-                            <button onclick="closeStoryViewer()" class="w-8 h-8 rounded-full bg-white/20 text-white font-black text-sm">✕</button>
+                            ${canDelete ? `<button onclick="event.stopPropagation(); deleteStory('${st.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-black">Sil</button>` : ''}
+                            <button onclick="event.stopPropagation(); closeStoryViewer()" class="w-8 h-8 rounded-full bg-white/20 text-white font-black text-sm">✕</button>
                         </div>
                     </div>
                 </div>
-                <div class="relative flex-1 flex flex-col items-center justify-center my-4 overflow-hidden px-3">
-                    ${st.imageUrl ? `<img src="${st.imageUrl}" referrerpolicy="no-referrer" class="max-h-[55vh] w-auto object-contain rounded-2xl border border-white/15">` : ''}
-                    ${st.text ? `<div class="${st.imageUrl ? 'mt-3 px-4 py-2 rounded-2xl bg-black/75 border border-white/20 text-sm' : 'text-lg leading-relaxed px-4'} font-black text-center max-w-sm break-words">${st.text}</div>` : ''}
-                    ${st.location ? `
-                        <div class="mt-2.5 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-bold text-white">
-                            <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
-                            </svg>
-                            <span>${st.location}</span>
-                        </div>
-                    ` : ''}
+                <div onmousedown="pauseStoryTimer()" onmouseup="resumeStoryTimer()" onmouseleave="resumeStoryTimer()" ontouchstart="pauseStoryTimer()" ontouchend="resumeStoryTimer()" class="relative flex-1 flex flex-col items-center justify-center my-4 overflow-hidden px-3 cursor-pointer">
+                    ${st.imageUrl ? `<img src="${st.imageUrl}" referrerpolicy="no-referrer" class="max-h-[55vh] w-auto object-contain rounded-2xl border border-white/15 pointer-events-none">` : ''}
+                    ${st.text ? `<div class="${st.imageUrl ? 'mt-3 px-4 py-2 rounded-2xl bg-black/75 border border-white/20 text-sm' : 'text-lg leading-relaxed px-4'} font-black text-center max-w-sm break-words pointer-events-none">${st.text}</div>` : ''}
+                    <div class="mt-2.5 flex items-center justify-center gap-1.5 flex-wrap">
+                        ${st.location ? `
+                            <div class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-bold text-white">
+                                <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
+                                </svg>
+                                <span>${st.location}</span>
+                            </div>
+                        ` : ''}
+                        ${taggedList.map(uname => `
+                            <span class="px-2.5 py-1 rounded-full bg-sky-500/30 border border-sky-400/50 text-xs font-black text-sky-200">@${uname}</span>
+                        `).join('')}
+                    </div>
                 </div>
                 <div class="p-2.5 rounded-2xl bg-black/55 border border-white/15 space-y-1.5">
                     <div class="text-[11px] font-black text-zinc-300">Görüntüleyenler (${viewerUsers.length})</div>
@@ -2071,12 +2275,11 @@
                     </div>
                 </div>
             `;
-            clearTimeout(window._storyAutoClose);
-            window._storyAutoClose = setTimeout(() => closeStoryViewer(), 5000);
+            startStoryTimer(5000);
         }
 
         function closeStoryViewer() {
-            clearTimeout(window._storyAutoClose);
+            clearTimeout(storyTimerObj.timeoutId);
             const viewer = document.getElementById('storyViewerOverlay');
             if (viewer) viewer.classList.add('hidden');
             renderApp();
@@ -2198,9 +2401,9 @@
                             ${renderAvatar(me, 'w-16 h-16 text-lg')}
                         </div>
                         <label for="editAvatarFileInp" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-black text-sky-500 cursor-pointer">
-                            Albümden Fotoğraf Seç
+                            PC / Albümden Fotoğraf Seç
                         </label>
-                        <input id="editAvatarFileInp" type="file" accept="image/*" class="sr-only" onchange="handleAlbumFileSelect(this, 'editAvatarUrlInp', '', '')">
+                        <input id="editAvatarFileInp" type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'editAvatarUrlInp', '', '')">
                     </div>
 
                     <div>
@@ -2364,7 +2567,7 @@
             return `
                 <div class="p-5 flex flex-col justify-center min-h-full max-w-md mx-auto space-y-4">
                     <div class="text-center space-y-1">
-                        <h2 class="text-3xl font-black italic tracking-tight">LSGram</h2>
+                        <h2 class="text-3xl font-black italic tracking-tight">LSLive</h2>
                         <p class="text-xs text-zinc-500 dark:text-zinc-400">Los Santos Fotoğraf, Hikaye & Canlı Yayın Ağı</p>
                     </div>
 
@@ -2532,7 +2735,7 @@
                                         ${canDelete ? `<button onclick="deletePost('${post.id}')" class="text-xs text-rose-500 font-bold px-2 py-1">Sil</button>` : ''}
                                     </div>
 
-                                    <div ondblclick="toggleLike('${post.id}', true)" class="relative w-full bg-zinc-100 dark:bg-zinc-950 border-y border-zinc-200 dark:border-zinc-900 flex items-center justify-center overflow-hidden cursor-pointer">
+                                    <div ondblclick="toggleLike('${post.id}', true)" ${post.music && post.music.videoId ? `data-auto-music-key="post_${post.id}" data-video-id="${post.music.videoId}" data-start-sec="${post.music.startSec || 0}"` : ''} class="relative w-full bg-zinc-100 dark:bg-zinc-950 border-y border-zinc-200 dark:border-zinc-900 flex items-center justify-center overflow-hidden cursor-pointer">
                                         ${post.imageUrl ? `
                                             <img src="${post.imageUrl}" referrerpolicy="no-referrer" onerror="handleImgFallback(this, '${post.imageUrl.replace(/'/g, "\\'")}')" class="w-full max-h-[440px] object-cover">
                                             <div style="display:none" class="py-16 px-4 text-center text-sm font-bold text-zinc-400">${post.caption}</div>
@@ -2549,10 +2752,21 @@
                                             </div>
                                         ` : ''}
 
+                                        <!-- Etiketlenen Kişiler Rozeti -->
+                                        ${Array.isArray(post.taggedUsers) && post.taggedUsers.length ? `
+                                            <div class="absolute bottom-2.5 left-2.5 flex items-center gap-1 flex-wrap max-w-[60%]">
+                                                ${post.taggedUsers.map(uname => `
+                                                    <span onclick="event.stopPropagation(); const tu=state.users.find(x=>x.username.toLowerCase()==='${uname.toLowerCase()}'); if(tu){state.viewedProfileId=tu.id; renderApp();}" class="px-2 py-0.5 rounded-full bg-black/75 text-white border border-white/20 text-[10px] font-bold">
+                                                        @${uname}
+                                                    </span>
+                                                `).join('')}
+                                            </div>
+                                        ` : ''}
+
                                         ${post.music && post.music.videoId ? `
-                                            <button type="button" onclick="event.stopPropagation(); toggleClipMusic('post_${post.id}', '${post.music.videoId}', ${post.music.startSec || 0}, '${(post.music.title || '').replace(/'/g, "\\'")}')" class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/75 text-white border border-white/20 text-[10.5px] font-bold flex items-center gap-1.5 backdrop-blur-xs">
-                                                <span class="w-2 h-2 rounded-full ${isPlayingThis ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
-                                                <span class="max-w-[115px] truncate">${isPlayingThis ? post.music.title : 'Sesi Aç (1 dk)'}</span>
+                                            <button type="button" data-music-btn="post_${post.id}" onclick="event.stopPropagation(); toggleGlobalMute()" class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/75 text-white border border-white/20 text-[10.5px] font-bold flex items-center gap-1.5 backdrop-blur-xs">
+                                                <span data-music-dot class="w-2 h-2 rounded-full ${isPlayingThis ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
+                                                <span data-music-lbl>${isPlayingThis ? 'Ses Açık (1 dk)' : 'Sessiz • Sesi Aç'}</span>
                                             </button>
                                         ` : ''}
 
@@ -2656,7 +2870,7 @@
                         const isLiked = (r.likes || []).includes(me.id);
                         const isPlayingThis = state.activeMusicKey === `post_${r.id}` && !state.musicMuted;
                         return `
-                            <div class="snap-start relative min-h-[75vh] border-b border-zinc-900 flex flex-col justify-end p-4 pb-6 bg-zinc-950">
+                            <div ${r.music && r.music.videoId ? `data-auto-music-key="post_${r.id}" data-video-id="${r.music.videoId}" data-start-sec="${r.music.startSec || 0}"` : ''} class="snap-start relative min-h-[75vh] border-b border-zinc-900 flex flex-col justify-end p-4 pb-6 bg-zinc-950">
                                 ${r.imageUrl ? `<img src="${r.imageUrl}" referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full object-cover opacity-80">` : ''}
                                 <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
 
@@ -2685,10 +2899,19 @@
                                             </div>
                                         ` : ''}
                                         <p class="text-xs text-zinc-200 line-clamp-3">${r.caption || ''}</p>
+                                        ${Array.isArray(r.taggedUsers) && r.taggedUsers.length ? `
+                                            <div class="flex items-center gap-1 flex-wrap">
+                                                ${r.taggedUsers.map(uname => `
+                                                    <span onclick="const tu=state.users.find(x=>x.username.toLowerCase()==='${uname.toLowerCase()}'); if(tu){state.viewedProfileId=tu.id; renderApp();}" class="px-2 py-0.5 rounded-full bg-white/15 text-sky-300 text-[10.5px] font-bold cursor-pointer">
+                                                        @${uname}
+                                                    </span>
+                                                `).join('')}
+                                            </div>
+                                        ` : ''}
                                         ${r.music && r.music.videoId ? `
-                                            <button type="button" onclick="toggleClipMusic('post_${r.id}', '${r.music.videoId}', ${r.music.startSec || 0}, '${(r.music.title || '').replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-bold text-white">
-                                                <span class="w-2 h-2 rounded-full ${isPlayingThis ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
-                                                <span class="max-w-[150px] truncate">${isPlayingThis ? `${r.music.title} (Durdur)` : `${r.music.title} • Sesi Aç (1 dk)`}</span>
+                                            <button type="button" data-music-btn="post_${r.id}" onclick="toggleGlobalMute()" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-bold text-white">
+                                                <span data-music-dot class="w-2 h-2 rounded-full ${isPlayingThis ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
+                                                <span data-music-lbl>${isPlayingThis ? 'Ses Açık (1 dk)' : 'Sessiz • Sesi Aç'}</span>
                                             </button>
                                         ` : ''}
                                     </div>
@@ -2879,7 +3102,9 @@
                 const tagNameStr = `@${user.name.toLowerCase()}`;
                 tabItems = state.posts.filter(p => {
                     const cap = (p.caption || '').toLowerCase();
-                    return (cap.includes(tagStr) || cap.includes(tagNameStr)) && canViewUserContent(getUser(p.userId));
+                    const taggedArr = Array.isArray(p.taggedUsers) ? p.taggedUsers.map(x => x.toLowerCase()) : [];
+                    const isTagged = cap.includes(tagStr) || cap.includes(tagNameStr) || taggedArr.includes(user.username.toLowerCase());
+                    return isTagged && canViewUserContent(getUser(p.userId));
                 });
             }
 
@@ -3042,19 +3267,33 @@
             if (state.activeLiveId) renderLiveRoomOverlay();
 
             if (state.viewedProfileId) {
+                stopGlobalMusic();
                 main.innerHTML = renderProfileScreen(state.viewedProfileId);
                 return;
             }
 
-            if (state.activeTab === 'feed') main.innerHTML = renderFeedScreen();
-            else if (state.activeTab === 'explore') main.innerHTML = renderExploreScreen();
-            else if (state.activeTab === 'reels') main.innerHTML = renderReelsScreen();
+            if (state.activeTab === 'feed') {
+                main.innerHTML = renderFeedScreen();
+                setTimeout(setupAutoMusicObserver, 60);
+            }
+            else if (state.activeTab === 'explore') {
+                stopGlobalMusic();
+                main.innerHTML = renderExploreScreen();
+            }
+            else if (state.activeTab === 'reels') {
+                main.innerHTML = renderReelsScreen();
+                setTimeout(setupAutoMusicObserver, 60);
+            }
             else if (state.activeTab === 'dm') {
+                stopGlobalMusic();
                 main.innerHTML = renderDmScreen();
                 const sc = document.getElementById('dmScrollArea');
                 if (sc) sc.scrollTop = sc.scrollHeight;
             }
-            else if (state.activeTab === 'profile') main.innerHTML = renderProfileScreen();
+            else if (state.activeTab === 'profile') {
+                stopGlobalMusic();
+                main.innerHTML = renderProfileScreen();
+            }
         }
 
         window.addEventListener('beforeunload', () => {
@@ -3063,6 +3302,7 @@
 
         /* Başlatma & Canlı Döngüler */
         loadLocal();
+        initPullToRefresh();
         if (state.currentUser) updateCurrentUserPresence(true, false);
         initYoutubeMusicApi();
         handleRinaOAuthCallback();
