@@ -143,22 +143,29 @@
     <div id="appShell" class="relative w-full h-screen flex flex-col bg-white dark:bg-black overflow-hidden">
         
         <!-- Üst Bar -->
-        <header id="topHeader" class="relative z-20 px-3.5 py-2.5 bg-white/95 dark:bg-black/95 border-b border-zinc-200 dark:border-zinc-800/90 flex items-center justify-between gap-1.5 shrink-0">
+        <header id="topHeader" class="relative z-20 px-3 py-2 bg-white/95 dark:bg-black/95 border-b border-zinc-200 dark:border-zinc-800/90 flex items-center justify-between gap-1 shrink-0">
             <div class="flex items-center gap-1.5 shrink-0">
-                <h1 onclick="switchTab('feed')" class="font-black text-xl tracking-tight italic cursor-pointer text-zinc-900 dark:text-white">
+                <h1 onclick="switchTab('feed')" class="font-black text-lg tracking-tight italic cursor-pointer text-zinc-900 dark:text-white">
                     LSGram
                 </h1>
                 <span class="w-2 h-2 rounded-full bg-emerald-500" title="Canlı Senkronizasyon"></span>
             </div>
 
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center gap-1 shrink-0">
+                <!-- Sayfa Yenileme Butonu -->
+                <button onclick="manualRefreshPage()" title="Sayfayı Yenile" class="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                    </svg>
+                </button>
+
                 <!-- Reklam Butonu -->
-                <button id="headerAdBtn" onclick="openNewAdModal()" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-xs font-black">
+                <button id="headerAdBtn" onclick="openNewAdModal()" class="hidden px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-[11px] font-black">
                     Reklam
                 </button>
 
                 <!-- Elmas Bakiyesi & Bakiye Yükleme -->
-                <button id="headerDiamondBtn" onclick="openDiamondStoreModal()" class="hidden px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-600 dark:text-sky-300 text-xs font-black items-center gap-1">
+                <button id="headerDiamondBtn" onclick="openDiamondStoreModal()" class="hidden px-2 py-1 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-600 dark:text-sky-300 text-[11px] font-black items-center gap-1">
                     <span id="headerDiamondCount">0</span>
                     <span>Elmas</span>
                 </button>
@@ -172,7 +179,7 @@
                 </button>
 
                 <!-- Siyah / Beyaz Tema -->
-                <button onclick="toggleTheme()" id="themeToggleBtn" class="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-800 text-xs font-bold transition">
+                <button onclick="toggleTheme()" id="themeToggleBtn" class="px-2 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-800 text-[11px] font-bold transition">
                     <span id="themeLabel">Beyaz</span>
                 </button>
 
@@ -256,9 +263,9 @@
 
     <script>
         /* =========================================================================
-           1. SABİTLER, 10 HEDİYELİK SİSTEM VE IŞIKLI ROZETLER
+           1. SABİTLER, 10 HEDİYELİK SİSTEM VE YAZISIZ IŞIKLI ROZETLER
            ========================================================================= */
-        const STORAGE_KEY = 'lsgram_complete_v6';
+        const STORAGE_KEY = 'lsgram_complete_v7';
         const THEME_KEY = 'lsgram_theme_mode';
         const FIREBASE_RTDB_URL = 'https://lslive-8fee7-default-rtdb.firebaseio.com';
         const RINA_CFG_KEY = 'lsgram_rina_cfg';
@@ -291,7 +298,7 @@
             { id: 'bg_emerald', name: 'Zümrüt', cls: 'bg-gradient-to-br from-emerald-600 via-teal-700 to-zinc-950' }
         ];
 
-        // Hediye Alan ve Hediye Atan Ayrı Işıklı Rozetler + 1.000.000 Mavi Tık
+        // Hediye Alan ve Hediye Atan Ayrı Yazısız Işıklı Rozetler + 1.000.000 Mavi Tık
         const PRESTIGE_BADGES = [
             { id: 'recv_10k', title: '10K Hediye Alan', category: 'Hediye Alan', statKey: 'giftsReceivedTotal', min: 10000, shape: 'diamond', styleClass: 'bg-amber-500/20 text-amber-400 border border-amber-400/70 badge-glow-yellow' },
             { id: 'sent_10k', title: '10K Hediye Atan', category: 'Hediye Atan', statKey: 'giftsSentTotal', min: 10000, shape: 'star', styleClass: 'bg-rose-500/20 text-rose-400 border border-rose-500/70 badge-glow-red' },
@@ -473,6 +480,7 @@
             return `<svg title="Onaylı Hesap • 1.000.000 Elmas" class="w-4 h-4 text-sky-400 inline-block shrink-0 blue-tick-glow" viewBox="0 0 24 24" fill="currentColor"><path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.998-3.818-3.998-.47 0-.92.084-1.336.25C14.818 2.415 13.51 1.5 12 1.5s-2.816.917-3.437 2.25c-.415-.165-.866-.25-1.336-.25-2.11 0-3.818 1.79-3.818 4 0 .494.083.964.237 1.4-1.272.65-2.147 2.018-2.147 3.6 0 1.495.782 2.798 1.942 3.486-.02.17-.032.34-.032.514 0 2.21 1.708 4 3.818 4 .47 0 .92-.086 1.335-.25.62 1.334 1.926 2.25 3.437 2.25 1.512 0 2.818-.916 3.437-2.25.415.163.865.248 1.336.248 2.11 0 3.818-1.79 3.818-4 0-.174-.012-.344-.033-.513 1.158-.687 1.943-1.99 1.943-3.484zm-6.616-3.334l-4.334 6.5c-.145.217-.382.334-.625.334-.143 0-.288-.04-.416-.126l-.115-.094-2.415-2.415c-.293-.293-.293-.768 0-1.06s.768-.294 1.06 0l1.77 1.767 3.825-5.74c.23-.345.696-.436 1.04-.207.346.23.44.696.21 1.04z"/></svg>`;
         }
 
+        /* Yazısız Işıklı Rozet Görünümü */
         function renderBadgePill(user) {
             if (!user) return '';
             const tickHtml = hasVerifiedBlueTick(user) ? renderBlueTickIcon() : '';
@@ -486,7 +494,7 @@
                 if (unlockedNonTick.length) activeBadge = unlockedNonTick[unlockedNonTick.length - 1];
             }
             const pillHtml = activeBadge
-                ? `<span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-black ${activeBadge.styleClass}">${renderBadgeShapeSvg(activeBadge.shape)}<span>${activeBadge.title}</span></span>`
+                ? `<span title="${activeBadge.title}" class="inline-flex items-center justify-center w-5 h-5 rounded-full ${activeBadge.styleClass}">${renderBadgeShapeSvg(activeBadge.shape)}</span>`
                 : '';
             return `${tickHtml}${pillHtml}`;
         }
@@ -502,6 +510,13 @@
             syncWorldState();
             showToast(me.equippedBadgeId ? `${b.title} rozeti takıldı.` : 'Rozet çıkarıldı.');
             openEditProfileModal();
+            renderApp();
+        }
+
+        async function manualRefreshPage() {
+            showToast('Sayfa yenileniyor...');
+            lastSyncTs = 0;
+            await pullWorldState();
             renderApp();
         }
 
@@ -614,7 +629,7 @@
         }
 
         /* =========================================================================
-           4. VERİ SAKLAMA & FIREBASE RTDB SENKRONİZASYON
+           4. VERİ SAKLAMA & FIREBASE RTDB AKILLI BİRLEŞTİRME SENKRONİZASYONU
            ========================================================================= */
         function saveLocal() {
             try {
@@ -675,7 +690,7 @@
             if (!FIREBASE_RTDB_URL) return;
             clearTimeout(fbWriteTimer);
             fbWriteTimer = setTimeout(() => {
-                fetch(`${FIREBASE_RTDB_URL}/lsgram_ig_v6.json`, {
+                fetch(`${FIREBASE_RTDB_URL}/lsgram_ig_v7.json`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -690,13 +705,13 @@
                         updatedAt: now
                     })
                 }).catch(() => {});
-            }, 120);
+            }, 60);
         }
 
         async function pullWorldState() {
             if (!FIREBASE_RTDB_URL) return;
             try {
-                const res = await fetch(`${FIREBASE_RTDB_URL}/lsgram_ig_v6.json?t=${Date.now()}`, { cache: 'no-store' });
+                const res = await fetch(`${FIREBASE_RTDB_URL}/lsgram_ig_v7.json?t=${Date.now()}`, { cache: 'no-store' });
                 if (!res.ok) return;
                 const data = await res.json();
                 if (!data) { syncWorldState(); return; }
@@ -709,34 +724,49 @@
                             return u;
                         });
                     }
-                    if (Array.isArray(data.posts)) state.posts = data.posts;
-                    if (Array.isArray(data.stories)) state.stories = data.stories;
+                    if (Array.isArray(data.posts)) {
+                        const remIds = new Set(data.posts.map(p => p.id));
+                        const unsyncedLocal = state.posts.filter(p => !remIds.has(p.id) && (Date.now() - (p.ts || 0) < 20000));
+                        state.posts = [...unsyncedLocal, ...data.posts];
+                    }
+                    if (Array.isArray(data.stories)) {
+                        const remIds = new Set(data.stories.map(s => s.id));
+                        const unsyncedStories = state.stories.filter(s => !remIds.has(s.id) && (s.expiresAt - Date.now() > 86380000));
+                        state.stories = [...unsyncedStories, ...data.stories];
+                    }
                     if (Array.isArray(data.liveRooms)) state.liveRooms = data.liveRooms;
                     if (Array.isArray(data.ads)) state.ads = data.ads;
                     if (data.following) state.following = data.following;
                     if (data.followRequests) state.followRequests = data.followRequests;
                     if (data.dmThreads) {
-                        if (state.currentUser) {
-                            Object.entries(data.dmThreads).forEach(([k, list]) => {
-                                if (!k.includes(state.currentUser.id) || !Array.isArray(list)) return;
-                                const oldLen = (state.dmThreads[k] || []).length;
-                                if (list.length > oldLen) {
-                                    const lastMsg = list[list.length - 1];
-                                    if (lastMsg && lastMsg.senderId !== state.currentUser.id && state.activeDmUserId !== lastMsg.senderId) {
-                                        state.unreadDmByUser[lastMsg.senderId] = (state.unreadDmByUser[lastMsg.senderId] || 0) + (list.length - oldLen);
-                                        const sender = getUser(lastMsg.senderId);
-                                        notifyRinaPhone(`LSGram • ${sender.name}`, lastMsg.text);
-                                    }
+                        Object.entries(data.dmThreads).forEach(([k, list]) => {
+                            if (!Array.isArray(list)) return;
+                            const localList = state.dmThreads[k] || [];
+                            const seenIds = new Set(list.map(m => m.id));
+                            const keptLocal = localList.filter(m => !seenIds.has(m.id) && (Date.now() - (m.ts || 0) < 20000));
+                            const merged = [...list, ...keptLocal].sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+                            if (state.currentUser && k.includes(state.currentUser.id) && merged.length > localList.length) {
+                                const lastMsg = merged[merged.length - 1];
+                                if (lastMsg && lastMsg.senderId !== state.currentUser.id && state.activeDmUserId !== lastMsg.senderId) {
+                                    state.unreadDmByUser[lastMsg.senderId] = (state.unreadDmByUser[lastMsg.senderId] || 0) + 1;
+                                    const sender = getUser(lastMsg.senderId);
+                                    notifyRinaPhone(`LSGram • ${sender.name}`, lastMsg.text);
                                 }
-                            });
-                        }
-                        state.dmThreads = data.dmThreads;
+                            }
+                            state.dmThreads[k] = merged;
+                        });
                     }
                     if (state.currentUser) {
                         state.currentUser = state.users.find(u => u.id === state.currentUser.id) || state.currentUser;
                     }
                     saveLocal();
-                    renderApp();
+                    // Kullanıcı input veya textarea içinde yazı yazıyorsa ekranı yeniden çizme (yazısı silinmez)
+                    const activeEl = document.activeElement;
+                    const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
+                    if (!isTyping) {
+                        renderApp();
+                    }
                 }
             } catch (_) {}
         }
@@ -892,7 +922,7 @@
         }
 
         /* =========================================================================
-           6. ALBÜMDEN GÖRSEL SEÇME (CANLI YAYIN, GÖNDERİ, HİKAYE, PROFİL)
+           6. ALBÜMDEN GÖRSEL SEÇME (TAM ERİŞİLEBİLİR INPUT & ANINDA ÖNİZLEME)
            ========================================================================= */
         window._selectedAlbumDataUrl = '';
 
@@ -1039,7 +1069,7 @@
         }
 
         /* =========================================================================
-           7. BAKİYE YÜKLEME, 10 HEDİYE SİSTEMİ & HEDİYE GÖNDERENLER LİSTESİ
+           7. BAKİYE YÜKLEME, 10 HEDİYE SİSTEMİ & HEDİYE KUTUSU LİSTESİ
            ========================================================================= */
         function openDiamondStoreModal() {
             const me = getUser(state.currentUser.id);
@@ -1086,9 +1116,9 @@
                                 const unlocked = isBadgeUnlockedForUser(me, b);
                                 return `
                                     <div class="p-2.5 rounded-xl border ${unlocked ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-zinc-200 dark:border-zinc-800 opacity-60'} flex items-center justify-between gap-2">
-                                        <div class="flex items-center gap-1.5 min-w-0">
-                                            ${b.id === 'blue_tick_1m' ? renderBlueTickIcon() : `<span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-black ${b.styleClass}">${renderBadgeShapeSvg(b.shape)}<span>${b.title}</span></span>`}
-                                            <span class="text-xs font-bold truncate">${b.id === 'blue_tick_1m' ? 'Mavi Tık (1M Alan/Atan)' : b.category}</span>
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            ${b.id === 'blue_tick_1m' ? renderBlueTickIcon() : `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ${b.styleClass}">${renderBadgeShapeSvg(b.shape)}</span>`}
+                                            <span class="text-xs font-bold truncate">${b.title}</span>
                                         </div>
                                         <span class="text-[11px] font-black ${unlocked ? 'text-emerald-500' : 'text-zinc-400'} shrink-0">${unlocked ? 'Açık' : b.min.toLocaleString('tr-TR')}</span>
                                     </div>
@@ -1198,7 +1228,6 @@
             renderApp();
         }
 
-        /* Atılan Hediyeler Listesi Modalı (Kişiler, Ne Hediye Attıkları ve Kaç Tane Attıkları) */
         function openPostGiftsListModal(postId) {
             const post = state.posts.find(p => p.id === postId);
             if (!post) return;
@@ -1206,7 +1235,7 @@
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">Atılan Hediyeler (${post.giftsCount || 0})</h3>
+                        <h3 class="text-sm font-black">Hediye Kutusu (${post.giftsCount || 0})</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
                     <div class="space-y-2 max-h-64 overflow-y-auto">
@@ -1265,10 +1294,10 @@
                         <input id="liveYtInp" type="text" placeholder="https://youtu.be/..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     </div>
 
-                    <button type="button" onclick="triggerAlbumPicker('liveCoverFileInp')" class="w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black text-sky-500">
+                    <label for="liveCoverFileInp" class="block w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black text-sky-500 text-center cursor-pointer">
                         Albümden Arka Plan Görseli Seç
-                    </button>
-                    <input id="liveCoverFileInp" type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'liveCoverInp', 'livePrevBox', 'livePrevImg')">
+                    </label>
+                    <input id="liveCoverFileInp" type="file" accept="image/*" class="sr-only" onchange="handleAlbumFileSelect(this, 'liveCoverInp', 'livePrevBox', 'livePrevImg')">
                     <input id="liveCoverInp" type="text" oninput="previewImgInput(this.value, 'livePrevBox', 'livePrevImg')" placeholder="Veya arka plan görsel URL'si..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     <div id="livePrevBox" class="hidden">
                         <img id="livePrevImg" src="" referrerpolicy="no-referrer" class="w-full max-h-36 object-cover rounded-xl">
@@ -1737,10 +1766,10 @@
                         <h3 class="text-sm font-black">${isReel ? 'Yeni Reels Oluştur' : 'Yeni Gönderi'}</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
-                    <button type="button" onclick="triggerAlbumPicker('postAlbumFileInp')" class="w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black text-sky-500">
+                    <label for="postAlbumFileInp" class="block w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black text-sky-500 text-center cursor-pointer">
                         Albümden Fotoğraf Seç
-                    </button>
-                    <input id="postAlbumFileInp" type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'postImgInput', 'postPrevBox', 'postPrevImg')">
+                    </label>
+                    <input id="postAlbumFileInp" type="file" accept="image/*" class="sr-only" onchange="handleAlbumFileSelect(this, 'postImgInput', 'postPrevBox', 'postPrevImg')">
                     <input id="postImgInput" type="text" oninput="previewImgInput(this.value, 'postPrevBox', 'postPrevImg')" placeholder="Veya görsel bağlantısı (URL)..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
 
                     <div id="postPrevBox" class="hidden relative rounded-xl overflow-hidden border border-zinc-300 dark:border-zinc-700">
@@ -1789,7 +1818,7 @@
 
             if (!rawImg && !cap && !overlayText) { showToast('Albümden fotoğraf seçin veya yazı yazın.'); return; }
             state.posts.unshift({
-                id: 'post_' + Date.now(),
+                id: 'post_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
                 userId: state.currentUser.id,
                 type: postType,
                 location: loc,
@@ -1902,7 +1931,7 @@
             `);
         }
 
-        /* Hikaye Oluşturma: Şarkı kaldırıldı, resim üstüne yazı & konum etiketi eklendi */
+        /* Hikaye Oluşturma */
         function selectStoryBgPreset(cls, btnEl) {
             state.selectedStoryBg = cls;
             document.querySelectorAll('.story-bg-swatch').forEach(el => el.classList.remove('ring-2', 'ring-sky-400'));
@@ -1946,10 +1975,10 @@
                         </div>
                     </div>
 
-                    <button type="button" onclick="triggerAlbumPicker('storyAlbumFileInp')" class="w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black text-sky-500">
+                    <label for="storyAlbumFileInp" class="block w-full py-2.5 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-dashed border-zinc-400 dark:border-zinc-700 text-xs font-black text-sky-500 text-center cursor-pointer">
                         İsteğe Bağlı: Albümden Fotoğraf Seç
-                    </button>
-                    <input id="storyAlbumFileInp" type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'storyImgInput', 'storyPrevBox', 'storyPrevImg')">
+                    </label>
+                    <input id="storyAlbumFileInp" type="file" accept="image/*" class="sr-only" onchange="handleAlbumFileSelect(this, 'storyImgInput', 'storyPrevBox', 'storyPrevImg')">
                     <input id="storyImgInput" type="text" oninput="previewImgInput(this.value, 'storyPrevBox', 'storyPrevImg')" placeholder="Veya görsel bağlantısı (URL)..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     <div id="storyPrevBox" class="hidden">
                         <img id="storyPrevImg" src="" referrerpolicy="no-referrer" class="w-full max-h-36 object-cover rounded-xl">
@@ -1966,6 +1995,7 @@
             const location = (document.getElementById('storyLocInput')?.value || '').trim();
 
             if (!rawImg && !text) { showToast('Hikayeye bir yazı yazın veya albümden fotoğraf seçin.'); return; }
+            state.stories = state.stories.filter(s => s.userId !== state.currentUser.id);
             state.stories.unshift({
                 id: 'st_' + Date.now(),
                 userId: state.currentUser.id,
@@ -1994,6 +2024,7 @@
             const canDelete = st.userId === state.currentUser.id || isFounderUser(state.currentUser);
             const viewer = document.getElementById('storyViewerOverlay');
             const bgTheme = !st.imageUrl ? (st.bgClass || STORY_BG_PRESETS[0].cls) : 'bg-black';
+            const viewerUsers = st.viewers.map(vid => getUser(vid));
 
             viewer.className = `absolute inset-0 z-50 ${bgTheme} text-white flex flex-col justify-between p-4 pb-8`;
             viewer.innerHTML = `
@@ -2006,7 +2037,7 @@
                             ${renderAvatar(author, 'w-8 h-8 text-xs')}
                             <div>
                                 <div class="text-xs font-black text-white">${author.name}</div>
-                                <div class="text-[11px] text-zinc-200">${st.viewers.length} görüntülenme</div>
+                                <div class="text-[11px] text-zinc-200">${viewerUsers.length} görüntülenme</div>
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
@@ -2016,7 +2047,7 @@
                     </div>
                 </div>
                 <div class="relative flex-1 flex flex-col items-center justify-center my-4 overflow-hidden px-3">
-                    ${st.imageUrl ? `<img src="${st.imageUrl}" referrerpolicy="no-referrer" class="max-h-[62vh] w-auto object-contain rounded-2xl border border-white/15">` : ''}
+                    ${st.imageUrl ? `<img src="${st.imageUrl}" referrerpolicy="no-referrer" class="max-h-[55vh] w-auto object-contain rounded-2xl border border-white/15">` : ''}
                     ${st.text ? `<div class="${st.imageUrl ? 'mt-3 px-4 py-2 rounded-2xl bg-black/75 border border-white/20 text-sm' : 'text-lg leading-relaxed px-4'} font-black text-center max-w-sm break-words">${st.text}</div>` : ''}
                     ${st.location ? `
                         <div class="mt-2.5 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-bold text-white">
@@ -2028,7 +2059,17 @@
                         </div>
                     ` : ''}
                 </div>
-                <div class="text-center text-xs text-white/70">Kapatmak için ✕ dokunun</div>
+                <div class="p-2.5 rounded-2xl bg-black/55 border border-white/15 space-y-1.5">
+                    <div class="text-[11px] font-black text-zinc-300">Görüntüleyenler (${viewerUsers.length})</div>
+                    <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
+                        ${viewerUsers.map(vu => `
+                            <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/10 text-xs shrink-0">
+                                ${renderAvatar(vu, 'w-5 h-5 text-[10px]')}
+                                <span class="font-bold">${vu.name}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
             `;
             clearTimeout(window._storyAutoClose);
             window._storyAutoClose = setTimeout(() => closeStoryViewer(), 5000);
@@ -2137,7 +2178,7 @@
             renderApp();
         }
 
-        /* Profil Düzenleme (Rozetler Hediye Alan / Atan Ayrı + Profil Müziği Kaldırıldı) */
+        /* Profil Düzenleme (Yazısız Işıklı Rozetler Hediye Alan / Atan Ayrı + Işıklı Mavi Tık) */
         function openEditProfileModal() {
             const me = getUser(state.currentUser.id);
             const recvBadges = PRESTIGE_BADGES.filter(b => b.category === 'Hediye Alan');
@@ -2156,10 +2197,10 @@
                         <div id="editAvatarPrevWrap">
                             ${renderAvatar(me, 'w-16 h-16 text-lg')}
                         </div>
-                        <button type="button" onclick="triggerAlbumPicker('editAvatarFileInp')" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-black text-sky-500">
+                        <label for="editAvatarFileInp" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-black text-sky-500 cursor-pointer">
                             Albümden Fotoğraf Seç
-                        </button>
-                        <input id="editAvatarFileInp" type="file" accept="image/*" class="hidden" onchange="handleAlbumFileSelect(this, 'editAvatarUrlInp', '', '')">
+                        </label>
+                        <input id="editAvatarFileInp" type="file" accept="image/*" class="sr-only" onchange="handleAlbumFileSelect(this, 'editAvatarUrlInp', '', '')">
                     </div>
 
                     <div>
@@ -2202,9 +2243,9 @@
                                     const unlocked = isBadgeUnlockedForUser(me, b);
                                     const eq = me.equippedBadgeId === b.id;
                                     return `
-                                        <button type="button" onclick="equipUserBadge('${b.id}')" class="p-2 rounded-xl border ${eq ? 'border-sky-400 bg-sky-500/10' : 'border-zinc-300 dark:border-zinc-800'} ${!unlocked ? 'opacity-50' : ''} flex flex-col items-start gap-1 text-left">
-                                            <span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-black ${b.styleClass}">${renderBadgeShapeSvg(b.shape)}<span>${b.title}</span></span>
-                                            <span class="text-[10px] font-bold text-zinc-500">${eq ? 'Takılı (Çıkar)' : (unlocked ? 'Tak' : `${b.min.toLocaleString('tr-TR')} Elmas`)}</span>
+                                        <button type="button" onclick="equipUserBadge('${b.id}')" class="p-2 rounded-xl border ${eq ? 'border-sky-400 bg-sky-500/10' : 'border-zinc-300 dark:border-zinc-800'} ${!unlocked ? 'opacity-50' : ''} flex items-center justify-between gap-2 text-left">
+                                            <span class="inline-flex items-center justify-center w-7 h-7 rounded-full ${b.styleClass}">${renderBadgeShapeSvg(b.shape)}</span>
+                                            <span class="text-[10px] font-bold text-zinc-500">${eq ? 'Takılı' : (unlocked ? 'Tak' : `${b.min.toLocaleString('tr-TR')}`)}</span>
                                         </button>
                                     `;
                                 }).join('')}
@@ -2218,9 +2259,9 @@
                                     const unlocked = isBadgeUnlockedForUser(me, b);
                                     const eq = me.equippedBadgeId === b.id;
                                     return `
-                                        <button type="button" onclick="equipUserBadge('${b.id}')" class="p-2 rounded-xl border ${eq ? 'border-sky-400 bg-sky-500/10' : 'border-zinc-300 dark:border-zinc-800'} ${!unlocked ? 'opacity-50' : ''} flex flex-col items-start gap-1 text-left">
-                                            <span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-black ${b.styleClass}">${renderBadgeShapeSvg(b.shape)}<span>${b.title}</span></span>
-                                            <span class="text-[10px] font-bold text-zinc-500">${eq ? 'Takılı (Çıkar)' : (unlocked ? 'Tak' : `${b.min.toLocaleString('tr-TR')} Elmas`)}</span>
+                                        <button type="button" onclick="equipUserBadge('${b.id}')" class="p-2 rounded-xl border ${eq ? 'border-sky-400 bg-sky-500/10' : 'border-zinc-300 dark:border-zinc-800'} ${!unlocked ? 'opacity-50' : ''} flex items-center justify-between gap-2 text-left">
+                                            <span class="inline-flex items-center justify-center w-7 h-7 rounded-full ${b.styleClass}">${renderBadgeShapeSvg(b.shape)}</span>
+                                            <span class="text-[10px] font-bold text-zinc-500">${eq ? 'Takılı' : (unlocked ? 'Tak' : `${b.min.toLocaleString('tr-TR')}`)}</span>
                                         </button>
                                     `;
                                 }).join('')}
@@ -2292,7 +2333,7 @@
             if (!text || !state.activeDmUserId) return;
             const key = getDmKey(state.currentUser.id, state.activeDmUserId);
             state.dmThreads[key] = state.dmThreads[key] || [];
-            state.dmThreads[key].push({ id: 'dm_' + Date.now(), senderId: state.currentUser.id, text, ts: Date.now() });
+            state.dmThreads[key].push({ id: 'dm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), senderId: state.currentUser.id, text, ts: Date.now() });
             inp.value = '';
             syncWorldState();
             renderApp();
@@ -2373,6 +2414,8 @@
             const me = state.currentUser;
             const now = Date.now();
             const activeStories = state.stories.filter(s => s.expiresAt > now && canViewUserContent(getUser(s.userId)));
+            const myStory = activeStories.find(s => s.userId === me.id);
+            const otherStories = activeStories.filter(s => s.userId !== me.id);
             const activeAds = state.ads.filter(a => a.expiresAt > now);
             const visiblePosts = state.posts.filter(p => canViewUserContent(getUser(p.userId)));
 
@@ -2380,13 +2423,17 @@
                 <div class="max-w-lg mx-auto pb-8">
                     <!-- 1. CANLI YAYINLAR & HİKAYELER ŞERİDİ -->
                     <div class="px-3 py-2.5 bg-white dark:bg-black border-b border-zinc-200 dark:border-zinc-800/90 flex items-center gap-3 overflow-x-auto">
-                        <button onclick="openNewStoryModal()" class="flex flex-col items-center gap-1 shrink-0">
+                        <div class="flex flex-col items-center gap-1 shrink-0">
                             <div class="relative">
-                                ${renderAvatar(me, 'w-14 h-14 text-sm')}
-                                <span class="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-sky-500 text-white border-2 border-white dark:border-black flex items-center justify-center text-xs font-black">+</span>
+                                <button type="button" onclick="${myStory ? `viewStory('${myStory.id}')` : 'openNewStoryModal()'}" class="rounded-full ${myStory ? 'ig-story-ring' : ''}">
+                                    <div class="${myStory ? 'p-0.5 rounded-full bg-white dark:bg-black' : ''}">
+                                        ${renderAvatar(me, myStory ? 'w-[52px] h-[52px] text-sm' : 'w-14 h-14 text-sm')}
+                                    </div>
+                                </button>
+                                <button type="button" onclick="openNewStoryModal()" title="Yeni Hikaye Ekle" class="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-sky-500 text-white border-2 border-white dark:border-black flex items-center justify-center text-xs font-black">+</button>
                             </div>
-                            <span class="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 max-w-[60px] truncate">Hikayen</span>
-                        </button>
+                            <span onclick="${myStory ? `viewStory('${myStory.id}')` : 'openNewStoryModal()'}" class="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400 max-w-[60px] truncate cursor-pointer">Hikayen</span>
+                        </div>
 
                         <!-- Aktif Canlı Yayın Odaları -->
                         ${state.liveRooms.map(lr => {
@@ -2406,8 +2453,8 @@
                             `;
                         }).join('')}
 
-                        <!-- Aktif 24 Saatlik Hikayeler -->
-                        ${activeStories.map(st => {
+                        <!-- Diğer Kullanıcıların Aktif 24 Saatlik Hikayeleri -->
+                        ${otherStories.map(st => {
                             const author = getUser(st.userId);
                             const seen = (st.viewers || []).includes(me.id);
                             return `
@@ -2517,7 +2564,7 @@
                                     </div>
 
                                     <div class="px-3 space-y-1.5">
-                                        <!-- Kalp, Yorum, Direkt Mesaj + Atılan Hediyeler Listesi + Hediye Gönder -->
+                                        <!-- Kalp, Yorum, Direkt Mesaj + Hediye Kutusu Rozeti + Hediye Gönder -->
                                         <div class="flex items-center justify-between gap-2">
                                             <div class="flex items-center gap-3.5">
                                                 <button onclick="toggleLike('${post.id}')" class="transition active:scale-125 ${isLiked ? 'text-rose-500' : 'text-zinc-900 dark:text-white'}">
@@ -2538,8 +2585,11 @@
                                             </div>
 
                                             <div class="flex items-center gap-1.5">
-                                                <button onclick="openPostGiftsListModal('${post.id}')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300 text-xs font-black">
-                                                    Atılanlar (${post.giftsCount || 0})
+                                                <button onclick="openPostGiftsListModal('${post.id}')" title="Hediye Kutusu" class="relative p-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-500 flex items-center justify-center">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.25v8.25a1.5 1.5 0 01-1.5 1.5H5.25a1.5 1.5 0 01-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 109.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1114.625 7.5H12m0 0V21m-8.625-9.75h18c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125h-18c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
+                                                    </svg>
+                                                    <span class="ml-1 text-[10px] font-black">${post.giftsCount || 0}</span>
                                                 </button>
                                                 <button onclick="openSendGiftModal('${author.id}', 'post', '${post.id}')" class="px-2.5 py-1 rounded-lg bg-sky-500 text-white text-xs font-black">
                                                     + Hediye
@@ -2656,8 +2706,11 @@
                                             </svg>
                                             <span class="text-xs font-black">${(r.comments || []).length}</span>
                                         </button>
-                                        <button onclick="openPostGiftsListModal('${r.id}')" class="px-2.5 py-1 rounded-full bg-amber-500 text-zinc-950 text-[11px] font-black">
-                                            Atılan (${r.giftsCount || 0})
+                                        <button onclick="openPostGiftsListModal('${r.id}')" title="Hediye Kutusu" class="p-2 rounded-full bg-amber-500 text-zinc-950 flex items-center gap-1 text-[11px] font-black">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.25v8.25a1.5 1.5 0 01-1.5 1.5H5.25a1.5 1.5 0 01-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 109.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1114.625 7.5H12m0 0V21m-8.625-9.75h18c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125h-18c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
+                                            </svg>
+                                            <span>${r.giftsCount || 0}</span>
                                         </button>
                                         <button onclick="openSendGiftModal('${author.id}', 'post', '${r.id}')" class="px-2.5 py-1 rounded-full bg-sky-500 text-white text-[11px] font-black">
                                             + Hediye
