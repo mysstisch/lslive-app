@@ -212,14 +212,6 @@
                 <button onclick="toggleTheme()" id="themeToggleBtn" class="px-2 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-zinc-300 dark:border-zinc-800 text-[11px] font-bold transition">
                     <span id="themeLabel">Beyaz</span>
                 </button>
-
-                <!-- Oluştur (+) -->
-                <button id="headerCreateBtn" onclick="openCreateChoiceModal()" class="hidden p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition" title="Oluştur">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <rect x="3" y="3" width="18" height="18" rx="5"></rect>
-                        <path stroke-linecap="round" d="M12 8v8M8 12h8"></path>
-                    </svg>
-                </button>
             </div>
         </header>
 
@@ -240,22 +232,22 @@
         <!-- Ana İçerik -->
         <main id="mainContent" class="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-white dark:bg-black pb-2"></main>
 
-        <!-- Alt Navigasyon -->
+        <!-- Alt Navigasyon (Reels butonu Keşfet/Arama ile yer değiştirdi, + butonu Reels sekmesine taşındı) -->
         <nav id="bottomNav" class="hidden relative z-20 bg-white/95 dark:bg-black/95 border-t border-zinc-200 dark:border-zinc-800/90 px-2 pt-2.5 pb-7 mb-1 grid grid-cols-5 gap-1 shrink-0">
             <button onclick="switchTab('feed')" data-tab="feed" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-900 dark:text-white">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/>
                 </svg>
             </button>
-            <button onclick="switchTab('explore')" data-tab="explore" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-400">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
-                </svg>
-            </button>
             <button onclick="switchTab('reels')" data-tab="reels" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-400">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <rect x="3" y="3" width="18" height="18" rx="4"></rect>
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 9h18M9 3l3 6M15 3l3 6M10 12.5l5 3-5 3v-6z"/>
+                </svg>
+            </button>
+            <button onclick="switchTab('explore')" data-tab="explore" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-400">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
                 </svg>
             </button>
             <button onclick="switchTab('dm')" data-tab="dm" class="nav-btn relative flex flex-col items-center justify-center py-1 text-zinc-400">
@@ -457,6 +449,7 @@
             authMode: 'login',
             activeTab: 'feed',
             profileSubTab: 'posts',
+            reelsViewerPostId: null,
             exploreQuery: '',
             viewedProfileId: null,
             activeDmUserId: null,
@@ -751,7 +744,7 @@
             state.unreadDmByUser[partnerId] = 0;
             if (state.activeDmUserId === partnerId) state.activeDmUserId = null;
             syncWorldState();
-            showToast('Mesaj kutusu komple silindi.');
+            showToast('Sohbet listeden tamamen silindi.');
             renderApp();
         }
 
@@ -767,6 +760,7 @@
             if (ind) ind.classList.remove('hidden');
             lastSyncTs = 0;
             await pullWorldState();
+            state.posts.sort((a, b) => (b.ts || 0) - (a.ts || 0));
             renderApp();
             setTimeout(() => { if (ind) ind.classList.add('hidden'); }, 600);
             showToast('Sayfa yenilendi.');
@@ -1566,6 +1560,7 @@
             state.activeTab = tab;
             state.viewedProfileId = null;
             state.activeDmUserId = null;
+            if (tab === 'reels') state.reelsViewerPostId = null;
             renderApp();
         }
 
@@ -1596,10 +1591,10 @@
                         </div>
                     </div>
 
-                    <!-- Rina Bankacılık ile Elmas Satın Alma -->
+                    <!-- Rina Bankacılık ile Elmas Satın Alma (5 Elmas = 1 Dolar) -->
                     <div class="space-y-1.5">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-black text-zinc-500">Elmas Bakiye Yükle</span>
+                            <span class="text-xs font-black text-zinc-500">Elmas Bakiye Yükle (5 Elmas = 1$)</span>
                             <button onclick="openRinaSettingsModal()" class="text-[11px] font-bold text-sky-500 underline">Rina API Ayarı</button>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
@@ -1610,25 +1605,6 @@
                                     <div class="py-1 rounded-lg bg-sky-500 text-white font-black text-xs">$${pkg.usd.toLocaleString('tr-TR')} Yükle</div>
                                 </button>
                             `).join('')}
-                        </div>
-                    </div>
-
-                    <!-- Limit Rozetleri Özeti -->
-                    <div class="space-y-1.5">
-                        <div class="text-xs font-black text-zinc-500">Işıklı Prestij Rozetleri</div>
-                        <div class="space-y-1.5">
-                            ${PRESTIGE_BADGES.map(b => {
-                                const unlocked = isBadgeUnlockedForUser(me, b);
-                                return `
-                                    <div class="p-2.5 rounded-xl border ${unlocked ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-zinc-200 dark:border-zinc-800 opacity-60'} flex items-center justify-between gap-2">
-                                        <div class="flex items-center gap-2 min-w-0">
-                                            ${b.id === 'blue_tick_1m' ? renderBlueTickIcon() : `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ${b.styleClass}">${renderBadgeShapeSvg(b.shape)}</span>`}
-                                            <span class="text-xs font-bold truncate">${b.title}</span>
-                                        </div>
-                                        <span class="text-[11px] font-black ${unlocked ? 'text-emerald-500' : 'text-zinc-400'} shrink-0">${unlocked ? 'Açık' : b.min.toLocaleString('tr-TR')}</span>
-                                    </div>
-                                `;
-                            }).join('')}
                         </div>
                     </div>
                 </div>
@@ -1979,7 +1955,46 @@
             return (state.following[userId] || []).length;
         }
 
-        /* Üst Bardaki + Butonu: Canlı Yayın kaldırıldı, Gönderi / Reels / Hikaye yer alır */
+        function openFollowListModal(userId, listType = 'followers') {
+            const targetUser = getUser(userId);
+            const isMe = userId === state.currentUser.id;
+            const ids = listType === 'followers'
+                ? Object.entries(state.following || {}).filter(([, arr]) => Array.isArray(arr) && arr.includes(userId)).map(([uid]) => uid)
+                : (state.following[userId] || []);
+
+            openModal(`
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-black">${targetUser.username} • ${listType === 'followers' ? `Takipçiler (${ids.length})` : `Takip Edilenler (${ids.length})`}</h3>
+                        <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
+                    </div>
+                    <div class="space-y-2 max-h-72 overflow-y-auto">
+                        ${ids.length ? ids.map(uid => {
+                            const u = getUser(uid);
+                            const iFollowHim = (state.following[state.currentUser.id] || []).includes(u.id);
+                            return `
+                                <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+                                    <div onclick="closeModal(); state.viewedProfileId='${u.id}'; renderApp();" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                                        ${renderAvatar(u, 'w-9 h-9 text-xs')}
+                                        <div class="flex items-center gap-1 min-w-0">
+                                            <span class="text-xs font-black truncate ${getUserNameColorClass(u)}">${u.username}</span>
+                                            ${renderBadgePill(u)}
+                                        </div>
+                                    </div>
+                                    ${u.id !== state.currentUser.id ? `
+                                        <button onclick="toggleFollow('${u.id}'); openFollowListModal('${userId}', '${listType}');" class="px-3 py-1.5 rounded-xl text-xs font-black shrink-0 ${iFollowHim ? 'bg-rose-500/15 text-rose-500' : 'bg-sky-500 text-white'}">
+                                            ${iFollowHim ? 'Takipten Çık' : 'Takip Et'}
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            `;
+                        }).join('') : `<div class="text-center text-xs text-zinc-500 py-8">${listType === 'followers' ? 'Henüz takipçi yok.' : 'Henüz kimse takip edilmiyor.'}</div>`}
+                    </div>
+                </div>
+            `);
+        }
+
+        /* Reels sekmesindeki + Butonu ile Açılan Paylaşım Menüsü */
         function openCreateChoiceModal() {
             openModal(`
                 <div class="space-y-2.5">
@@ -2518,20 +2533,14 @@
             showToast(`${days} günlük reklamınız yayına alındı.`);
             renderApp();
         }
-
-        function deleteAd(adId) {
-            state.ads = state.ads.filter(a => a.id !== adId);
-            syncWorldState();
-            showToast('Reklam kaldırıldı.');
-            renderApp();
-        }
-        /* Profil Düzenleme (Yazısız Yanıp Sönen 9 Rozet - En Fazla 3 Rozet Takılabilir) */
+        /* Profil Düzenleme (Takma ad kaldırıldı, Özel İsim Rengi buraya eklendi, Rozetler max 3 takılabilir) */
         function openEditProfileModal() {
             const me = getUser(state.currentUser.id);
             const recvBadges = PRESTIGE_BADGES.filter(b => b.category === 'Hediye Alan');
             const sentBadges = PRESTIGE_BADGES.filter(b => b.category === 'Hediye Atan');
             const maviTickBadge = PRESTIGE_BADGES.find(b => b.id === 'blue_tick_1m');
             const equippedList = getUserEquippedBadges(me).map(b => b.id);
+            const activeNameColorObj = NAME_COLOR_ITEMS.find(c => c.id === me.equippedNameColor);
 
             openModal(`
                 <div class="space-y-3">
@@ -2555,9 +2564,17 @@
                         <input id="editAvatarUrlInp" type="text" value="${me.avatarUrl || ''}" placeholder="https://..." class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     </div>
 
-                    <div>
-                        <label class="text-xs font-bold text-zinc-500">Görünecek İsim</label>
-                        <input id="editNameInp" type="text" maxlength="20" value="${me.name}" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                    <!-- Özel Parlayan İsim Rengi Satın Al / Tak -->
+                    <div class="p-3 rounded-2xl bg-gradient-to-r from-amber-500/15 via-sky-500/15 to-purple-500/15 border border-sky-500/40 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-black">Özel Parlayan İsim Rengi</div>
+                            <div class="text-[11px] font-bold truncate ${getUserNameColorClass(me) || 'text-zinc-500'}">
+                                ${activeNameColorObj ? `Takılı: ${activeNameColorObj.name}` : 'Sade Görünüm • 10.000 Elmas'}
+                            </div>
+                        </div>
+                        <button type="button" onclick="openNameColorShopModal()" class="px-3 py-1.5 rounded-xl bg-sky-500 text-white font-black text-xs shrink-0">
+                            Satın Al / Tak
+                        </button>
                     </div>
 
                     <div>
@@ -2632,15 +2649,13 @@
 
         function saveProfileChanges() {
             const me = getUser(state.currentUser.id);
-            const newName = document.getElementById('editNameInp').value.trim();
             const newGender = document.getElementById('editGenderInp')?.value || 'Belirtilmedi';
             const rawAvatar = (document.getElementById('editAvatarUrlInp').value || window._selectedAlbumDataUrl || '').trim();
             const newUrl = normalizeImageUrl(rawAvatar);
             const newBio = document.getElementById('editBioInp').value.trim();
             const isPrivate = Boolean(document.getElementById('editPrivateChk')?.checked);
 
-            if (!newName) { showToast('Ad alanı boş olamaz.'); return; }
-            me.name = newName.slice(0, 20);
+            me.name = me.username;
             me.gender = newGender;
             me.avatarUrl = newUrl;
             me.bio = newBio;
@@ -2764,7 +2779,9 @@
             const myStory = activeStories.find(s => s.userId === me.id);
             const otherStories = activeStories.filter(s => s.userId !== me.id);
             const activeAds = state.ads.filter(a => a.expiresAt > now);
-            const visiblePosts = state.posts.filter(p => canViewUserContent(getUser(p.userId)));
+            const visiblePosts = state.posts
+                .filter(p => canViewUserContent(getUser(p.userId)))
+                .sort((a, b) => (b.ts || 0) - (a.ts || 0));
 
             return `
                 <div class="max-w-lg mx-auto pb-8">
@@ -2989,16 +3006,73 @@
 
         function renderReelsScreen() {
             const me = state.currentUser;
-            const reelPosts = state.posts.filter(p => (p.type === 'reel' || p.imageUrl) && canViewUserContent(getUser(p.userId)));
+            const reelPosts = state.posts
+                .filter(p => p.type === 'reel' && canViewUserContent(getUser(p.userId)))
+                .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+            // 1. Izgara (Grid) Görünümü — Üzerine tıklanınca kaydırmalı (swipe/snap) Reels izleyici açılır
+            if (!state.reelsViewerPostId) {
+                return `
+                    <div class="max-w-lg mx-auto pb-8">
+                        <div class="sticky top-0 z-10 px-3.5 py-2.5 bg-white/95 dark:bg-black/95 border-b border-zinc-200 dark:border-zinc-800/90 flex items-center justify-between">
+                            <span class="text-sm font-black">Reels</span>
+                            <button onclick="openCreateChoiceModal()" title="Oluştur" class="p-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+                                    <path stroke-linecap="round" d="M12 8v8M8 12h8"></path>
+                                </svg>
+                            </button>
+                        </div>
+
+                        ${reelPosts.length ? `
+                            <div class="grid grid-cols-3 gap-0.5 pt-0.5">
+                                ${reelPosts.map(r => {
+                                    const author = getUser(r.userId);
+                                    return `
+                                        <div onclick="state.reelsViewerPostId='${r.id}'; renderApp()" class="relative aspect-[9/14] bg-zinc-900 overflow-hidden flex items-center justify-center cursor-pointer group">
+                                            ${r.imageUrl ? `<img src="${r.imageUrl}" referrerpolicy="no-referrer" class="w-full h-full object-cover">` : `<span class="p-2 text-xs font-bold text-white text-center line-clamp-4">${r.overlayText || r.caption || 'Reels'}</span>`}
+                                            <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20"></div>
+                                            <span class="absolute top-1.5 right-1.5 text-white drop-shadow">
+                                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                            </span>
+                                            <div class="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between text-[10px] text-white font-black">
+                                                <span class="truncate">@${author.username}</span>
+                                                <span class="shrink-0">♥ ${(r.likes || []).length}</span>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        ` : `
+                            <div class="text-center py-20 space-y-2.5 px-4">
+                                <div class="text-xs text-zinc-500">Henüz Reels paylaşılmadı.</div>
+                                <button onclick="openNewPostModal('reel')" class="px-4 py-2 rounded-xl bg-sky-500 text-white font-black text-xs">+ İlk Reels'ini Paylaş</button>
+                            </div>
+                        `}
+                    </div>
+                `;
+            }
+
+            // 2. Tam Ekran Kaydırılabilir (Snap) Reels İzleyici
+            const startIdx = Math.max(0, reelPosts.findIndex(x => x.id === state.reelsViewerPostId));
+            const orderedReels = [...reelPosts.slice(startIdx), ...reelPosts.slice(0, startIdx)];
 
             return `
                 <div class="max-w-lg mx-auto h-full overflow-y-auto snap-y snap-mandatory bg-black text-white">
-                    <div class="sticky top-0 z-10 px-4 py-2.5 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent">
-                        <span class="text-sm font-black">Reels</span>
-                        <button onclick="openNewPostModal('reel')" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-xs font-black">+ Reels Ekle</button>
+                    <div class="sticky top-0 z-10 px-4 py-2.5 flex items-center justify-between bg-gradient-to-b from-black/85 to-transparent">
+                        <button onclick="state.reelsViewerPostId=null; stopGlobalMusic(); renderApp()" class="flex items-center gap-1.5 text-sm font-black text-white">
+                            <span>←</span>
+                            <span>Reels</span>
+                        </button>
+                        <button onclick="openCreateChoiceModal()" title="Oluştur" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+                                <path stroke-linecap="round" d="M12 8v8M8 12h8"></path>
+                            </svg>
+                        </button>
                     </div>
 
-                    ${reelPosts.length ? reelPosts.map(r => {
+                    ${orderedReels.map(r => {
                         const author = getUser(r.userId);
                         const isLiked = (r.likes || []).includes(me.id);
                         const isPlayingThis = state.activeMusicKey === `post_${r.id}` && !state.musicMuted;
@@ -3083,7 +3157,7 @@
                                 </div>
                             </div>
                         `;
-                    }).join('') : '<div class="text-center text-xs text-zinc-400 py-20">Henüz Reels paylaşılmadı.</div>'}
+                    }).join('')}
                 </div>
             `;
         }
@@ -3097,7 +3171,10 @@
                 (!q || (u.username || '').toLowerCase().includes(q))
             );
             const myFollowing = state.following[state.currentUser.id] || [];
-            const publicPosts = state.posts.filter(p => !getUser(p.userId).isPrivate && !isUserBlocked(p.userId));
+            // Keşfette Reels paylaşımları ve herkese açık paylaşımlar güncel sırayla yer alır
+            const exploreItems = state.posts
+                .filter(p => !getUser(p.userId).isPrivate && !isUserBlocked(p.userId))
+                .sort((a, b) => (b.type === 'reel' ? 1 : 0) - (a.type === 'reel' ? 1 : 0) || (b.ts || 0) - (a.ts || 0));
 
             return `
                 <div class="max-w-lg mx-auto p-3 space-y-3">
@@ -3131,11 +3208,16 @@
                     </div>
 
                     <div class="space-y-2 pt-2">
-                        <div class="text-xs font-black text-zinc-500">Keşfet</div>
+                        <div class="text-xs font-black text-zinc-500">Keşfet • Reels</div>
                         <div class="grid grid-cols-3 gap-1">
-                            ${publicPosts.map(p => `
-                                <div onclick="switchTab('feed')" class="aspect-square bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center cursor-pointer">
-                                    ${p.imageUrl ? `<img src="${p.imageUrl}" referrerpolicy="no-referrer" class="w-full h-full object-cover">` : `<span class="p-2 text-[11px] font-bold text-center line-clamp-3">${p.caption}</span>`}
+                            ${exploreItems.map(p => `
+                                <div onclick="${p.type === 'reel' ? `state.activeTab='reels'; state.reelsViewerPostId='${p.id}'; renderApp()` : `switchTab('feed')`}" class="relative aspect-square bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center cursor-pointer">
+                                    ${p.imageUrl ? `<img src="${p.imageUrl}" referrerpolicy="no-referrer" class="w-full h-full object-cover">` : `<span class="p-2 text-[11px] font-bold text-center line-clamp-3">${p.overlayText || p.caption}</span>`}
+                                    ${p.type === 'reel' ? `
+                                        <span class="absolute top-1.5 right-1.5 p-1 rounded-full bg-black/60 text-white">
+                                            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                        </span>
+                                    ` : ''}
                                 </div>
                             `).join('')}
                         </div>
@@ -3156,18 +3238,23 @@
                 return `
                     <div class="max-w-lg mx-auto flex flex-col h-full p-3 gap-2">
                         <div class="flex items-center justify-between pb-2 border-b border-zinc-200 dark:border-zinc-800">
-                            <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
                                 <button onclick="state.activeDmUserId=null; renderApp()" class="text-sm font-black px-2">←</button>
-                                <div class="relative">
-                                    ${renderAvatar(partner, 'w-8 h-8 text-xs')}
-                                    <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-black ${partnerOnline ? 'bg-emerald-500' : 'bg-zinc-400'}"></span>
-                                </div>
-                                <div>
-                                    <div class="text-xs font-black leading-tight ${getUserNameColorClass(partner)}">${partner.username}</div>
-                                    <div class="text-[10.5px] font-bold ${partnerOnline ? 'text-emerald-500' : 'text-zinc-400'}">${partnerOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</div>
+                                <div onclick="state.viewedProfileId='${partner.id}'; renderApp()" class="flex items-center gap-2 cursor-pointer min-w-0">
+                                    <div class="relative shrink-0">
+                                        ${renderAvatar(partner, 'w-8 h-8 text-xs')}
+                                        <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-black ${partnerOnline ? 'bg-emerald-500' : 'bg-zinc-400'}"></span>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-xs font-black leading-tight truncate ${getUserNameColorClass(partner)}">${partner.username}</span>
+                                            ${renderBadgePill(partner)}
+                                        </div>
+                                        <div class="text-[10.5px] font-bold ${partnerOnline ? 'text-emerald-500' : 'text-zinc-400'}">${partnerOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</div>
+                                    </div>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-2 shrink-0">
                                 <button onclick="toggleBlockUser('${partner.id}')" class="text-xs font-bold ${blocked ? 'text-emerald-500' : 'text-amber-500'}">${blocked ? 'Engeli Kaldır' : 'Engelle'}</button>
                                 <button onclick="clearDm('${partner.id}')" class="text-xs text-zinc-400 font-bold">Temizle</button>
                                 <button onclick="deleteDmConversation('${partner.id}')" class="text-xs text-rose-500 font-black">Sil</button>
@@ -3202,21 +3289,29 @@
                 `;
             }
 
-            const others = state.users.filter(u => u.id !== me.id);
+            // Sadece mesajı bulunan kişiler listelenir; Sil tuşuna basınca listeden tamamen kalkar
+            const activeThreadsUsers = state.users
+                .filter(u => u.id !== me.id && (state.dmThreads[getDmKey(me.id, u.id)] || []).length > 0)
+                .sort((a, b) => {
+                    const la = state.dmThreads[getDmKey(me.id, a.id)];
+                    const lb = state.dmThreads[getDmKey(me.id, b.id)];
+                    return (lb[lb.length - 1]?.ts || 0) - (la[la.length - 1]?.ts || 0);
+                });
+
             return `
                 <div class="max-w-lg mx-auto p-3 space-y-2">
                     <h2 class="text-sm font-black pb-1">Mesajlar</h2>
-                    ${others.map(u => {
+                    ${activeThreadsUsers.length ? activeThreadsUsers.map(u => {
                         const online = isUserOnline(u);
                         const blocked = isUserBlocked(u.id);
                         const key = getDmKey(me.id, u.id);
                         const list = state.dmThreads[key] || [];
-                        const last = list.length ? list[list.length - 1] : null;
+                        const last = list[list.length - 1];
                         const unread = state.unreadDmByUser[u.id] || 0;
                         return `
                             <div class="p-2.5 rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
                                 <div onclick="state.activeDmUserId='${u.id}'; renderApp()" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
-                                    <div class="relative shrink-0">
+                                    <div onclick="event.stopPropagation(); state.viewedProfileId='${u.id}'; renderApp()" class="relative shrink-0">
                                         ${renderAvatar(u, 'w-11 h-11 text-xs')}
                                         <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-zinc-950 ${online ? 'bg-emerald-500' : 'bg-zinc-400'}"></span>
                                     </div>
@@ -3225,22 +3320,20 @@
                                             <span class="text-xs font-black truncate ${getUserNameColorClass(u)}">${u.username}</span>
                                             ${blocked ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-500 font-bold">Engelli</span>' : `<span class="text-[10.5px] font-bold ${online ? 'text-emerald-500' : 'text-zinc-400'}">${online ? '• Çevrimiçi' : '• Çevrimdışı'}</span>`}
                                         </div>
-                                        <div class="text-xs text-zinc-500 truncate">${last ? last.text : 'Mesaj göndermek için dokun'}</div>
+                                        <div class="text-xs text-zinc-500 truncate">${last ? last.text : ''}</div>
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-1.5 shrink-0">
                                     ${unread > 0 ? `<span class="w-5 h-5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">${unread}</span>` : ''}
-                                    ${list.length > 0 ? `
-                                        <button onclick="event.stopPropagation(); deleteDmConversation('${u.id}')" title="Mesajı Komple Sil" class="p-1.5 rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-500/25">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
-                                            </svg>
-                                        </button>
-                                    ` : ''}
+                                    <button onclick="event.stopPropagation(); deleteDmConversation('${u.id}')" title="Mesajı Komple Sil" class="p-1.5 rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-500/25">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
+                                        </svg>
+                                    </button>
                                 </div>
                             </div>
                         `;
-                    }).join('')}
+                    }).join('') : '<div class="text-center text-xs text-zinc-500 py-14">Aktif mesaj kutunuz boş. Keşfet veya profillerden mesaj gönderebilirsiniz.</div>'}
                 </div>
             `;
         }
@@ -3252,7 +3345,7 @@
             const canSee = canViewUserContent(user);
             const online = isUserOnline(user);
 
-            const allUserPosts = state.posts.filter(p => p.userId === uid);
+            const allUserPosts = state.posts.filter(p => p.userId === uid).sort((a, b) => (b.ts || 0) - (a.ts || 0));
             const followers = getFollowersCount(uid);
             const following = getFollowingCount(uid);
             const isFol = (state.following[state.currentUser.id] || []).includes(uid);
@@ -3269,7 +3362,7 @@
                     const taggedArr = Array.isArray(p.taggedUsers) ? p.taggedUsers.map(x => x.toLowerCase()) : [];
                     const isTagged = cap.includes(tagStr) || cap.includes(tagNameStr) || taggedArr.includes(user.username.toLowerCase());
                     return isTagged && canViewUserContent(getUser(p.userId));
-                });
+                }).sort((a, b) => (b.ts || 0) - (a.ts || 0));
             }
 
             return `
@@ -3299,11 +3392,11 @@
                                 <div class="text-sm font-black">${allUserPosts.length}</div>
                                 <div class="text-xs text-zinc-500">gönderi</div>
                             </div>
-                            <div>
+                            <div onclick="${canSee ? `openFollowListModal('${user.id}', 'followers')` : ''}" class="${canSee ? 'cursor-pointer' : ''}">
                                 <div class="text-sm font-black">${followers}</div>
                                 <div class="text-xs text-zinc-500">takipçi</div>
                             </div>
-                            <div>
+                            <div onclick="${canSee ? `openFollowListModal('${user.id}', 'following')` : ''}" class="${canSee ? 'cursor-pointer' : ''}">
                                 <div class="text-sm font-black">${following}</div>
                                 <div class="text-xs text-zinc-500">takip</div>
                             </div>
@@ -3312,26 +3405,20 @@
 
                     <div class="px-3.5 space-y-1">
                         <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="text-xs font-black ${getUserNameColorClass(user)}">${user.name}</span>
                             ${user.gender && user.gender !== 'Belirtilmedi' ? `<span class="text-[11px] px-2 py-0.2 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 font-bold">${user.gender}</span>` : ''}
-                            <span class="text-[11px] font-bold ${online ? 'text-emerald-500' : 'text-zinc-400'}">• ${online ? 'Çevrimiçi' : 'Çevrimdışı'}</span>
+                            <span class="text-[11px] font-bold ${online ? 'text-emerald-500' : 'text-zinc-400'}">${online ? 'Çevrimiçi' : 'Çevrimdışı'}</span>
                         </div>
                         <p class="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">${user.bio || ''}</p>
                     </div>
 
                     <div class="px-3.5 pt-3">
                         ${isMe ? `
-                            <div class="space-y-2">
-                                <div class="grid grid-cols-2 gap-2">
-                                    <button onclick="openEditProfileModal()" class="py-2 rounded-lg bg-zinc-200/80 hover:bg-zinc-300/80 dark:bg-zinc-900 dark:hover:bg-zinc-800 font-bold text-xs transition">
-                                        Profili düzenle
-                                    </button>
-                                    <button onclick="openShareProfileModal(getUser('${user.id}'))" class="py-2 rounded-lg bg-zinc-200/80 hover:bg-zinc-300/80 dark:bg-zinc-900 dark:hover:bg-zinc-800 font-bold text-xs transition">
-                                        Profili paylaş
-                                    </button>
-                                </div>
-                                <button onclick="openNameColorShopModal()" class="w-full py-2 rounded-lg bg-gradient-to-r from-amber-500/20 via-sky-500/20 to-purple-500/20 border border-sky-500/40 text-sky-400 font-black text-xs transition">
-                                    Özel İsim Rengi Satın Al / Tak (10.000 Elmas)
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="openEditProfileModal()" class="py-2 rounded-lg bg-zinc-200/80 hover:bg-zinc-300/80 dark:bg-zinc-900 dark:hover:bg-zinc-800 font-bold text-xs transition">
+                                    Profili düzenle
+                                </button>
+                                <button onclick="openShareProfileModal(getUser('${user.id}'))" class="py-2 rounded-lg bg-zinc-200/80 hover:bg-zinc-300/80 dark:bg-zinc-900 dark:hover:bg-zinc-800 font-bold text-xs transition">
+                                    Profili paylaş
                                 </button>
                             </div>
                         ` : `
@@ -3379,7 +3466,7 @@
 
                         <div class="grid grid-cols-3 gap-0.5 pt-0.5">
                             ${tabItems.length ? tabItems.map(p => `
-                                <div onclick="switchTab('${p.type === 'reel' ? 'reels' : 'feed'}')" class="relative aspect-square bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center cursor-pointer">
+                                <div onclick="${p.type === 'reel' ? `state.activeTab='reels'; state.reelsViewerPostId='${p.id}'; renderApp()` : `switchTab('feed')`}" class="relative aspect-square bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center cursor-pointer">
                                     ${p.imageUrl ? `<img src="${p.imageUrl}" referrerpolicy="no-referrer" class="w-full h-full object-cover">` : `<span class="p-2 text-xs font-bold text-center line-clamp-3">${p.caption}</span>`}
                                     ${p.type === 'reel' ? `<span class="absolute top-1.5 right-1.5 text-[10px] px-1.5 py-0.5 rounded bg-black/65 text-white font-black">Reels</span>` : ''}
                                 </div>
@@ -3392,7 +3479,6 @@
 
         function renderApp() {
             const nav = document.getElementById('bottomNav');
-            const createBtn = document.getElementById('headerCreateBtn');
             const notifBtn = document.getElementById('headerNotifBtn');
             const adBtn = document.getElementById('headerAdBtn');
             const diaBtn = document.getElementById('headerDiamondBtn');
@@ -3403,7 +3489,6 @@
 
             if (!state.currentUser) {
                 nav.classList.add('hidden');
-                createBtn.classList.add('hidden');
                 notifBtn.classList.add('hidden');
                 adBtn.classList.add('hidden');
                 diaBtn.classList.add('hidden');
@@ -3415,7 +3500,6 @@
             state.currentUser = me;
 
             nav.classList.remove('hidden');
-            createBtn.classList.remove('hidden');
             notifBtn.classList.remove('hidden');
             adBtn.classList.remove('hidden');
             diaBtn.classList.remove('hidden');
@@ -3451,7 +3535,8 @@
             }
             else if (state.activeTab === 'reels') {
                 main.innerHTML = renderReelsScreen();
-                setTimeout(setupAutoMusicObserver, 60);
+                if (state.reelsViewerPostId) setTimeout(setupAutoMusicObserver, 60);
+                else stopGlobalMusic();
             }
             else if (state.activeTab === 'dm') {
                 stopGlobalMusic();
