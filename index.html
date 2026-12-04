@@ -171,15 +171,6 @@
             </div>
         </header>
 
-        <!-- Aktif Müzik Çubuğu (1 Dakika Döngü) -->
-        <div id="miniAudioBar" class="hidden relative z-20 px-3.5 py-1.5 bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
-            <div class="flex items-center gap-2 min-w-0">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0"></span>
-                <span id="miniAudioTitle" class="text-xs font-bold truncate">Müzik çalıyor (1 dk)</span>
-            </div>
-            <button onclick="toggleGlobalMute()" id="miniAudioMuteBtn" class="text-xs font-black text-sky-500 shrink-0">Sessize Al</button>
-        </div>
-
         <!-- Pull-to-Refresh Göstergesi -->
         <div id="pullRefreshIndicator" class="hidden py-2 text-center text-xs font-black text-sky-500 bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
             Yenileniyor...
@@ -398,6 +389,7 @@
         let ytMusicReady = false;
         let clipLoopTimer = null;
         let activeYtVideoId = null;
+        let activeYtStartSec = 0;
         let feedScrollObserver = null;
         let storyTimerObj = { remaining: 5000, startedAt: 0, timeoutId: null, paused: false };
         let modalTagSelection = [];
@@ -545,9 +537,10 @@
             const vid = extractYoutubeId(urlInp ? urlInp.value : '');
             if (vid && ytMusicReady && ytMusicPlayer) {
                 try {
+                    state.musicMuted = false;
                     ytMusicPlayer.loadVideoById({ videoId: vid, startSeconds: startSec, endSeconds: endSec });
                     ytMusicPlayer.unMute();
-                    ytMusicPlayer.setVolume(75);
+                    ytMusicPlayer.setVolume(85);
                     ytMusicPlayer.playVideo();
                 } catch (_) {}
             }
@@ -566,54 +559,78 @@
                 ytMusicPlayer = new YT.Player('ytMusicHost', {
                     height: '200',
                     width: '200',
-                    playerVars: { autoplay: 1, controls: 0, playsinline: 1 },
+                    playerVars: {
+                        autoplay: 1,
+                        controls: 0,
+                        playsinline: 1,
+                        origin: window.location.origin
+                    },
                     events: {
                         onReady: () => {
                             ytMusicReady = true;
                             setupAutoMusicObserver();
+                        },
+                        onStateChange: (ev) => {
+                            if (window.YT && ev.data === YT.PlayerState.ENDED && state.activeMusicKey && activeYtVideoId) {
+                                try {
+                                    ytMusicPlayer.seekTo(activeYtStartSec, true);
+                                    ytMusicPlayer.playVideo();
+                                } catch (_) {}
+                            }
                         }
                     }
                 });
             } catch (_) {}
         }
 
+        function unlockAudioOnFirstGesture() {
+            if (ytMusicReady && ytMusicPlayer && state.activeMusicKey && !state.musicMuted) {
+                try {
+                    ytMusicPlayer.unMute();
+                    ytMusicPlayer.setVolume(85);
+                    ytMusicPlayer.playVideo();
+                } catch (_) {}
+            }
+        }
+        document.addEventListener('pointerdown', unlockAudioOnFirstGesture, { passive: true });
+        document.addEventListener('keydown', unlockAudioOnFirstGesture, { passive: true });
+
         function autoPlayPostMusic(uniqueKey, videoId, startSec = 0) {
             if (!videoId) return;
-            if (state.activeMusicKey === uniqueKey && activeYtVideoId === videoId) return;
+            const secNum = Math.max(0, Number(startSec) || 0);
+            if (state.activeMusicKey === uniqueKey && activeYtVideoId === videoId && activeYtStartSec === secNum) return;
 
             state.activeMusicKey = uniqueKey;
             activeYtVideoId = videoId;
+            activeYtStartSec = secNum;
 
-            const bar = document.getElementById('miniAudioBar');
-            const titleEl = document.getElementById('miniAudioTitle');
-            const muteBtn = document.getElementById('miniAudioMuteBtn');
-            const rangeText = `${formatSecondsToMmSs(startSec)} - ${formatSecondsToMmSs(Number(startSec) + CLIP_DURATION_SEC)}`;
-            if (bar && titleEl) {
-                titleEl.textContent = state.musicMuted ? `Müzik Sessizde (${rangeText})` : `Müzik Çalıyor (${rangeText})`;
-                bar.classList.remove('hidden');
-            }
-            if (muteBtn) muteBtn.textContent = state.musicMuted ? 'Sesi Aç' : 'Sessize Al';
-
-            playOneMinuteLoop(videoId, Number(startSec) || 0);
+            playOneMinuteLoop(videoId, secNum);
             updateMusicButtonsUi();
         }
 
-        function toggleGlobalMute() {
+        function handlePostAudioToggle(uniqueKey, videoId, startSec = 0) {
+            const secNum = Math.max(0, Number(startSec) || 0);
+            if (state.activeMusicKey !== uniqueKey || activeYtVideoId !== videoId) {
+                state.musicMuted = false;
+                state.activeMusicKey = uniqueKey;
+                activeYtVideoId = videoId;
+                activeYtStartSec = secNum;
+                playOneMinuteLoop(videoId, secNum);
+                updateMusicButtonsUi();
+                return;
+            }
             state.musicMuted = !state.musicMuted;
             if (ytMusicReady && ytMusicPlayer) {
                 try {
-                    if (state.musicMuted) ytMusicPlayer.mute();
-                    else {
+                    if (state.musicMuted) {
+                        ytMusicPlayer.mute();
+                    } else {
                         ytMusicPlayer.unMute();
-                        ytMusicPlayer.setVolume(75);
+                        ytMusicPlayer.setVolume(85);
                         ytMusicPlayer.playVideo();
                     }
                 } catch (_) {}
             }
-            const titleEl = document.getElementById('miniAudioTitle');
-            const muteBtn = document.getElementById('miniAudioMuteBtn');
-            if (titleEl) titleEl.textContent = state.musicMuted ? 'Müzik Sessizde (1 dk)' : 'Müzik Çalıyor (1 dk)';
-            if (muteBtn) muteBtn.textContent = state.musicMuted ? 'Sesi Aç' : 'Sessize Al';
             updateMusicButtonsUi();
         }
 
@@ -639,17 +656,25 @@
                     startSeconds: startSec,
                     endSeconds: startSec + CLIP_DURATION_SEC
                 });
-                if (state.musicMuted) ytMusicPlayer.mute();
-                else {
+                if (state.musicMuted) {
+                    ytMusicPlayer.mute();
+                } else {
                     ytMusicPlayer.unMute();
-                    ytMusicPlayer.setVolume(75);
+                    ytMusicPlayer.setVolume(85);
                 }
                 ytMusicPlayer.playVideo();
 
                 clipLoopTimer = setInterval(() => {
-                    if (!state.activeMusicKey) { clearInterval(clipLoopTimer); return; }
+                    if (!state.activeMusicKey || activeYtVideoId !== videoId) {
+                        clearInterval(clipLoopTimer);
+                        return;
+                    }
                     try {
                         ytMusicPlayer.seekTo(startSec, true);
+                        if (!state.musicMuted) {
+                            ytMusicPlayer.unMute();
+                            ytMusicPlayer.setVolume(85);
+                        }
                         ytMusicPlayer.playVideo();
                     } catch (_) {}
                 }, CLIP_DURATION_SEC * 1000);
@@ -660,8 +685,7 @@
             clearInterval(clipLoopTimer);
             state.activeMusicKey = null;
             activeYtVideoId = null;
-            const bar = document.getElementById('miniAudioBar');
-            if (bar) bar.classList.add('hidden');
+            activeYtStartSec = 0;
             if (ytMusicReady && ytMusicPlayer) {
                 try { ytMusicPlayer.stopVideo(); } catch (_) {}
             }
@@ -1556,7 +1580,7 @@
                 state.users.push(newUser);
                 state.currentUser = newUser;
                 updateCurrentUserPresence(true, true);
-                showToast(`Hesabın oluşturuldu (#${newUser.id})`);
+                showToast(`Hesabın oluşturuldu: @${newUser.username}`);
                 renderApp();
             }
         }
@@ -2332,7 +2356,7 @@
         }
 
         function openShareProfileModal(user) {
-            const profileCode = `@${user.username} • ID: #${user.id}`;
+            const profileCode = `@${user.username}`;
             openModal(`
                 <div class="space-y-3 text-center">
                     <div class="flex items-center justify-between">
@@ -2341,11 +2365,10 @@
                     </div>
                     <div class="p-4 rounded-3xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2 flex flex-col items-center">
                         ${renderAvatar(user, 'w-16 h-16 text-lg')}
-                        <div class="text-sm font-black">${user.name}</div>
-                        <div class="text-xs font-bold text-zinc-500">${profileCode}</div>
+                        <div class="text-sm font-black">${user.username}</div>
                     </div>
-                    <button onclick="navigator.clipboard?.writeText('${profileCode}'); closeModal(); showToast('Profil bilgisi kopyalandı: ${profileCode}');" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">
-                        Bağlantıyı / Kullanıcı Adını Kopyala
+                    <button onclick="navigator.clipboard?.writeText('${profileCode}'); closeModal(); showToast('Kullanıcı adı kopyalandı: ${profileCode}');" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">
+                        Kullanıcı Adını Kopyala
                     </button>
                 </div>
             `);
@@ -2569,7 +2592,7 @@
                                         ` : ''}
 
                                         ${post.music && post.music.videoId ? `
-                                            <button type="button" data-music-btn="post_${post.id}" data-music-start="${mStart}" onclick="event.stopPropagation(); toggleGlobalMute()" class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/75 text-white border border-white/20 text-[10.5px] font-bold flex items-center gap-1.5 backdrop-blur-xs">
+                                            <button type="button" data-music-btn="post_${post.id}" data-music-start="${mStart}" onclick="event.stopPropagation(); handlePostAudioToggle('post_${post.id}', '${post.music.videoId}', ${mStart})" class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/75 text-white border border-white/20 text-[10.5px] font-bold flex items-center gap-1.5 backdrop-blur-xs">
                                                 <span data-music-dot class="w-2 h-2 rounded-full ${isPlayingThis ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
                                                 <span data-music-lbl>${isPlayingThis ? `Ses Açık (${rangeStr})` : `Sessiz (${rangeStr})`}</span>
                                             </button>
@@ -2716,7 +2739,7 @@
                                             </div>
                                         ` : ''}
                                         ${r.music && r.music.videoId ? `
-                                            <button type="button" data-music-btn="post_${r.id}" data-music-start="${mStart}" onclick="toggleGlobalMute()" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-bold text-white">
+                                            <button type="button" data-music-btn="post_${r.id}" data-music-start="${mStart}" onclick="handlePostAudioToggle('post_${r.id}', '${r.music.videoId}', ${mStart})" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-bold text-white">
                                                 <span data-music-dot class="w-2 h-2 rounded-full ${isPlayingThis ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
                                                 <span data-music-lbl>${isPlayingThis ? `Ses Açık (${rangeStr})` : `Sessiz (${rangeStr})`}</span>
                                             </button>
@@ -2955,8 +2978,7 @@
 
                     <div class="px-3.5 space-y-1">
                         <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="text-xs font-black">${user.name}</span>
-                            <span class="text-[11px] text-zinc-500">#${user.id}</span>
+                            <span class="text-xs font-black">${user.username}</span>
                             ${user.gender && user.gender !== 'Belirtilmedi' ? `<span class="text-[11px] px-2 py-0.2 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 font-bold">${user.gender}</span>` : ''}
                             <span class="text-[11px] font-bold ${online ? 'text-emerald-500' : 'text-zinc-400'}">• ${online ? 'Çevrimiçi' : 'Çevrimdışı'}</span>
                         </div>
