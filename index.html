@@ -279,7 +279,7 @@
 
         let rinaCfg = {
             clientId: '',
-            redirectUri: window.location.origin + window.location.pathname,
+            redirectUri: 'https://lslive-app.vercel.app/auth/rina',
             backendProxyUrl: ''
         };
 
@@ -373,7 +373,7 @@
             selectedStoryBg: 'bg-gradient-to-br from-zinc-900 via-neutral-900 to-black',
             unreadDmByUser: {},
             activeMusicKey: null,
-            musicMuted: false,
+            musicMuted: true,
             users: [],
             posts: [],
             stories: [],
@@ -511,7 +511,7 @@
         }
 
         /* =========================================================================
-           2. 1 DAKİKALIK YOUTUBE MÜZİK MOTORU (DAKİKA:SANİYE SEÇİCİ + OTOMATİK ÇALMA)
+           2. 1 DAKİKALIK YOUTUBE MÜZİK MOTORU (HER GÖNDERİ İÇİN BAĞIMSIZ ÇALMA)
            ========================================================================= */
         function extractYoutubeId(url) {
             if (!url) return null;
@@ -537,10 +537,9 @@
             const vid = extractYoutubeId(urlInp ? urlInp.value : '');
             if (vid && ytMusicReady && ytMusicPlayer) {
                 try {
-                    state.musicMuted = false;
                     ytMusicPlayer.loadVideoById({ videoId: vid, startSeconds: startSec, endSeconds: endSec });
                     ytMusicPlayer.unMute();
-                    ytMusicPlayer.setVolume(85);
+                    ytMusicPlayer.setVolume(80);
                     ytMusicPlayer.playVideo();
                 } catch (_) {}
             }
@@ -559,19 +558,14 @@
                 ytMusicPlayer = new YT.Player('ytMusicHost', {
                     height: '200',
                     width: '200',
-                    playerVars: {
-                        autoplay: 1,
-                        controls: 0,
-                        playsinline: 1,
-                        origin: window.location.origin
-                    },
+                    playerVars: { autoplay: 0, controls: 0, playsinline: 1, origin: window.location.origin },
                     events: {
                         onReady: () => {
                             ytMusicReady = true;
                             setupAutoMusicObserver();
                         },
-                        onStateChange: (ev) => {
-                            if (window.YT && ev.data === YT.PlayerState.ENDED && state.activeMusicKey && activeYtVideoId) {
+                        onStateChange: (e) => {
+                            if (window.YT && e.data === YT.PlayerState.ENDED && state.activeMusicKey && !state.musicMuted && activeYtVideoId) {
                                 try {
                                     ytMusicPlayer.seekTo(activeYtStartSec, true);
                                     ytMusicPlayer.playVideo();
@@ -583,53 +577,45 @@
             } catch (_) {}
         }
 
-        function unlockAudioOnFirstGesture() {
-            if (ytMusicReady && ytMusicPlayer && state.activeMusicKey && !state.musicMuted) {
-                try {
-                    ytMusicPlayer.unMute();
-                    ytMusicPlayer.setVolume(85);
-                    ytMusicPlayer.playVideo();
-                } catch (_) {}
+        function handlePostAudioToggle(postId) {
+            const post = state.posts.find(p => p.id === postId);
+            if (!post || !post.music || !post.music.videoId) return;
+            const uniqueKey = `post_${post.id}`;
+            const videoId = post.music.videoId;
+            const startSec = Number(post.music.startSec || 0);
+
+            if (state.activeMusicKey === uniqueKey && !state.musicMuted) {
+                state.musicMuted = true;
+                if (ytMusicReady && ytMusicPlayer) {
+                    try { ytMusicPlayer.mute(); ytMusicPlayer.pauseVideo(); } catch (_) {}
+                }
+                clearInterval(clipLoopTimer);
+            } else {
+                state.activeMusicKey = uniqueKey;
+                activeYtVideoId = videoId;
+                activeYtStartSec = startSec;
+                state.musicMuted = false;
+                playOneMinuteLoop(videoId, startSec, true);
             }
+            updateMusicButtonsUi();
         }
-        document.addEventListener('pointerdown', unlockAudioOnFirstGesture, { passive: true });
-        document.addEventListener('keydown', unlockAudioOnFirstGesture, { passive: true });
 
         function autoPlayPostMusic(uniqueKey, videoId, startSec = 0) {
             if (!videoId) return;
-            const secNum = Math.max(0, Number(startSec) || 0);
+            const secNum = Number(startSec) || 0;
             if (state.activeMusicKey === uniqueKey && activeYtVideoId === videoId && activeYtStartSec === secNum) return;
 
             state.activeMusicKey = uniqueKey;
             activeYtVideoId = videoId;
             activeYtStartSec = secNum;
 
-            playOneMinuteLoop(videoId, secNum);
-            updateMusicButtonsUi();
-        }
-
-        function handlePostAudioToggle(uniqueKey, videoId, startSec = 0) {
-            const secNum = Math.max(0, Number(startSec) || 0);
-            if (state.activeMusicKey !== uniqueKey || activeYtVideoId !== videoId) {
-                state.musicMuted = false;
-                state.activeMusicKey = uniqueKey;
-                activeYtVideoId = videoId;
-                activeYtStartSec = secNum;
-                playOneMinuteLoop(videoId, secNum);
-                updateMusicButtonsUi();
-                return;
-            }
-            state.musicMuted = !state.musicMuted;
-            if (ytMusicReady && ytMusicPlayer) {
-                try {
-                    if (state.musicMuted) {
-                        ytMusicPlayer.mute();
-                    } else {
-                        ytMusicPlayer.unMute();
-                        ytMusicPlayer.setVolume(85);
-                        ytMusicPlayer.playVideo();
-                    }
-                } catch (_) {}
+            if (!state.musicMuted) {
+                playOneMinuteLoop(videoId, secNum, false);
+            } else {
+                clearInterval(clipLoopTimer);
+                if (ytMusicReady && ytMusicPlayer) {
+                    try { ytMusicPlayer.pauseVideo(); } catch (_) {}
+                }
             }
             updateMusicButtonsUi();
         }
@@ -643,14 +629,15 @@
                 const dot = btn.querySelector('[data-music-dot]');
                 const lbl = btn.querySelector('[data-music-lbl]');
                 if (dot) dot.className = `w-2 h-2 rounded-full ${isActive ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}`;
-                if (lbl) lbl.textContent = isActive ? `Ses Açık (${rangeStr})` : `Sessiz (${rangeStr})`;
+                if (lbl) lbl.textContent = isActive ? `Ses Açık (${rangeStr})` : `Sesi Aç (${rangeStr})`;
             });
         }
 
-        function playOneMinuteLoop(videoId, startSec) {
+        function playOneMinuteLoop(videoId, startSec, forceUnmute = false) {
             clearInterval(clipLoopTimer);
             if (!ytMusicReady || !ytMusicPlayer) return;
             try {
+                if (forceUnmute) state.musicMuted = false;
                 ytMusicPlayer.loadVideoById({
                     videoId,
                     startSeconds: startSec,
@@ -660,21 +647,16 @@
                     ytMusicPlayer.mute();
                 } else {
                     ytMusicPlayer.unMute();
-                    ytMusicPlayer.setVolume(85);
+                    ytMusicPlayer.setVolume(80);
+                    ytMusicPlayer.playVideo();
                 }
-                ytMusicPlayer.playVideo();
 
                 clipLoopTimer = setInterval(() => {
-                    if (!state.activeMusicKey || activeYtVideoId !== videoId) {
-                        clearInterval(clipLoopTimer);
-                        return;
-                    }
+                    if (!state.activeMusicKey || state.musicMuted) { clearInterval(clipLoopTimer); return; }
                     try {
                         ytMusicPlayer.seekTo(startSec, true);
-                        if (!state.musicMuted) {
-                            ytMusicPlayer.unMute();
-                            ytMusicPlayer.setVolume(85);
-                        }
+                        ytMusicPlayer.unMute();
+                        ytMusicPlayer.setVolume(80);
                         ytMusicPlayer.playVideo();
                     } catch (_) {}
                 }, CLIP_DURATION_SEC * 1000);
@@ -988,14 +970,14 @@
                             <span class="text-zinc-500">Durum:</span>
                             <span class="font-black ${rinaAuth.accessToken ? 'text-emerald-500' : 'text-amber-500'}">${rinaAuth.accessToken ? 'Bağlı (Bearer Aktif)' : 'Bağlı Değil'}</span>
                         </div>
-                        ${rinaAuth.clubUser ? `<div>Club Hesabı: <strong>${rinaAuth.clubUser.Username}</strong> (#${rinaAuth.clubUser.AccountID})</div>` : ''}
+                        ${rinaAuth.clubUser ? `<div>Club Hesabı: <strong>${rinaAuth.clubUser.Username}</strong></div>` : ''}
                         ${activeChar ? `<div>Aktif Karakter: <strong>${activeChar.name || activeChar.CharacterName}</strong></div>` : ''}
                         ${charBank ? `<div>Karakter Banka Bakiyesi: <strong class="text-emerald-500">$${Number(charBank.balance || charBank.Balance || 0).toLocaleString('tr-TR')}</strong></div>` : ''}
                     </div>
 
                     <div class="space-y-2">
                         <input id="rinaCidInput" type="text" value="${rinaCfg.clientId || ''}" placeholder="Rina Client ID" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                        <input id="rinaRedirInput" type="text" value="${rinaCfg.redirectUri || (window.location.origin + window.location.pathname)}" placeholder="Redirect URI" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                        <input id="rinaRedirInput" type="text" value="${rinaCfg.redirectUri || 'https://lslive-app.vercel.app/auth/rina'}" placeholder="Redirect URI" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                         <input id="rinaProxyInput" type="text" value="${rinaCfg.backendProxyUrl || ''}" placeholder="Backend Token & Banking Proxy URL" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     </div>
 
@@ -1021,7 +1003,7 @@
 
         function saveRinaSettings(startLogin) {
             rinaCfg.clientId = (document.getElementById('rinaCidInput')?.value || '').trim();
-            rinaCfg.redirectUri = (document.getElementById('rinaRedirInput')?.value || '').trim() || (window.location.origin + window.location.pathname);
+            rinaCfg.redirectUri = (document.getElementById('rinaRedirInput')?.value || '').trim() || 'https://lslive-app.vercel.app/auth/rina';
             rinaCfg.backendProxyUrl = (document.getElementById('rinaProxyInput')?.value || '').trim();
             try { localStorage.setItem(RINA_CFG_KEY, JSON.stringify(rinaCfg)); } catch (_) {}
             closeModal();
@@ -1033,7 +1015,7 @@
             if (!rinaCfg.clientId) { openRinaSettingsModal(); return; }
             const stateParam = 'st_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
             try { localStorage.setItem(RINA_STATE_KEY, stateParam); } catch (_) {}
-            const redir = rinaCfg.redirectUri || (window.location.origin + window.location.pathname);
+            const redir = rinaCfg.redirectUri || 'https://lslive-app.vercel.app/auth/rina';
             const url = `${RINA_GATEWAY_BASE}/oauth/authorize?client_id=${encodeURIComponent(rinaCfg.clientId)}&redirect_uri=${encodeURIComponent(redir)}&scope=basic&state=${encodeURIComponent(stateParam)}`;
             postToRinaPhone({ rinaPhone: 'oauth', action: 'authorize', url, state: stateParam });
             window.location.assign(url);
@@ -1046,7 +1028,7 @@
             const err = params.get('error');
             if (!code && !err) return;
 
-            try { window.history.replaceState({}, document.title, window.location.pathname); } catch (_) {}
+            try { window.history.replaceState({}, document.title, '/'); } catch (_) {}
             if (err) { showToast('Rina Club giriş izni iptal edildi.'); return; }
             let expectedState = '';
             try { expectedState = localStorage.getItem(RINA_STATE_KEY) || ''; } catch (_) {}
@@ -1132,7 +1114,7 @@
                             password: Math.random().toString(36).slice(2, 10),
                             recoveryCode: String(Math.floor(1000 + Math.random() * 9000)),
                             avatarUrl: '',
-                            bio: `Rina Club #${accId}`,
+                            bio: 'Los Santos',
                             isPrivate: false,
                             diamonds: 500,
                             cash: bankBalance !== null ? bankBalance : 5000,
@@ -1580,7 +1562,7 @@
                 state.users.push(newUser);
                 state.currentUser = newUser;
                 updateCurrentUserPresence(true, true);
-                showToast(`Hesabın oluşturuldu: @${newUser.username}`);
+                showToast(`Hesabın oluşturuldu (${newUser.username})`);
                 renderApp();
             }
         }
@@ -2365,7 +2347,8 @@
                     </div>
                     <div class="p-4 rounded-3xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2 flex flex-col items-center">
                         ${renderAvatar(user, 'w-16 h-16 text-lg')}
-                        <div class="text-sm font-black">${user.username}</div>
+                        <div class="text-sm font-black">${user.name}</div>
+                        <div class="text-xs font-bold text-zinc-500">${profileCode}</div>
                     </div>
                     <button onclick="navigator.clipboard?.writeText('${profileCode}'); closeModal(); showToast('Kullanıcı adı kopyalandı: ${profileCode}');" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">
                         Kullanıcı Adını Kopyala
@@ -2592,9 +2575,9 @@
                                         ` : ''}
 
                                         ${post.music && post.music.videoId ? `
-                                            <button type="button" data-music-btn="post_${post.id}" data-music-start="${mStart}" onclick="event.stopPropagation(); handlePostAudioToggle('post_${post.id}', '${post.music.videoId}', ${mStart})" class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/75 text-white border border-white/20 text-[10.5px] font-bold flex items-center gap-1.5 backdrop-blur-xs">
+                                            <button type="button" data-music-btn="post_${post.id}" data-music-start="${mStart}" onclick="event.stopPropagation(); handlePostAudioToggle('${post.id}')" class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/75 text-white border border-white/20 text-[10.5px] font-bold flex items-center gap-1.5 backdrop-blur-xs">
                                                 <span data-music-dot class="w-2 h-2 rounded-full ${isPlayingThis ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
-                                                <span data-music-lbl>${isPlayingThis ? `Ses Açık (${rangeStr})` : `Sessiz (${rangeStr})`}</span>
+                                                <span data-music-lbl>${isPlayingThis ? `Ses Açık (${rangeStr})` : `Sesi Aç (${rangeStr})`}</span>
                                             </button>
                                         ` : ''}
 
@@ -2739,9 +2722,9 @@
                                             </div>
                                         ` : ''}
                                         ${r.music && r.music.videoId ? `
-                                            <button type="button" data-music-btn="post_${r.id}" data-music-start="${mStart}" onclick="handlePostAudioToggle('post_${r.id}', '${r.music.videoId}', ${mStart})" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-bold text-white">
+                                            <button type="button" data-music-btn="post_${r.id}" data-music-start="${mStart}" onclick="handlePostAudioToggle('${r.id}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-bold text-white">
                                                 <span data-music-dot class="w-2 h-2 rounded-full ${isPlayingThis ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
-                                                <span data-music-lbl>${isPlayingThis ? `Ses Açık (${rangeStr})` : `Sessiz (${rangeStr})`}</span>
+                                                <span data-music-lbl>${isPlayingThis ? `Ses Açık (${rangeStr})` : `Sesi Aç (${rangeStr})`}</span>
                                             </button>
                                         ` : ''}
                                     </div>
@@ -2781,14 +2764,14 @@
             const q = (state.exploreQuery || '').trim().toLowerCase();
             const filteredUsers = state.users.filter(u =>
                 u.id !== state.currentUser.id &&
-                (!q || u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q) || u.id.includes(q))
+                (!q || u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q))
             );
             const myFollowing = state.following[state.currentUser.id] || [];
             const publicPosts = state.posts.filter(p => !getUser(p.userId).isPrivate);
 
             return `
                 <div class="max-w-lg mx-auto p-3 space-y-3">
-                    <input type="text" value="${state.exploreQuery}" oninput="state.exploreQuery=this.value; renderApp()" placeholder="Ara (kullanıcı adı veya ID)..." class="w-full px-3.5 py-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-900 text-xs outline-none">
+                    <input type="text" value="${state.exploreQuery}" oninput="state.exploreQuery=this.value; renderApp()" placeholder="Kullanıcı adı ara..." class="w-full px-3.5 py-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-900 text-xs outline-none">
 
                     <div class="space-y-2">
                         <div class="text-xs font-black text-zinc-500">Hesaplar</div>
@@ -2806,7 +2789,7 @@
                                                 ${renderBadgePill(u)}
                                                 ${u.isPrivate ? '<span class="text-[10px] text-zinc-400">Gizli</span>' : ''}
                                             </div>
-                                            <div class="text-[11px] text-zinc-500 truncate">${u.bio || `#${u.id}`}</div>
+                                            <div class="text-[11px] text-zinc-500 truncate">${u.bio || ''}</div>
                                         </div>
                                     </div>
                                     <button onclick="toggleFollow('${u.id}')" class="px-3 py-1.5 rounded-xl text-xs font-black shrink-0 ${(isFol || isReq) ? 'bg-zinc-200 dark:bg-zinc-800' : 'bg-sky-500 text-white'}">
@@ -2978,7 +2961,7 @@
 
                     <div class="px-3.5 space-y-1">
                         <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="text-xs font-black">${user.username}</span>
+                            <span class="text-xs font-black">${user.name}</span>
                             ${user.gender && user.gender !== 'Belirtilmedi' ? `<span class="text-[11px] px-2 py-0.2 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 font-bold">${user.gender}</span>` : ''}
                             <span class="text-[11px] font-bold ${online ? 'text-emerald-500' : 'text-zinc-400'}">• ${online ? 'Çevrimiçi' : 'Çevrimdışı'}</span>
                         </div>
