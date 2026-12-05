@@ -977,7 +977,7 @@
 
                     <div class="space-y-2">
                         <input id="rinaCidInput" type="text" value="${rinaCfg.clientId || ''}" placeholder="Rina Client ID" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                        <input id="rinaRedirInput" type="text" value="${rinaCfg.redirectUri || 'https://lslive-app.vercel.app/auth/rina'}" placeholder="Redirect URI" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                        <input id="rinaRedirInput" type="text" value="${rinaCfg.redirectUri || 'https://lslive-app.vercel.app/lslive-app/rina'}" placeholder="Redirect URI" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                         <input id="rinaProxyInput" type="text" value="${rinaCfg.backendProxyUrl || ''}" placeholder="Backend Token & Banking Proxy URL" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     </div>
 
@@ -1003,7 +1003,7 @@
 
         function saveRinaSettings(startLogin) {
             rinaCfg.clientId = (document.getElementById('rinaCidInput')?.value || '').trim();
-            rinaCfg.redirectUri = (document.getElementById('rinaRedirInput')?.value || '').trim() || 'https://lslive-app.vercel.app/auth/rina';
+            rinaCfg.redirectUri = (document.getElementById('rinaRedirInput')?.value || '').trim() || 'https://lslive-app.vercel.app/lslive-app/rina';
             rinaCfg.backendProxyUrl = (document.getElementById('rinaProxyInput')?.value || '').trim();
             try { localStorage.setItem(RINA_CFG_KEY, JSON.stringify(rinaCfg)); } catch (_) {}
             closeModal();
@@ -1015,7 +1015,7 @@
             if (!rinaCfg.clientId) { openRinaSettingsModal(); return; }
             const stateParam = 'st_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
             try { localStorage.setItem(RINA_STATE_KEY, stateParam); } catch (_) {}
-            const redir = rinaCfg.redirectUri || 'https://lslive-app.vercel.app/auth/rina';
+            const redir = rinaCfg.redirectUri || 'https://lslive-app.vercel.app/lslive-app/rina';
             const url = `${RINA_GATEWAY_BASE}/oauth/authorize?client_id=${encodeURIComponent(rinaCfg.clientId)}&redirect_uri=${encodeURIComponent(redir)}&scope=basic&state=${encodeURIComponent(stateParam)}`;
             postToRinaPhone({ rinaPhone: 'oauth', action: 'authorize', url, state: stateParam });
             window.location.assign(url);
