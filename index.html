@@ -54,15 +54,6 @@
         .story-bar-paused {
             animation-play-state: paused !important;
         }
-        @keyframes giftToastPop {
-            0% { transform: translateY(16px) scale(0.9); opacity: 0; }
-            15% { transform: translateY(0) scale(1.02); opacity: 1; }
-            85% { transform: translateY(0) scale(1); opacity: 1; }
-            100% { transform: translateY(-12px) scale(0.95); opacity: 0; }
-        }
-        .gift-banner-anim {
-            animation: giftToastPop 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
         @keyframes adTickerFlow {
             0% { transform: translateX(0%); }
             100% { transform: translateX(-50%); }
@@ -75,31 +66,11 @@
         .ad-ticker-track:hover {
             animation-play-state: paused;
         }
-        @keyframes blueTickBlinkGlow {
-            0%, 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.85)); }
-            50% { opacity: 0.45; transform: scale(1.14); filter: drop-shadow(0 0 10px rgba(14, 165, 233, 1)); }
-        }
-        .blue-tick-glow {
-            animation: blueTickBlinkGlow 1.35s infinite ease-in-out;
-        }
-        @keyframes badgeGoldPulse {
-            0%, 100% { box-shadow: 0 0 5px rgba(250, 204, 21, 0.45); filter: brightness(1); }
-            50% { box-shadow: 0 0 14px rgba(250, 204, 21, 0.95); filter: brightness(1.3); }
-        }
-        .badge-glow-yellow {
-            animation: badgeGoldPulse 1.6s infinite ease-in-out;
-        }
-        @keyframes badgeRedPulse {
-            0%, 100% { box-shadow: 0 0 5px rgba(244, 63, 94, 0.5); filter: brightness(1); }
-            50% { box-shadow: 0 0 14px rgba(244, 63, 94, 0.95); filter: brightness(1.3); }
-        }
-        .badge-glow-red {
-            animation: badgeRedPulse 1.5s infinite ease-in-out;
-        }
     </style>
     <script>
         /* Rina Gateway API v2 & iFruit Store Telefon Köprüsü */
         const RINA_GATEWAY_BASE = "https://www.rina-roleplay.com/gateway/api/v2";
+        const RINA_DEVELOPERS_URL = "https://www.rina-roleplay.com/club/developers";
         const RINA_SERVER_ID = 1;
         const RINA_APP_SLUG = "lslive";
 
@@ -123,6 +94,16 @@
         });
         document.addEventListener("keydown", (e) => {
             if (e.key === "Escape") {
+                const modal = document.getElementById("modalOverlay");
+                const story = document.getElementById("storyViewerOverlay");
+                if (story && !story.classList.contains("hidden") && typeof closeStoryViewer === "function") {
+                    closeStoryViewer();
+                    return;
+                }
+                if (modal && !modal.classList.contains("hidden") && typeof closeModal === "function") {
+                    closeModal();
+                    return;
+                }
                 postToRinaPhone({ rinaPhone: "esc" });
             }
         });
@@ -142,13 +123,8 @@
             </div>
 
             <div class="flex items-center gap-1 shrink-0">
-                <button id="headerAdBtn" onclick="openNewAdModal()" class="hidden px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-[11px] font-black">
+                <button id="headerAdBtn" onclick="openNewAdModal()" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-[11px] font-black">
                     Reklam
-                </button>
-
-                <button id="headerDiamondBtn" onclick="openDiamondStoreModal()" class="hidden px-2 py-1 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-600 dark:text-sky-300 text-[11px] font-black items-center gap-1">
-                    <span id="headerDiamondCount">0</span>
-                    <span>Elmas</span>
                 </button>
 
                 <button id="headerNotifBtn" onclick="openFollowRequestsModal()" class="hidden relative p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition" title="Takip İstekleri">
@@ -205,9 +181,6 @@
             </button>
         </nav>
 
-        <!-- Hediye Bildirim Katmanı -->
-        <div id="giftPopupLayer" class="pointer-events-none absolute top-16 left-0 right-0 z-40 px-4 flex justify-center"></div>
-
         <!-- Modal Katmanı -->
         <div id="modalOverlay" class="hidden absolute inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 pb-8">
             <div id="modalContent" class="w-full max-h-[86%] overflow-y-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 shadow-2xl text-zinc-900 dark:text-zinc-100"></div>
@@ -229,30 +202,18 @@
 
     <script>
         /* =========================================================================
-           1. SABİTLER, TAM 10 HEDİYELİK SİSTEM VE YAZISIZ IŞIKLI ROZETLER
+           1. SABİTLER & YAPILANDIRMA
            ========================================================================= */
-        const STORAGE_KEY = 'lslive_clean_v2';
+        const STORAGE_KEY = 'lslive_clean_v3';
         const THEME_KEY = 'lslive_theme_mode';
         const FIREBASE_RTDB_URL = 'https://lslive-8fee7-default-rtdb.firebaseio.com';
         const RINA_CFG_KEY = 'lslive_rina_cfg';
         const RINA_TOKEN_KEY = 'lslive_rina_tokens';
         const RINA_STATE_KEY = 'lslive_rina_oauth_state';
+        const RINA_VERIFIER_KEY = 'lslive_rina_pkce_verifier';
         const PRESENCE_TIMEOUT_MS = 45 * 1000;
         const CLIP_DURATION_SEC = 60;
         const MAX_USER_ACTIVE_ADS = 2;
-
-        const TEN_GIFTS = [
-            { id: 'g1', name: 'Kalp', price: 10 },
-            { id: 'g2', name: 'Gül', price: 20 },
-            { id: 'g3', name: 'Dostluk', price: 50 },
-            { id: 'g4', name: 'Altın Kalp', price: 100 },
-            { id: 'g5', name: 'Kırmızı Buket', price: 150 },
-            { id: 'g6', name: 'Sıkı Dostluk', price: 200 },
-            { id: 'g7', name: 'Parlayan Yıldız', price: 250 },
-            { id: 'g8', name: 'Kraliyet Tacı', price: 500 },
-            { id: 'g9', name: 'VIP Şampanya', price: 1000 },
-            { id: 'g10', name: 'LS Efsane Elması', price: 10000 }
-        ];
 
         const STORY_BG_PRESETS = [
             { id: 'bg_dark', name: 'Gece Siyahı', cls: 'bg-gradient-to-br from-zinc-900 via-neutral-900 to-black' },
@@ -262,24 +223,10 @@
             { id: 'bg_emerald', name: 'Zümrüt', cls: 'bg-gradient-to-br from-emerald-600 via-teal-700 to-zinc-950' }
         ];
 
-        const PRESTIGE_BADGES = [
-            { id: 'recv_10k', title: '10K Hediye Alan', category: 'Hediye Alan', statKey: 'giftsReceivedTotal', min: 10000, shape: 'diamond', styleClass: 'bg-amber-500/20 text-amber-400 border border-amber-400/70 badge-glow-yellow' },
-            { id: 'sent_10k', title: '10K Hediye Atan', category: 'Hediye Atan', statKey: 'giftsSentTotal', min: 10000, shape: 'star', styleClass: 'bg-rose-500/20 text-rose-400 border border-rose-500/70 badge-glow-red' },
-            { id: 'recv_100k', title: '100K Yıldız Alan', category: 'Hediye Alan', statKey: 'giftsReceivedTotal', min: 100000, shape: 'crown', styleClass: 'bg-rose-500/20 text-rose-400 border border-rose-500/70 badge-glow-red' },
-            { id: 'sent_100k', title: '100K Yıldız Atan', category: 'Hediye Atan', statKey: 'giftsSentTotal', min: 100000, shape: 'shield', styleClass: 'bg-amber-500/20 text-amber-400 border border-amber-400/70 badge-glow-yellow' },
-            { id: 'blue_tick_1m', title: 'Mavi Tık (1M Alan/Atan)', category: 'Onaylı Hesap', statKey: 'either_1m', min: 1000000, shape: 'tick', styleClass: 'bg-sky-500/20 text-sky-400 border border-sky-400/70 blue-tick-glow' }
-        ];
-
-        const DIAMOND_PACKAGES = [
-            { diamonds: 250, usd: 500, label: 'Başlangıç' },
-            { diamonds: 1000, usd: 2000, label: 'Popüler' },
-            { diamonds: 5000, usd: 10000, label: 'VIP Paket' },
-            { diamonds: 25000, usd: 50000, label: 'Efsane Sandık' }
-        ];
-
         let rinaCfg = {
             clientId: '',
-            redirectUri: 'https://lslive-app.vercel.app/auth/rina',
+            redirectUri: window.location.origin + window.location.pathname,
+            scopes: 'basic characters notifications',
             backendProxyUrl: ''
         };
 
@@ -291,24 +238,19 @@
             characters: [],
             activeCharacter: null,
             serverInfo: null,
-            transactions: []
+            phoneBridgeConnected: false,
+            pendingOnboardingUserId: null
         };
 
         const DEFAULT_USERS = [
             {
                 id: '10001', username: 'mystisch', name: 'mystisch', password: '566311', recoveryCode: '8502',
                 gender: 'Erkek', avatarUrl: '', bio: 'Los Santos • LSLive Kurucusu', isPrivate: false, isFounder: true,
-                diamonds: 999999, cash: 999999, walletCash: 999999,
-                giftsSentTotal: 1200000, giftsReceivedTotal: 1500000,
-                equippedBadgeId: 'recv_100k',
                 isOnline: false, lastSeenAt: 0
             },
             {
                 id: '10002', username: 'moulinrouge', name: 'moulinrouge', password: '566311', recoveryCode: '8502',
                 gender: 'Bayan', avatarUrl: '', bio: 'Vinewood & Bahama Mamas', isPrivate: false, isFounder: true,
-                diamonds: 999999, cash: 999999, walletCash: 999999,
-                giftsSentTotal: 120000, giftsReceivedTotal: 1100000,
-                equippedBadgeId: 'sent_100k',
                 isOnline: false, lastSeenAt: 0
             }
         ];
@@ -322,14 +264,9 @@
                 taggedUsers: ['moulinrouge'],
                 imageUrl: '',
                 overlayText: 'LSLive Yayında!',
-                caption: 'Gönderilere ve Reels videolarına istediğin dakikadan itibaren 1 dakikalık müzik ekleyebilir, kişi etiketleyebilir ve hediye gönderebilirsin @moulinrouge',
+                caption: 'Gönderilere ve Reels videolarına istediğin dakikadan itibaren 1 dakikalık müzik ekleyebilir, kişi etiketleyebilirsin @moulinrouge',
                 music: { videoId: 'jfKfPfyJRdk', startSec: 10 },
                 likes: ['10002'],
-                giftsCount: 2,
-                giftLogs: [
-                    { senderId: '10002', giftName: 'Kraliyet Tacı', count: 1, price: 500, ts: Date.now() - 90000 },
-                    { senderId: '10002', giftName: 'Gül', count: 1, price: 20, ts: Date.now() - 80000 }
-                ],
                 comments: [{ id: 'c_init_1', userId: '10002', text: 'Harika görünüyor!', ts: Date.now() - 60000 }],
                 ts: Date.now() - 120000
             }
@@ -413,65 +350,6 @@
             me.isOnline = Boolean(online);
             me.lastSeenAt = online ? Date.now() : 0;
             if (syncNow) syncWorldState();
-        }
-
-        function isBadgeUnlockedForUser(user, badge) {
-            if (!user || !badge) return false;
-            if (isFounderUser(user)) return true;
-            const sent = user.giftsSentTotal || 0;
-            const recv = user.giftsReceivedTotal || 0;
-            if (badge.statKey === 'either_1m') return sent >= 1000000 || recv >= 1000000;
-            return (user[badge.statKey] || 0) >= badge.min;
-        }
-
-        function hasVerifiedBlueTick(user) {
-            if (!user) return false;
-            if (isFounderUser(user)) return true;
-            return (user.giftsReceivedTotal || 0) >= 1000000 || (user.giftsSentTotal || 0) >= 1000000;
-        }
-
-        function renderBadgeShapeSvg(shape) {
-            if (shape === 'diamond') return `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><polygon points="12,2 22,12 12,22 2,12"/></svg>`;
-            if (shape === 'star') return `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><polygon points="12,2 15,9 22,9.5 16.5,14.5 18,21.5 12,17.8 6,21.5 7.5,14.5 2,9.5 9,9"/></svg>`;
-            if (shape === 'crown') return `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v2H3v-2zm0-11l5 4 4-6 4 6 5-4-2 9H5L3 7z"/></svg>`;
-            if (shape === 'shield') return `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg>`;
-            return '';
-        }
-
-        function renderBlueTickIcon() {
-            return `<svg title="Onaylı Hesap • 1.000.000 Elmas" class="w-4 h-4 text-sky-400 inline-block shrink-0 blue-tick-glow" viewBox="0 0 24 24" fill="currentColor"><path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.998-3.818-3.998-.47 0-.92.084-1.336.25C14.818 2.415 13.51 1.5 12 1.5s-2.816.917-3.437 2.25c-.415-.165-.866-.25-1.336-.25-2.11 0-3.818 1.79-3.818 4 0 .494.083.964.237 1.4-1.272.65-2.147 2.018-2.147 3.6 0 1.495.782 2.798 1.942 3.486-.02.17-.032.34-.032.514 0 2.21 1.708 4 3.818 4 .47 0 .92-.086 1.335-.25.62 1.334 1.926 2.25 3.437 2.25 1.512 0 2.818-.916 3.437-2.25.415.163.865.248 1.336.248 2.11 0 3.818-1.79 3.818-4 0-.174-.012-.344-.033-.513 1.158-.687 1.943-1.99 1.943-3.484zm-6.616-3.334l-4.334 6.5c-.145.217-.382.334-.625.334-.143 0-.288-.04-.416-.126l-.115-.094-2.415-2.415c-.293-.293-.293-.768 0-1.06s.768-.294 1.06 0l1.77 1.767 3.825-5.74c.23-.345.696-.436 1.04-.207.346.23.44.696.21 1.04z"/></svg>`;
-        }
-
-        function renderBadgePill(user) {
-            if (!user) return '';
-            const tickHtml = hasVerifiedBlueTick(user) ? renderBlueTickIcon() : '';
-            let activeBadge = null;
-            if (user.equippedBadgeId) {
-                const candidate = PRESTIGE_BADGES.find(b => b.id === user.equippedBadgeId && b.id !== 'blue_tick_1m');
-                if (candidate && isBadgeUnlockedForUser(user, candidate)) activeBadge = candidate;
-            }
-            if (!activeBadge) {
-                const unlockedNonTick = PRESTIGE_BADGES.filter(b => b.id !== 'blue_tick_1m' && isBadgeUnlockedForUser(user, b));
-                if (unlockedNonTick.length) activeBadge = unlockedNonTick[unlockedNonTick.length - 1];
-            }
-            const pillHtml = activeBadge
-                ? `<span title="${activeBadge.title}" class="inline-flex items-center justify-center w-5 h-5 rounded-full ${activeBadge.styleClass}">${renderBadgeShapeSvg(activeBadge.shape)}</span>`
-                : '';
-            return `${tickHtml}${pillHtml}`;
-        }
-
-        function equipUserBadge(badgeId) {
-            const me = getUser(state.currentUser.id);
-            const b = PRESTIGE_BADGES.find(x => x.id === badgeId);
-            if (!b || !isBadgeUnlockedForUser(me, b)) {
-                showToast('Bu rozet henüz kilitli.');
-                return;
-            }
-            me.equippedBadgeId = me.equippedBadgeId === badgeId ? null : badgeId;
-            syncWorldState();
-            showToast(me.equippedBadgeId ? `${b.title} rozeti takıldı.` : 'Rozet çıkarıldı.');
-            openEditProfileModal();
-            renderApp();
         }
 
         async function manualRefreshPage() {
@@ -883,10 +761,33 @@
         }
 
         /* =========================================================================
-           5. RINA GATEWAY API v2 (TAM ENTEGRASYON: OAUTH, CHARACTERS, NOTIFICATIONS, BANKING)
+           5. RINA ROLEPLAY CLUB DEVELOPERS & GATEWAY API v2 (PKCE OAUTH2 + IFRAME BRIDGE)
            ========================================================================= */
         function saveRinaTokens() {
             try { localStorage.setItem(RINA_TOKEN_KEY, JSON.stringify(rinaAuth)); } catch (_) {}
+        }
+
+        function generateRandomString(len = 64) {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+            const arr = new Uint8Array(len);
+            if (window.crypto && window.crypto.getRandomValues) {
+                window.crypto.getRandomValues(arr);
+            } else {
+                for (let i = 0; i < len; i++) arr[i] = Math.floor(Math.random() * 256);
+            }
+            return Array.from(arr, b => chars[b % chars.length]).join('');
+        }
+
+        async function generatePkceChallenge(verifier) {
+            if (window.crypto && window.crypto.subtle) {
+                const enc = new TextEncoder().encode(verifier);
+                const digest = await window.crypto.subtle.digest('SHA-256', enc);
+                return btoa(String.fromCharCode(...new Uint8Array(digest)))
+                    .replace(/\+/g, '-')
+                    .replace(/\//g, '_')
+                    .replace(/=+$/, '');
+            }
+            return verifier;
         }
 
         async function rinaGatewayApiCall(endpoint, { method = 'GET', params = null, useProxy = false } = {}) {
@@ -911,8 +812,31 @@
             }
             const res = await fetch(url, opts);
             const json = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(json.error || `http_${res.status}`);
+            if (!res.ok) throw new Error(json.error_description || json.error || `http_${res.status}`);
             return json;
+        }
+
+        async function refreshRinaAccessToken() {
+            if (!rinaAuth.refreshToken || !rinaCfg.clientId) return false;
+            try {
+                const tok = await rinaGatewayApiCall('/oauth/token', {
+                    method: 'POST',
+                    useProxy: Boolean(rinaCfg.backendProxyUrl),
+                    params: {
+                        grant_type: 'refresh_token',
+                        client_id: rinaCfg.clientId,
+                        refresh_token: rinaAuth.refreshToken
+                    }
+                });
+                if (tok && tok.access_token) {
+                    rinaAuth.accessToken = tok.access_token;
+                    rinaAuth.refreshToken = tok.refresh_token || rinaAuth.refreshToken;
+                    rinaAuth.expiresAt = Date.now() + ((Number(tok.expires_in) || 86400) * 1000);
+                    saveRinaTokens();
+                    return true;
+                }
+            } catch (_) {}
+            return false;
         }
 
         function notifyRinaPhone(title, message) {
@@ -952,45 +876,201 @@
             }
         }
 
+        function bindRinaSessionToUser(clubUser, activeChar = null, charsList = []) {
+            if (!clubUser) return null;
+            const accId = String(clubUser.AccountID || clubUser.accountId || clubUser.id || '');
+            const forumUname = String(clubUser.Username || clubUser.username || `rina_${accId}`).trim();
+            const uname = forumUname.replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 20) || `rina_${accId}`;
+            const charRawName = activeChar && (activeChar.name || activeChar.CharacterName || activeChar.characterName)
+                ? String(activeChar.name || activeChar.CharacterName || activeChar.characterName)
+                : forumUname;
+            const charName = charRawName.slice(0, 20);
+
+            rinaAuth.clubUser = clubUser;
+            if (Array.isArray(charsList) && charsList.length) rinaAuth.characters = charsList;
+            if (activeChar) rinaAuth.activeCharacter = activeChar;
+            saveRinaTokens();
+
+            let user = state.users.find(u => (accId && u.rinaAccountId === accId) || u.username.toLowerCase() === uname.toLowerCase());
+            let isNewlyCreated = false;
+            if (!user) {
+                user = {
+                    id: String(Math.floor(10000 + Math.random() * 90000)),
+                    rinaAccountId: accId,
+                    rinaForumUsername: forumUname,
+                    username: uname,
+                    name: charName,
+                    gender: 'Belirtilmedi',
+                    password: Math.random().toString(36).slice(2, 10),
+                    recoveryCode: String(Math.floor(1000 + Math.random() * 9000)),
+                    avatarUrl: '',
+                    bio: `Los Santos • @${forumUname}`,
+                    isPrivate: false,
+                    isOnline: true,
+                    lastSeenAt: Date.now()
+                };
+                state.users.push(user);
+                isNewlyCreated = true;
+            } else {
+                if (accId) user.rinaAccountId = accId;
+                user.rinaForumUsername = forumUname;
+                if (activeChar && charName && !isFounderUser(user)) {
+                    user.name = charName;
+                }
+            }
+            state.currentUser = user;
+            updateCurrentUserPresence(true, true);
+
+            if (isNewlyCreated) {
+                rinaAuth.pendingOnboardingUserId = user.id;
+                setTimeout(() => openRinaOnboardingModal(user), 120);
+            }
+            return user;
+        }
+
+        function openRinaOnboardingModal(user) {
+            if (!user) return;
+            const chars = rinaAuth.characters || [];
+            openModal(`
+                <div class="space-y-3">
+                    <div class="text-center space-y-1">
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 text-[11px] font-black">
+                            ✓ Rina Forum Hesabı Doğrulandı
+                        </div>
+                        <h3 class="text-base font-black">LSLive Hesabın Açıldı!</h3>
+                        <p class="text-xs text-zinc-500">Forum hesabınla LSLive profilin otomatik oluşturuldu. Aşağıdan bilgilerini onaylayıp hemen başlayabilirsin.</p>
+                    </div>
+
+                    ${chars.length > 0 ? `
+                        <div class="space-y-1">
+                            <label class="text-xs font-bold text-zinc-500">Karakterini Seç:</label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                ${chars.map((c, idx) => {
+                                    const cname = c.name || c.CharacterName || `Karakter #${idx + 1}`;
+                                    return `<button type="button" onclick="document.getElementById('onboardNickInp').value='${cname.replace(/'/g, "\\'")}'; switchRinaActiveCharacter(${idx});" class="p-2 rounded-xl border border-zinc-300 dark:border-zinc-800 hover:border-sky-500 text-left text-xs font-black">${cname}</button>`;
+                                }).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <div>
+                        <label class="text-xs font-bold text-zinc-500">LSLive Kullanıcı Adı</label>
+                        <input id="onboardUserInp" type="text" maxlength="20" value="${user.username}" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-bold">
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-bold text-zinc-500">Görünecek Ad (Karakter Adı)</label>
+                        <input id="onboardNickInp" type="text" maxlength="20" value="${user.name}" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-bold">
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-bold text-zinc-500">Cinsiyet</label>
+                        <select id="onboardGenderInp" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-bold">
+                            <option value="Erkek" ${user.gender === 'Erkek' ? 'selected' : ''}>Erkek</option>
+                            <option value="Bayan" ${user.gender === 'Bayan' ? 'selected' : ''}>Bayan</option>
+                            <option value="Belirtilmedi" ${(!user.gender || user.gender === 'Belirtilmedi') ? 'selected' : ''}>Belirtilmedi</option>
+                        </select>
+                    </div>
+
+                    <button onclick="completeRinaOnboarding('${user.id}')" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">
+                        LSLive'a Başla
+                    </button>
+                </div>
+            `);
+        }
+
+        function completeRinaOnboarding(userId) {
+            const u = getUser(userId);
+            if (!u) { closeModal(); return; }
+            const rawUname = (document.getElementById('onboardUserInp')?.value || u.username).trim().replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 20);
+            const rawNick = (document.getElementById('onboardNickInp')?.value || u.name).trim().slice(0, 20);
+            const gender = document.getElementById('onboardGenderInp')?.value || 'Belirtilmedi';
+
+            if (rawUname && !state.users.some(x => x.id !== u.id && x.username.toLowerCase() === rawUname.toLowerCase())) {
+                u.username = rawUname;
+            }
+            if (rawNick) u.name = rawNick;
+            u.gender = gender;
+            rinaAuth.pendingOnboardingUserId = null;
+            saveRinaTokens();
+            syncWorldState();
+            closeModal();
+            showToast(`Hoş geldin ${u.name}!`);
+            renderApp();
+        }
+
         function openRinaSettingsModal() {
             const activeChar = rinaAuth.activeCharacter;
-            const charBank = activeChar && Array.isArray(activeChar.bankAccounts) && activeChar.bankAccounts[0]
-                ? activeChar.bankAccounts[0]
-                : null;
+            const chars = rinaAuth.characters || [];
+            const defaultRedir = window.location.origin + window.location.pathname;
 
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">Rina Gateway API & Banka</h3>
+                        <h3 class="text-sm font-black">Rina Club Developers & Gateway API</h3>
                         <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
 
-                    <div class="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1 text-xs">
+                    <div class="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1.5 text-xs">
                         <div class="flex items-center justify-between">
-                            <span class="text-zinc-500">Durum:</span>
+                            <span class="text-zinc-500">OAuth2 Durumu:</span>
                             <span class="font-black ${rinaAuth.accessToken ? 'text-emerald-500' : 'text-amber-500'}">${rinaAuth.accessToken ? 'Bağlı (Bearer Aktif)' : 'Bağlı Değil'}</span>
                         </div>
-                        ${rinaAuth.clubUser ? `<div>Club Hesabı: <strong>${rinaAuth.clubUser.Username}</strong></div>` : ''}
+                        <div class="flex items-center justify-between">
+                            <span class="text-zinc-500">iFruit Telefon Köprüsü:</span>
+                            <span class="font-black ${rinaAuth.phoneBridgeConnected ? 'text-emerald-500' : 'text-zinc-400'}">${rinaAuth.phoneBridgeConnected ? 'Aktif' : 'Tarayıcı Modu'}</span>
+                        </div>
+                        ${rinaAuth.clubUser ? `<div>Club Hesabı: <strong>${rinaAuth.clubUser.Username || rinaAuth.clubUser.username}</strong></div>` : ''}
                         ${activeChar ? `<div>Aktif Karakter: <strong>${activeChar.name || activeChar.CharacterName}</strong></div>` : ''}
-                        ${charBank ? `<div>Karakter Banka Bakiyesi: <strong class="text-emerald-500">$${Number(charBank.balance || charBank.Balance || 0).toLocaleString('tr-TR')}</strong></div>` : ''}
+                        <div class="pt-1">
+                            <a href="${RINA_DEVELOPERS_URL}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-sky-500 underline">
+                                rina-roleplay.com/club/developers Portalını Aç ↗
+                            </a>
+                        </div>
                     </div>
 
+                    ${chars.length > 1 ? `
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black text-zinc-500">Karakter Seçimi (serverId=${RINA_SERVER_ID})</label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                ${chars.map((c, idx) => {
+                                    const cname = c.name || c.CharacterName || `Karakter #${idx + 1}`;
+                                    const isSel = activeChar && (activeChar.id === c.id || activeChar.CharacterID === c.CharacterID || activeChar.name === c.name);
+                                    return `<button type="button" onclick="switchRinaActiveCharacter(${idx})" class="p-2 rounded-xl border text-left text-xs font-bold ${isSel ? 'border-sky-500 bg-sky-500/15 text-sky-400' : 'border-zinc-300 dark:border-zinc-800'}">${cname}</button>`;
+                                }).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+
                     <div class="space-y-2">
-                        <input id="rinaCidInput" type="text" value="${rinaCfg.clientId || ''}" placeholder="Rina Client ID" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                        <input id="rinaRedirInput" type="text" value="${rinaCfg.redirectUri || 'https://lslive-app.vercel.app/lslive-app/rina'}" placeholder="Redirect URI" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
-                        <input id="rinaProxyInput" type="text" value="${rinaCfg.backendProxyUrl || ''}" placeholder="Backend Token & Banking Proxy URL" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                        <div>
+                            <label class="text-[11px] font-bold text-zinc-500">Rina Application Client ID</label>
+                            <input id="rinaCidInput" type="text" value="${rinaCfg.clientId || ''}" placeholder="Örn: cli_xxxxxxxxxxxx" class="mt-0.5 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-zinc-500">Redirect URI (Developer Portal ile aynı olmalı)</label>
+                            <input id="rinaRedirInput" type="text" value="${rinaCfg.redirectUri || defaultRedir}" placeholder="${defaultRedir}" class="mt-0.5 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-zinc-500">OAuth2 Scopes</label>
+                            <input id="rinaScopesInput" type="text" value="${rinaCfg.scopes || 'basic characters notifications'}" placeholder="basic characters notifications" class="mt-0.5 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-zinc-500">Opsiyonel Backend Token Proxy URL</label>
+                            <input id="rinaProxyInput" type="text" value="${rinaCfg.backendProxyUrl || ''}" placeholder="Boş bırakılırsa PKCE ile doğrudan bağlanır" class="mt-0.5 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-2">
-                        <button onclick="saveRinaSettings(false)" class="py-2 rounded-xl bg-zinc-200 dark:bg-zinc-800 font-black text-xs">Kaydet</button>
-                        <button onclick="saveRinaSettings(true)" class="py-2 rounded-xl bg-sky-500 text-white font-black text-xs">Rina ile Giriş</button>
+                        <button onclick="saveRinaSettings(false)" class="py-2 rounded-xl bg-zinc-200 dark:bg-zinc-800 font-black text-xs">Ayarları Kaydet</button>
+                        <button onclick="saveRinaSettings(true)" class="py-2 rounded-xl bg-sky-500 text-white font-black text-xs">Rina ile Giriş Yap</button>
                     </div>
 
                     ${rinaAuth.accessToken ? `
                         <div class="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-1.5">
-                            <div class="text-[11px] font-black text-zinc-500">Gateway Uç Nokta Testleri (serverId=1)</div>
+                            <div class="text-[11px] font-black text-zinc-500">Gateway API v2 Uç Noktaları (serverId=${RINA_SERVER_ID})</div>
                             <div class="grid grid-cols-2 gap-1.5">
-                                <button onclick="fetchRinaUserAndCharacters()" class="py-2 px-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-[11px] font-bold">Karakter & Banka Çek</button>
+                                <button onclick="fetchRinaUserAndCharacters()" class="py-2 px-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-[11px] font-bold">Karakterleri Senkronize Et</button>
                                 <button onclick="sendRinaInGameNotification('/notification/send-to-player', 'LSLive', 'Oyun içi bildirim testi')" class="py-2 px-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-[11px] font-bold">Oyun İçi Bildirim</button>
                                 <button onclick="sendRinaInGameNotification('/notification/send-sms', 'LSLive SMS', 'Telefon SMS testi')" class="py-2 px-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-[11px] font-bold">SMS Gönder</button>
                                 <button onclick="sendRinaInGameNotification('/notification/send-to-club', 'LSLive Club', 'Rina Club bildirim testi')" class="py-2 px-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-[11px] font-bold">Club Bildirimi</button>
@@ -1002,23 +1082,75 @@
         }
 
         function saveRinaSettings(startLogin) {
+            const defaultRedir = window.location.origin + window.location.pathname;
             rinaCfg.clientId = (document.getElementById('rinaCidInput')?.value || '').trim();
-            rinaCfg.redirectUri = (document.getElementById('rinaRedirInput')?.value || '').trim() || 'https://lslive-app.vercel.app/lslive-app/rina';
+            rinaCfg.redirectUri = (document.getElementById('rinaRedirInput')?.value || '').trim() || defaultRedir;
+            rinaCfg.scopes = (document.getElementById('rinaScopesInput')?.value || '').trim() || 'basic characters notifications';
             rinaCfg.backendProxyUrl = (document.getElementById('rinaProxyInput')?.value || '').trim();
             try { localStorage.setItem(RINA_CFG_KEY, JSON.stringify(rinaCfg)); } catch (_) {}
             closeModal();
-            showToast('Rina Gateway ayarları kaydedildi.');
-            if (startLogin && rinaCfg.clientId) startRinaOAuth();
+            showToast('Rina Club ayarları kaydedildi.');
+            if (startLogin) startRinaOAuth();
         }
 
-        function startRinaOAuth() {
-            if (!rinaCfg.clientId) { openRinaSettingsModal(); return; }
-            const stateParam = 'st_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
-            try { localStorage.setItem(RINA_STATE_KEY, stateParam); } catch (_) {}
-            const redir = rinaCfg.redirectUri || 'https://lslive-app.vercel.app/lslive-app/rina';
-            const url = `${RINA_GATEWAY_BASE}/oauth/authorize?client_id=${encodeURIComponent(rinaCfg.clientId)}&redirect_uri=${encodeURIComponent(redir)}&scope=basic&state=${encodeURIComponent(stateParam)}`;
+        async function startRinaOAuth() {
+            const activeClientId = (rinaCfg.clientId || '').trim();
+            postToRinaPhone({ rinaPhone: 'auth_request', app: RINA_APP_SLUG });
+
+            if (rinaAuth.phoneBridgeConnected) {
+                showToast('Oyun içi telefon oturumu bekleniyor...');
+                return;
+            }
+
+            if (!activeClientId) {
+                openRinaSettingsModal();
+                showToast('Önce Rina Developer Client ID girin.');
+                return;
+            }
+
+            const stateParam = 'st_' + generateRandomString(24);
+            const codeVerifier = generateRandomString(64);
+            const codeChallenge = await generatePkceChallenge(codeVerifier);
+
+            try {
+                localStorage.setItem(RINA_STATE_KEY, stateParam);
+                localStorage.setItem(RINA_VERIFIER_KEY, codeVerifier);
+            } catch (_) {}
+
+            const redir = rinaCfg.redirectUri || (window.location.origin + window.location.pathname);
+            const scope = rinaCfg.scopes || 'basic characters notifications';
+            const url = `${RINA_GATEWAY_BASE}/oauth/authorize?response_type=code&client_id=${encodeURIComponent(activeClientId)}&redirect_uri=${encodeURIComponent(redir)}&scope=${encodeURIComponent(scope)}&state=${encodeURIComponent(stateParam)}&code_challenge=${encodeURIComponent(codeChallenge)}&code_challenge_method=S256`;
+
             postToRinaPhone({ rinaPhone: 'oauth', action: 'authorize', url, state: stateParam });
-            window.location.assign(url);
+
+            try {
+                if (window.top && window.top !== window) {
+                    window.top.location.href = url;
+                    return;
+                }
+            } catch (_) {}
+
+            const popup = window.open(url, '_blank', 'noopener,noreferrer');
+            if (!popup) {
+                window.location.assign(url);
+            }
+        }
+
+        function switchRinaActiveCharacter(charIndex) {
+            const list = rinaAuth.characters || [];
+            const selected = list[charIndex];
+            if (!selected) return;
+            rinaAuth.activeCharacter = selected;
+            saveRinaTokens();
+            if (state.currentUser) {
+                const me = getUser(state.currentUser.id);
+                const cName = String(selected.name || selected.CharacterName || selected.characterName || me.name).slice(0, 20);
+                me.name = cName;
+                syncWorldState();
+            }
+            showToast(`Aktif karakter seçildi: ${selected.name || selected.CharacterName}`);
+            closeModal();
+            renderApp();
         }
 
         async function handleRinaOAuthCallback() {
@@ -1026,52 +1158,80 @@
             const code = params.get('code');
             const st = params.get('state');
             const err = params.get('error');
+            const directToken = params.get('access_token') || params.get('token');
+
+            if (directToken) {
+                try { window.history.replaceState({}, document.title, window.location.pathname); } catch (_) {}
+                rinaAuth.accessToken = directToken;
+                rinaAuth.expiresAt = Date.now() + 86400 * 1000;
+                saveRinaTokens();
+                await fetchRinaUserAndCharacters();
+                return;
+            }
+
             if (!code && !err) return;
 
-            try { window.history.replaceState({}, document.title, '/'); } catch (_) {}
-            if (err) { showToast('Rina Club giriş izni iptal edildi.'); return; }
-            let expectedState = '';
-            try { expectedState = localStorage.getItem(RINA_STATE_KEY) || ''; } catch (_) {}
-            if (expectedState && st && expectedState !== st) { showToast('OAuth doğrulaması başarısız.'); return; }
+            try { window.history.replaceState({}, document.title, window.location.pathname); } catch (_) {}
+            if (err) { showToast(`Rina Club giriş iptal edildi: ${err}`); return; }
 
-            if (rinaCfg.backendProxyUrl) {
-                try {
-                    const tok = await rinaGatewayApiCall('/oauth/token', {
-                        method: 'POST',
-                        useProxy: true,
-                        params: {
-                            grant_type: 'authorization_code',
-                            client_id: rinaCfg.clientId,
-                            code,
-                            redirect_uri: rinaCfg.redirectUri
-                        }
-                    });
-                    if (tok && tok.access_token) {
-                        rinaAuth.accessToken = tok.access_token;
-                        rinaAuth.refreshToken = tok.refresh_token || null;
-                        rinaAuth.expiresAt = Date.now() + ((Number(tok.expires_in) || 86400) * 1000);
-                        saveRinaTokens();
-                        await fetchRinaUserAndCharacters();
-                    }
-                } catch (_) { showToast('Token doğrulaması başarısız.'); }
-            } else {
-                postToRinaPhone({ rinaPhone: 'oauth_code', code, state: st });
-                showToast('Yetkilendirme kodu alındı.');
+            let expectedState = '';
+            let codeVerifier = '';
+            try {
+                expectedState = localStorage.getItem(RINA_STATE_KEY) || '';
+                codeVerifier = localStorage.getItem(RINA_VERIFIER_KEY) || '';
+            } catch (_) {}
+
+            if (expectedState && st && expectedState !== st) {
+                showToast('OAuth state doğrulaması başarısız.');
+                return;
+            }
+
+            try {
+                const tokenParams = {
+                    grant_type: 'authorization_code',
+                    client_id: rinaCfg.clientId,
+                    code,
+                    redirect_uri: rinaCfg.redirectUri || (window.location.origin + window.location.pathname)
+                };
+                if (codeVerifier) tokenParams.code_verifier = codeVerifier;
+
+                const tok = await rinaGatewayApiCall('/oauth/token', {
+                    method: 'POST',
+                    useProxy: Boolean(rinaCfg.backendProxyUrl),
+                    params: tokenParams
+                });
+
+                if (tok && tok.access_token) {
+                    rinaAuth.accessToken = tok.access_token;
+                    rinaAuth.refreshToken = tok.refresh_token || null;
+                    rinaAuth.expiresAt = Date.now() + ((Number(tok.expires_in) || 86400) * 1000);
+                    saveRinaTokens();
+                    await fetchRinaUserAndCharacters();
+                } else {
+                    postToRinaPhone({ rinaPhone: 'oauth_code', code, state: st, code_verifier: codeVerifier });
+                    showToast('Rina yetkilendirme kodu alındı.');
+                }
+            } catch (e) {
+                postToRinaPhone({ rinaPhone: 'oauth_code', code, state: st, code_verifier: codeVerifier });
+                showToast(`Token alınamadı: ${e.message}`);
             }
         }
 
         async function fetchRinaUserAndCharacters() {
             if (!rinaAuth.accessToken) return;
             try {
+                if (rinaAuth.expiresAt && Date.now() > rinaAuth.expiresAt - 60000) {
+                    await refreshRinaAccessToken();
+                }
+
                 const srvJson = await rinaGatewayApiCall('/servers?platform=gtav').catch(() => null);
                 if (srvJson && Array.isArray(srvJson.servers)) {
                     rinaAuth.serverInfo = srvJson.servers.find(s => Number(s.ServerID) === RINA_SERVER_ID) || srvJson.servers[0];
                 }
 
                 const meJson = await rinaGatewayApiCall('/me');
-                if (meJson && meJson.user) {
-                    rinaAuth.clubUser = meJson.user;
-
+                const clubUser = (meJson && (meJson.user || meJson.data || (meJson.AccountID ? meJson : null)));
+                if (clubUser) {
                     const charJson = await rinaGatewayApiCall('/characters', {
                         method: 'POST',
                         params: { serverId: RINA_SERVER_ID }
@@ -1082,60 +1242,56 @@
                         params: { serverId: RINA_SERVER_ID }
                     }).catch(() => ({}));
 
-                    const charsList = Array.isArray(charJson.characters) ? charJson.characters : [];
-                    rinaAuth.characters = charsList;
+                    const charsList = Array.isArray(charJson.characters)
+                        ? charJson.characters
+                        : (Array.isArray(charJson.data) ? charJson.data : []);
                     const activeChar = activeCharJson.character
+                        || activeCharJson.data
                         || charsList.find(c => c.active || c.isActive)
                         || charsList[0]
                         || null;
-                    rinaAuth.activeCharacter = activeChar;
 
-                    let bankBalance = null;
-                    if (activeChar && Array.isArray(activeChar.bankAccounts) && activeChar.bankAccounts[0]) {
-                        bankBalance = Number(activeChar.bankAccounts[0].balance || activeChar.bankAccounts[0].Balance || 0);
+                    const boundUser = bindRinaSessionToUser(clubUser, activeChar, charsList);
+                    if (boundUser) {
+                        showToast(`Rina Club girişi başarılı: ${boundUser.name}`);
+                        renderApp();
                     }
-
-                    saveRinaTokens();
-
-                    const accId = String(meJson.user.AccountID || meJson.user.id);
-                    const uname = String(meJson.user.Username || `rina_${accId}`).slice(0, 20);
-                    const charName = activeChar && (activeChar.name || activeChar.CharacterName)
-                        ? String(activeChar.name || activeChar.CharacterName).slice(0, 20)
-                        : uname;
-
-                    let user = state.users.find(u => u.rinaAccountId === accId || u.username.toLowerCase() === uname.toLowerCase());
-                    if (!user) {
-                        user = {
-                            id: String(Math.floor(10000 + Math.random() * 90000)),
-                            rinaAccountId: accId,
-                            username: uname,
-                            name: charName,
-                            gender: 'Belirtilmedi',
-                            password: Math.random().toString(36).slice(2, 10),
-                            recoveryCode: String(Math.floor(1000 + Math.random() * 9000)),
-                            avatarUrl: '',
-                            bio: 'Los Santos',
-                            isPrivate: false,
-                            diamonds: 500,
-                            cash: bankBalance !== null ? bankBalance : 5000,
-                            walletCash: 1000,
-                            giftsSentTotal: 0,
-                            giftsReceivedTotal: 0,
-                            equippedBadgeId: null,
-                            isOnline: true,
-                            lastSeenAt: Date.now()
-                        };
-                        state.users.push(user);
-                    } else if (bankBalance !== null && !isFounderUser(user)) {
-                        user.cash = bankBalance;
-                    }
-                    state.currentUser = user;
-                    updateCurrentUserPresence(true, true);
-                    showToast(`Rina Club senkronize edildi: ${user.name}`);
-                    renderApp();
                 }
-            } catch (_) {}
+            } catch (err) {
+                showToast(`Rina oturum hatası: ${err.message}`);
+            }
         }
+
+        /* Rina iFruit Telefon Host Mesaj Dinleyicisi */
+        window.addEventListener('message', async (event) => {
+            const msg = event.data;
+            if (!msg || typeof msg !== 'object') return;
+            const kind = msg.rinaPhone || msg.type;
+            if (!kind) return;
+
+            rinaAuth.phoneBridgeConnected = true;
+
+            if (msg.theme === 'light' || msg.theme === 'dark') {
+                applyTheme(msg.theme);
+            }
+
+            if (msg.accessToken || msg.token) {
+                rinaAuth.accessToken = msg.accessToken || msg.token;
+                if (msg.refreshToken) rinaAuth.refreshToken = msg.refreshToken;
+                rinaAuth.expiresAt = Date.now() + 86400 * 1000;
+                saveRinaTokens();
+            }
+
+            if (msg.user || msg.clubUser) {
+                const cUser = msg.clubUser || msg.user;
+                const aChar = msg.character || msg.activeCharacter || null;
+                const cList = Array.isArray(msg.characters) ? msg.characters : (aChar ? [aChar] : []);
+                const u = bindRinaSessionToUser(cUser, aChar, cList);
+                if (u) renderApp();
+            } else if (rinaAuth.accessToken && (kind === 'init' || kind === 'auth' || kind === 'token')) {
+                await fetchRinaUserAndCharacters();
+            }
+        });
 
         /* =========================================================================
            6. ALBÜMDEN / PC'DEN GÖRSEL SEÇME & GENEL YARDIMCILAR
@@ -1256,7 +1412,7 @@
             window._toastT = setTimeout(() => {
                 box.classList.remove('opacity-100');
                 box.classList.add('opacity-0');
-            }, 2500);
+            }, 2600);
         }
 
         function openModal(html) {
@@ -1278,242 +1434,7 @@
         }
 
         /* =========================================================================
-           7. RINA BANKACILIK & ELMAS BAKİYE YÜKLEME + 10 HEDİYELİK SİSTEM
-           ========================================================================= */
-        function openDiamondStoreModal() {
-            const me = getUser(state.currentUser.id);
-            const sentTotal = isFounderUser(me) ? 1200000 : (me.giftsSentTotal || 0);
-            const recvTotal = isFounderUser(me) ? 1500000 : (me.giftsReceivedTotal || 0);
-
-            openModal(`
-                <div class="space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">Elmas Bakiye & Rina Banka</h3>
-                        <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
-                    </div>
-
-                    <div class="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-                        <div>
-                            <div class="text-xs text-zinc-500">Elmas Bakiyen</div>
-                            <div class="text-base font-black text-sky-500">${isFounderUser(me) ? 'Sınırsız' : (me.diamonds || 0).toLocaleString('tr-TR')} Elmas</div>
-                            <div class="text-[11px] text-emerald-500 font-bold mt-0.5">Banka: ${isFounderUser(me) ? '∞' : '$' + (me.cash || 0).toLocaleString('tr-TR')}</div>
-                        </div>
-                        <div class="text-right text-xs">
-                            <div class="text-zinc-500">Atılan: <strong class="text-zinc-900 dark:text-white">${sentTotal.toLocaleString('tr-TR')}</strong></div>
-                            <div class="text-zinc-500">Alınan: <strong class="text-zinc-900 dark:text-white">${recvTotal.toLocaleString('tr-TR')}</strong></div>
-                        </div>
-                    </div>
-
-                    <div class="space-y-1.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-black text-zinc-500">Elmas Bakiye Yükle</span>
-                            <button onclick="openRinaSettingsModal()" class="text-[11px] font-bold text-sky-500 underline">Rina API Ayarı</button>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            ${DIAMOND_PACKAGES.map(pkg => `
-                                <button onclick="buyDiamondPack(${pkg.diamonds}, ${pkg.usd})" class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 hover:border-sky-500 text-center space-y-1 transition">
-                                    <div class="text-xs font-black">${pkg.diamonds.toLocaleString('tr-TR')} Elmas</div>
-                                    <div class="text-[11px] text-zinc-500">${pkg.label}</div>
-                                    <div class="py-1 rounded-lg bg-sky-500 text-white font-black text-xs">$${pkg.usd.toLocaleString('tr-TR')} Yükle</div>
-                                </button>
-                            `).join('')}
-                        </div>
-                    </div>
-
-                    <div class="space-y-1.5">
-                        <div class="text-xs font-black text-zinc-500">Işıklı Prestij Rozetleri</div>
-                        <div class="space-y-1.5">
-                            ${PRESTIGE_BADGES.map(b => {
-                                const unlocked = isBadgeUnlockedForUser(me, b);
-                                return `
-                                    <div class="p-2.5 rounded-xl border ${unlocked ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-zinc-200 dark:border-zinc-800 opacity-60'} flex items-center justify-between gap-2">
-                                        <div class="flex items-center gap-2 min-w-0">
-                                            ${b.id === 'blue_tick_1m' ? renderBlueTickIcon() : `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full ${b.styleClass}">${renderBadgeShapeSvg(b.shape)}</span>`}
-                                            <span class="text-xs font-bold truncate">${b.title}</span>
-                                        </div>
-                                        <span class="text-[11px] font-black ${unlocked ? 'text-emerald-500' : 'text-zinc-400'} shrink-0">${unlocked ? 'Açık' : b.min.toLocaleString('tr-TR')}</span>
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
-                    </div>
-                </div>
-            `);
-        }
-
-        async function buyDiamondPack(diamonds, usd) {
-            const me = getUser(state.currentUser.id);
-            const refId = 'lslive_' + me.id + '_' + Date.now();
-
-            if (rinaAuth.accessToken && rinaCfg.backendProxyUrl) {
-                try {
-                    showToast('Rina Bankacılık ödeme isteği gönderiliyor...');
-                    const payRes = await rinaGatewayApiCall('/banking/initiate-payment', {
-                        method: 'POST',
-                        useProxy: true,
-                        params: {
-                            serverId: RINA_SERVER_ID,
-                            amount: usd,
-                            referenceId: refId,
-                            description: `LSLive ${diamonds} Elmas`
-                        }
-                    });
-                    if (payRes && payRes.transactionId) {
-                        rinaAuth.transactions = rinaAuth.transactions || [];
-                        rinaAuth.transactions.unshift({
-                            transactionId: payRes.transactionId,
-                            amount: usd,
-                            diamonds,
-                            status: payRes.status || 'pending',
-                            ts: Date.now()
-                        });
-                        saveRinaTokens();
-                        await rinaGatewayApiCall(`/banking/transaction-status/${encodeURIComponent(payRes.transactionId)}`, {
-                            useProxy: true
-                        }).catch(() => {});
-                    }
-                } catch (err) {
-                    showToast(`Banka işlemi hatası: ${err.message}`);
-                    return;
-                }
-            }
-
-            if (!isFounderUser(me)) {
-                if ((me.cash || 0) >= usd) me.cash -= usd;
-                else if ((me.walletCash || 0) >= usd) me.walletCash -= usd;
-                me.diamonds = (me.diamonds || 0) + diamonds;
-            }
-            postToRinaPhone({ rinaPhone: 'pay', app: RINA_APP_SLUG, amount: usd, diamonds, referenceId: refId });
-            syncWorldState();
-            showToast(`+${diamonds.toLocaleString('tr-TR')} Elmas bakiyene eklendi.`);
-            openDiamondStoreModal();
-            renderApp();
-        }
-
-        function openSendGiftModal(targetUserId, contextType = 'post', contextId = '') {
-            if (contextType === 'story') return;
-            const me = getUser(state.currentUser.id);
-            const target = getUser(targetUserId);
-            openModal(`
-                <div class="space-y-3">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <h3 class="text-sm font-black">Hediye Gönder: ${target.name}</h3>
-                            <p class="text-xs text-zinc-500">Bakiye: ${isFounderUser(me) ? 'Sınırsız' : (me.diamonds || 0).toLocaleString('tr-TR')} Elmas</p>
-                        </div>
-                        <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-0.5">
-                        ${TEN_GIFTS.map(g => `
-                            <button onclick="executeSendGift('${g.id}', '${targetUserId}', '${contextType}', '${contextId}')" class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 hover:border-sky-500 flex flex-col items-start text-left gap-1 transition">
-                                <span class="text-xs font-black truncate w-full">${g.name}</span>
-                                <span class="text-xs font-black text-sky-500">${g.price.toLocaleString('tr-TR')} Elmas</span>
-                            </button>
-                        `).join('')}
-                    </div>
-
-                    <button onclick="openDiamondStoreModal()" class="w-full py-2.5 rounded-xl bg-zinc-200 dark:bg-zinc-800 text-xs font-black">
-                        + Bakiye Yükle
-                    </button>
-                </div>
-            `);
-        }
-
-        function executeSendGift(giftId, targetUserId, contextType, contextId) {
-            if (contextType === 'story') return;
-            const gift = TEN_GIFTS.find(g => g.id === giftId);
-            if (!gift) return;
-            const me = getUser(state.currentUser.id);
-            const target = getUser(targetUserId);
-
-            if (!isFounderUser(me) && (me.diamonds || 0) < gift.price) {
-                showToast(`Yetersiz elmas (${gift.price.toLocaleString('tr-TR')} Elmas gerekli).`);
-                return;
-            }
-
-            if (!isFounderUser(me)) me.diamonds -= gift.price;
-            me.giftsSentTotal = (me.giftsSentTotal || 0) + gift.price;
-            target.giftsReceivedTotal = (target.giftsReceivedTotal || 0) + gift.price;
-
-            if (contextType === 'post') {
-                const post = state.posts.find(p => p.id === contextId);
-                if (post) {
-                    post.giftsCount = (post.giftsCount || 0) + 1;
-                    post.giftLogs = post.giftLogs || [];
-                    const existingLog = post.giftLogs.find(l => l.senderId === me.id && l.giftName === gift.name);
-                    if (existingLog) {
-                        existingLog.count = (existingLog.count || 1) + 1;
-                        existingLog.ts = Date.now();
-                    } else {
-                        post.giftLogs.unshift({
-                            senderId: me.id,
-                            giftName: gift.name,
-                            count: 1,
-                            price: gift.price,
-                            ts: Date.now()
-                        });
-                    }
-                }
-            }
-
-            closeModal();
-            syncWorldState();
-            triggerGiftPopup(`${me.name} ➔ ${target.name}: ${gift.name} (${gift.price.toLocaleString('tr-TR')} Elmas)`);
-            renderApp();
-        }
-
-        function openPostGiftsListModal(postId) {
-            const post = state.posts.find(p => p.id === postId);
-            if (!post) return;
-            const logs = post.giftLogs || [];
-            openModal(`
-                <div class="space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">Hediye Kutusu (${post.giftsCount || 0})</h3>
-                        <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
-                    </div>
-                    <div class="space-y-2 max-h-64 overflow-y-auto">
-                        ${logs.length ? logs.map(item => {
-                            const sender = getUser(item.senderId);
-                            return `
-                                <div onclick="closeModal(); state.viewedProfileId='${sender.id}'; renderApp();" class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 cursor-pointer">
-                                    <div class="flex items-center gap-2.5 min-w-0">
-                                        ${renderAvatar(sender, 'w-9 h-9 text-xs')}
-                                        <div class="min-w-0">
-                                            <div class="flex items-center gap-1 flex-wrap">
-                                                <span class="text-xs font-black truncate">${sender.name}</span>
-                                                ${renderBadgePill(sender)}
-                                            </div>
-                                            <div class="text-xs text-sky-500 font-bold">${item.giftName} • ${item.count || 1} adet</div>
-                                        </div>
-                                    </div>
-                                    <span class="text-xs font-black text-zinc-500 shrink-0">${((item.price || 0) * (item.count || 1)).toLocaleString('tr-TR')} Elmas</span>
-                                </div>
-                            `;
-                        }).join('') : '<div class="text-center text-xs text-zinc-500 py-8">Bu paylaşıma henüz hediye atılmamış.</div>'}
-                    </div>
-                    <button onclick="openSendGiftModal('${post.userId}', 'post', '${post.id}')" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">
-                        Hediye Gönder
-                    </button>
-                </div>
-            `);
-        }
-
-        function triggerGiftPopup(text) {
-            const layer = document.getElementById('giftPopupLayer');
-            if (!layer) return;
-            layer.innerHTML = `
-                <div class="gift-banner-anim px-4 py-2 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-black border border-sky-500/50 text-xs font-black shadow-2xl">
-                    ${text}
-                </div>
-            `;
-            clearTimeout(window._giftPopT);
-            window._giftPopT = setTimeout(() => { if (layer) layer.innerHTML = ''; }, 3300);
-        }
-
-        /* =========================================================================
-           8. GİRİŞ / KAYIT, TAKİP, İÇERİK OLUŞTURMA VE PROFİL İŞLEMLERİ
+           7. GİRİŞ / KAYIT, TAKİP, İÇERİK OLUŞTURMA (REELS GİZLİLİK KURALI) & PROFİL
            ========================================================================= */
         function handleAuth(e) {
             e.preventDefault();
@@ -1550,12 +1471,6 @@
                     avatarUrl: '',
                     bio: 'Los Santos',
                     isPrivate: false,
-                    diamonds: 500,
-                    cash: 5000,
-                    walletCash: 1000,
-                    giftsSentTotal: 0,
-                    giftsReceivedTotal: 0,
-                    equippedBadgeId: null,
                     isOnline: true,
                     lastSeenAt: Date.now()
                 };
@@ -1671,6 +1586,9 @@
         }
 
         function openCreateChoiceModal() {
+            const me = getUser(state.currentUser.id);
+            const isPrivate = Boolean(me && me.isPrivate);
+
             openModal(`
                 <div class="space-y-2.5">
                     <div class="flex items-center justify-between pb-1">
@@ -1684,12 +1602,19 @@
                         </div>
                         <span class="text-xs font-black text-zinc-400">›</span>
                     </button>
-                    <button onclick="openNewPostModal('reel')" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-left">
+                    <button onclick="${isPrivate ? `showToast('Gizli hesaplar Reels paylaşamaz. Profil düzenleden hesabını herkese açık yap.')` : `openNewPostModal('reel')`}" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border ${isPrivate ? 'border-rose-500/30 opacity-60' : 'border-zinc-200 dark:border-zinc-800'} flex items-center justify-between text-left">
                         <div>
-                            <div class="text-xs font-black">Reels</div>
-                            <div class="text-xs text-zinc-500">PC/albümden fotoğraf, konum ve 1 dk müzikli Reels paylaş</div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-black">Reels</span>
+                                ${isPrivate ? '<span class="px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-500 text-[10px] font-black">Gizli Hesap Kilitli</span>' : ''}
+                            </div>
+                            <div class="text-xs text-zinc-500">
+                                ${isPrivate
+                                    ? 'Gizli hesaplar Reels paylaşamaz. Profil düzenleden hesabını herkese açık yap.'
+                                    : 'PC/albümden fotoğraf, konum ve 1 dk müzikli Reels paylaş'}
+                            </div>
                         </div>
-                        <span class="text-xs font-black text-zinc-400">›</span>
+                        <span class="text-xs font-black text-zinc-400">${isPrivate ? 'Kilitli' : '›'}</span>
                     </button>
                     <button onclick="openNewStoryModal()" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-left">
                         <div>
@@ -1740,7 +1665,14 @@
         }
 
         function openNewPostModal(postType = 'post') {
+            const me = getUser(state.currentUser.id);
             const isReel = postType === 'reel';
+
+            if (isReel && me && me.isPrivate) {
+                showToast('Gizli hesaplar Reels paylaşamaz. Önce hesabını herkese açık yap.');
+                return;
+            }
+
             modalTagSelection = [];
             openModal(`
                 <div class="space-y-3">
@@ -1800,6 +1732,13 @@
         }
 
         function submitNewPost(postType = 'post') {
+            const me = getUser(state.currentUser.id);
+            if (postType === 'reel' && me && me.isPrivate) {
+                showToast('Gizli hesaplar Reels paylaşamaz. Önce hesabını herkese açık yap.');
+                closeModal();
+                return;
+            }
+
             const loc = document.getElementById('postLocInput').value.trim() || 'Los Santos';
             const overlayText = (document.getElementById('postOverlayTextInp')?.value || '').trim();
             const rawImg = (document.getElementById('postImgInput').value || window._selectedAlbumDataUrl || '').trim();
@@ -1820,8 +1759,6 @@
                 caption: cap,
                 music: videoId ? { videoId, startSec: mSec } : null,
                 likes: [],
-                giftsCount: 0,
-                giftLogs: [],
                 comments: [],
                 ts: Date.now()
             });
@@ -2123,7 +2060,7 @@
             showToast('Hikaye silindi.');
         }
 
-        /* Reklam Şeridi */
+        /* Ücretsiz Reklam Şeridi */
         function openNewAdModal() {
             const me = getUser(state.currentUser.id);
             const myActiveAds = state.ads.filter(a => a.expiresAt > Date.now() && a.ownerId === me.id);
@@ -2140,10 +2077,10 @@
                         <input id="adTitleInp" type="text" maxlength="45" placeholder="Reklam Başlığı (Örn: Bahama Mamas Parti)" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                         <input id="adSubInp" type="text" maxlength="75" placeholder="Alt Açıklama" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                         <div class="space-y-1">
-                            <label class="text-xs font-bold text-amber-500">Reklam Süresi & Fiyatlandırma:</label>
+                            <label class="text-xs font-bold text-amber-500">Yayın Süresi:</label>
                             <select id="adDaysInp" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-amber-500/40 text-xs font-bold">
-                                <option value="1">1 Günlük Reklam — 1.500 Elmas</option>
-                                <option value="3">3 Günlük Reklam — 3.500 Elmas</option>
+                                <option value="1">1 Günlük Reklam (Ücretsiz)</option>
+                                <option value="3">3 Günlük Reklam (Ücretsiz)</option>
                             </select>
                         </div>
                         <input id="adBizNumInp" type="number" inputmode="numeric" placeholder="İş Yeri Numarası (Örn: 104)" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
@@ -2180,16 +2117,11 @@
             const title = document.getElementById('adTitleInp').value.trim();
             const sub = document.getElementById('adSubInp').value.trim() || 'Los Santos';
             const days = Number(document.getElementById('adDaysInp').value || 1);
-            const cost = days === 3 ? 3500 : 1500;
             const bizNumber = (document.getElementById('adBizNumInp').value || '').trim().replace(/\D/g, '');
 
             if (!title) { showToast('Reklam başlığı yazın.'); return; }
             if (!bizNumber) { showToast('İş yeri numarasını rakamla girin.'); return; }
-            if (!isFounderUser(me) && (me.diamonds || 0) < cost) {
-                showToast(`${days} günlük reklam için ${cost.toLocaleString('tr-TR')} Elmas gerekli.`);
-                return;
-            }
-            if (!isFounderUser(me)) me.diamonds -= cost;
+
             state.ads.unshift({
                 id: 'ad_' + Date.now(),
                 ownerId: me.id,
@@ -2215,10 +2147,6 @@
         /* Profil Düzenleme */
         function openEditProfileModal() {
             const me = getUser(state.currentUser.id);
-            const recvBadges = PRESTIGE_BADGES.filter(b => b.category === 'Hediye Alan');
-            const sentBadges = PRESTIGE_BADGES.filter(b => b.category === 'Hediye Atan');
-            const maviTickBadge = PRESTIGE_BADGES.find(b => b.id === 'blue_tick_1m');
-            const tickUnlocked = isBadgeUnlockedForUser(me, maviTickBadge);
 
             openModal(`
                 <div class="space-y-3">
@@ -2261,51 +2189,10 @@
                         <input id="editBioInp" type="text" maxlength="90" value="${me.bio || ''}" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                     </div>
 
-                    <div class="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-black">Profil Rozetlerin</span>
-                            <span class="text-[11px] font-bold flex items-center gap-1 ${tickUnlocked ? 'text-sky-400' : 'text-zinc-400'}">
-                                ${renderBlueTickIcon()} ${tickUnlocked ? 'Mavi Tık Aktif' : 'Mavi Tık (1M)'}
-                            </span>
-                        </div>
-
-                        <div class="space-y-1">
-                            <div class="text-[11px] font-bold text-zinc-500">Hediye Alan Rozetleri</div>
-                            <div class="grid grid-cols-2 gap-1.5">
-                                ${recvBadges.map(b => {
-                                    const unlocked = isBadgeUnlockedForUser(me, b);
-                                    const eq = me.equippedBadgeId === b.id;
-                                    return `
-                                        <button type="button" onclick="equipUserBadge('${b.id}')" class="p-2 rounded-xl border ${eq ? 'border-sky-400 bg-sky-500/10' : 'border-zinc-300 dark:border-zinc-800'} ${!unlocked ? 'opacity-50' : ''} flex items-center justify-between gap-2 text-left">
-                                            <span class="inline-flex items-center justify-center w-7 h-7 rounded-full ${b.styleClass}">${renderBadgeShapeSvg(b.shape)}</span>
-                                            <span class="text-[10px] font-bold text-zinc-500">${eq ? 'Takılı' : (unlocked ? 'Tak' : `${b.min.toLocaleString('tr-TR')}`)}</span>
-                                        </button>
-                                    `;
-                                }).join('')}
-                            </div>
-                        </div>
-
-                        <div class="space-y-1">
-                            <div class="text-[11px] font-bold text-zinc-500">Hediye Atan Rozetleri</div>
-                            <div class="grid grid-cols-2 gap-1.5">
-                                ${sentBadges.map(b => {
-                                    const unlocked = isBadgeUnlockedForUser(me, b);
-                                    const eq = me.equippedBadgeId === b.id;
-                                    return `
-                                        <button type="button" onclick="equipUserBadge('${b.id}')" class="p-2 rounded-xl border ${eq ? 'border-sky-400 bg-sky-500/10' : 'border-zinc-300 dark:border-zinc-800'} ${!unlocked ? 'opacity-50' : ''} flex items-center justify-between gap-2 text-left">
-                                            <span class="inline-flex items-center justify-center w-7 h-7 rounded-full ${b.styleClass}">${renderBadgeShapeSvg(b.shape)}</span>
-                                            <span class="text-[10px] font-bold text-zinc-500">${eq ? 'Takılı' : (unlocked ? 'Tak' : `${b.min.toLocaleString('tr-TR')}`)}</span>
-                                        </button>
-                                    `;
-                                }).join('')}
-                            </div>
-                        </div>
-                    </div>
-
                     <div class="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
                         <div>
                             <div class="text-xs font-black">Gizli Hesap</div>
-                            <div class="text-[11px] text-zinc-500">Açıkken yalnızca onayladığın takipçiler gönderilerini görür</div>
+                            <div class="text-[11px] text-zinc-500">Açıkken yalnızca onayladığın takipçiler gönderilerini görür ve Reels paylaşılamaz</div>
                         </div>
                         <input id="editPrivateChk" type="checkbox" ${me.isPrivate ? 'checked' : ''} class="w-4 h-4 accent-sky-500">
                     </div>
@@ -2390,27 +2277,36 @@
         }
 
         /* =========================================================================
-           10. EKRAN RENDER FONKSİYONLARI
+           8. EKRAN RENDER FONKSİYONLARI
            ========================================================================= */
         function renderAuthScreen() {
             const isLogin = state.authMode === 'login';
+            const hasClientId = Boolean((rinaCfg.clientId || '').trim());
             return `
-                <div class="p-5 flex flex-col justify-center min-h-full max-w-md mx-auto space-y-4">
+                <div class="p-5 flex flex-col justify-center min-h-full max-w-md mx-auto space-y-5">
                     <div class="text-center space-y-1">
-                        <h2 class="text-3xl font-black italic tracking-tight">LSLive</h2>
-                        <p class="text-xs text-zinc-500 dark:text-zinc-400">Los Santos Fotoğraf, Hikaye & Sosyal Medya Ağı</p>
+                        <h2 class="text-4xl font-black italic tracking-tight">LSLive</h2>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400">Rina Roleplay Sosyal Ağı</p>
                     </div>
 
-                    <div class="space-y-1">
-                        <button type="button" onclick="startRinaOAuth()" class="w-full py-3 rounded-2xl bg-sky-500 text-white font-black text-xs shadow-sm flex items-center justify-center gap-2 hover:opacity-90 transition">
+                    <div class="space-y-2">
+                        <button type="button" onclick="startRinaOAuth()" class="w-full py-3.5 rounded-2xl bg-sky-500 text-white font-black text-xs shadow-sm flex items-center justify-center gap-2 hover:opacity-90 transition">
                             <span class="px-1.5 py-0.5 rounded bg-white text-sky-600 text-[11px] font-black">R</span>
-                            <span>Rina ile Giriş Yap</span>
+                            <span>Rina Club ile Giriş Yap</span>
                         </button>
-                        <div class="text-right">
-                            <button type="button" onclick="openRinaSettingsModal()" class="text-[11px] text-zinc-500 hover:underline">
-                                Rina API / Client ID Ayarla
+                        <div class="flex items-center justify-between px-1">
+                            <a href="${RINA_DEVELOPERS_URL}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-zinc-500 hover:underline">
+                                Rina Developers Portal ↗
+                            </a>
+                            <button type="button" onclick="openRinaSettingsModal()" class="text-[11px] font-black ${hasClientId ? 'text-emerald-500' : 'text-amber-500'} underline">
+                                ${hasClientId ? 'Client ID Kayıtlı ✓' : 'Client ID Ayarla (Gerekli)'}
                             </button>
                         </div>
+                    </div>
+
+                    <div class="relative flex items-center justify-center">
+                        <div class="border-t border-zinc-200 dark:border-zinc-800 w-full"></div>
+                        <span class="px-3 bg-white dark:bg-black text-[11px] text-zinc-400 font-bold shrink-0">veya</span>
                     </div>
 
                     <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-zinc-200 dark:bg-zinc-900">
@@ -2420,7 +2316,7 @@
 
                     ${isLogin ? `
                         <form onsubmit="handleAuth(event)" class="space-y-3 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-4 rounded-3xl">
-                            <input id="loginUser" type="text" placeholder="Kullanıcı adı veya takma ad" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <input id="loginUser" type="text" placeholder="Kullanıcı adı" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
                             <input id="loginPass" type="password" placeholder="Şifre" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
                             <button type="submit" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">Giriş Yap</button>
                         </form>
@@ -2531,7 +2427,6 @@
                                             <div>
                                                 <div class="flex items-center gap-1.5 flex-wrap">
                                                     <span class="text-xs font-black">${author.name}</span>
-                                                    ${renderBadgePill(author)}
                                                     ${post.type === 'reel' ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-zinc-200 dark:bg-zinc-800 font-bold">Reels</span>' : ''}
                                                 </div>
                                                 ${post.location ? `
@@ -2607,18 +2502,6 @@
                                                     </svg>
                                                 </button>
                                             </div>
-
-                                            <div class="flex items-center gap-1.5">
-                                                <button onclick="openPostGiftsListModal('${post.id}')" title="Hediye Kutusu" class="relative p-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-500 flex items-center justify-center">
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.25v8.25a1.5 1.5 0 01-1.5 1.5H5.25a1.5 1.5 0 01-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 109.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1114.625 7.5H12m0 0V21m-8.625-9.75h18c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125h-18c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
-                                                    </svg>
-                                                    <span class="ml-1 text-[10px] font-black">${post.giftsCount || 0}</span>
-                                                </button>
-                                                <button onclick="openSendGiftModal('${author.id}', 'post', '${post.id}')" class="px-2.5 py-1 rounded-lg bg-sky-500 text-white text-xs font-black">
-                                                    + Hediye
-                                                </button>
-                                            </div>
                                         </div>
 
                                         <div class="flex items-center justify-between text-xs font-black">
@@ -2666,13 +2549,17 @@
 
         function renderReelsScreen() {
             const me = state.currentUser;
+            const isPrivate = Boolean(me && me.isPrivate);
             const reelPosts = state.posts.filter(p => (p.type === 'reel' || p.imageUrl) && canViewUserContent(getUser(p.userId)));
 
             return `
                 <div class="max-w-lg mx-auto h-full overflow-y-auto snap-y snap-mandatory bg-black text-white">
                     <div class="sticky top-0 z-10 px-4 py-2.5 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent">
                         <span class="text-sm font-black">Reels</span>
-                        <button onclick="openNewPostModal('reel')" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-xs font-black">+ Reels Ekle</button>
+                        ${isPrivate
+                            ? `<button onclick="showToast('Gizli hesaplar Reels paylaşamaz. Profil düzenleden hesabını herkese açık yap.')" class="px-3 py-1 rounded-full bg-white/10 text-zinc-400 text-xs font-black">Gizli Hesap (Reels Kapalı)</button>`
+                            : `<button onclick="openNewPostModal('reel')" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-xs font-black">+ Reels Ekle</button>`
+                        }
                     </div>
 
                     ${reelPosts.length ? reelPosts.map(r => {
@@ -2700,7 +2587,6 @@
                                         <div onclick="state.viewedProfileId='${author.id}'; renderApp()" class="flex items-center gap-2 cursor-pointer flex-wrap">
                                             ${renderAvatar(author, 'w-9 h-9 text-xs')}
                                             <span class="text-xs font-black text-white">${author.name}</span>
-                                            ${renderBadgePill(author)}
                                         </div>
                                         ${r.location ? `
                                             <div class="inline-flex items-center gap-1 text-[11px] text-zinc-300">
@@ -2742,15 +2628,6 @@
                                             </svg>
                                             <span class="text-xs font-black">${(r.comments || []).length}</span>
                                         </button>
-                                        <button onclick="openPostGiftsListModal('${r.id}')" title="Hediye Kutusu" class="p-2 rounded-full bg-amber-500 text-zinc-950 flex items-center gap-1 text-[11px] font-black">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 11.25v8.25a1.5 1.5 0 01-1.5 1.5H5.25a1.5 1.5 0 01-1.5-1.5v-8.25M12 4.875A2.625 2.625 0 109.375 7.5H12m0-2.625V7.5m0-2.625A2.625 2.625 0 1114.625 7.5H12m0 0V21m-8.625-9.75h18c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125h-18c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
-                                            </svg>
-                                            <span>${r.giftsCount || 0}</span>
-                                        </button>
-                                        <button onclick="openSendGiftModal('${author.id}', 'post', '${r.id}')" class="px-2.5 py-1 rounded-full bg-sky-500 text-white text-[11px] font-black">
-                                            + Hediye
-                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -2786,7 +2663,6 @@
                                         <div class="min-w-0">
                                             <div class="flex items-center gap-1.5 flex-wrap">
                                                 <span class="text-xs font-black truncate">${u.name}</span>
-                                                ${renderBadgePill(u)}
                                                 ${u.isPrivate ? '<span class="text-[10px] text-zinc-400">Gizli</span>' : ''}
                                             </div>
                                             <div class="text-[11px] text-zinc-500 truncate">${u.bio || ''}</div>
@@ -2933,7 +2809,6 @@
                                 </svg>
                             ` : ''}
                             <span class="text-base font-black">${user.username}</span>
-                            ${renderBadgePill(user)}
                         </div>
                         ${isMe ? `<button onclick="logout()" class="text-xs font-bold text-rose-500">Çıkış</button>` : ''}
                     </div>
@@ -2979,15 +2854,12 @@
                                 </button>
                             </div>
                         ` : `
-                            <div class="grid grid-cols-3 gap-1.5">
+                            <div class="grid grid-cols-2 gap-2">
                                 <button onclick="toggleFollow('${user.id}')" class="py-2 rounded-lg font-bold text-xs ${(isFol || isReq) ? 'bg-zinc-200 dark:bg-zinc-900' : 'bg-sky-500 text-white'}">
                                     ${isFol ? 'Takiptesin' : (isReq ? 'İstek Gönderildi' : (user.isPrivate ? 'İstek Gönder' : 'Takip Et'))}
                                 </button>
                                 <button onclick="state.viewedProfileId=null; state.activeTab='dm'; state.activeDmUserId='${user.id}'; renderApp()" class="py-2 rounded-lg bg-zinc-200/80 dark:bg-zinc-900 font-bold text-xs">
                                     Mesaj
-                                </button>
-                                <button onclick="openSendGiftModal('${user.id}', 'profile', '${user.id}')" class="py-2 rounded-lg bg-sky-500/15 text-sky-500 font-bold text-xs">
-                                    Hediye
                                 </button>
                             </div>
                         `}
@@ -3036,8 +2908,6 @@
             const createBtn = document.getElementById('headerCreateBtn');
             const notifBtn = document.getElementById('headerNotifBtn');
             const adBtn = document.getElementById('headerAdBtn');
-            const diaBtn = document.getElementById('headerDiamondBtn');
-            const diaCount = document.getElementById('headerDiamondCount');
             const reqDot = document.getElementById('reqBadgeDot');
             const main = document.getElementById('mainContent');
             const dmDot = document.getElementById('dmUnreadBadge');
@@ -3047,7 +2917,6 @@
                 createBtn.classList.add('hidden');
                 notifBtn.classList.add('hidden');
                 adBtn.classList.add('hidden');
-                diaBtn.classList.add('hidden');
                 main.innerHTML = renderAuthScreen();
                 return;
             }
@@ -3059,9 +2928,6 @@
             createBtn.classList.remove('hidden');
             notifBtn.classList.remove('hidden');
             adBtn.classList.remove('hidden');
-            diaBtn.classList.remove('hidden');
-            diaBtn.classList.add('flex');
-            if (diaCount) diaCount.textContent = isFounderUser(me) ? '∞' : (me.diamonds || 0).toLocaleString('tr-TR');
 
             const pendingReqs = (state.followRequests[me.id] || []).length;
             if (reqDot) reqDot.classList.toggle('hidden', pendingReqs <= 0);
@@ -3116,6 +2982,9 @@
         if (state.currentUser) updateCurrentUserPresence(true, false);
         initYoutubeMusicApi();
         handleRinaOAuthCallback();
+        if (rinaAuth.accessToken && !state.currentUser) {
+            fetchRinaUserAndCharacters();
+        }
         pullWorldState();
         setInterval(pullWorldState, 2000);
         setInterval(() => {
