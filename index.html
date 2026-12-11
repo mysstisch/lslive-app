@@ -23,6 +23,10 @@
             -webkit-user-select: none;
             -webkit-touch-callout: none;
         }
+        input, textarea, select {
+            user-select: text !important;
+            -webkit-user-select: text !important;
+        }
         ::-webkit-scrollbar { width: 4px; height: 4px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: rgba(161, 161, 170, 0.35); border-radius: 9999px; }
@@ -92,7 +96,35 @@
             postToRinaPhone({ rinaPhone: "log", level: "info", text: "ready" });
             postToRinaPhone({ rinaPhone: "ready", app: RINA_APP_SLUG });
         });
+
+        /* TAB VE ESC TUŞU YÖNETİMİ (Oyun içi çerçevede Tab geçişinin bozulmaması için) */
         document.addEventListener("keydown", (e) => {
+            if (e.key === "Tab") {
+                const active = document.activeElement;
+                const scope = (document.getElementById("modalOverlay") && !document.getElementById("modalOverlay").classList.contains("hidden"))
+                    ? document.getElementById("modalOverlay")
+                    : document;
+                const focusables = Array.from(
+                    scope.querySelectorAll('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])')
+                ).filter(el => el.offsetParent !== null);
+
+                if (focusables.length > 0) {
+                    const idx = focusables.indexOf(active);
+                    if (idx !== -1) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const nextIdx = e.shiftKey
+                            ? (idx - 1 + focusables.length) % focusables.length
+                            : (idx + 1) % focusables.length;
+                        focusables[nextIdx].focus();
+                        if (typeof focusables[nextIdx].select === "function" && focusables[nextIdx].tagName === "INPUT") {
+                            try { focusables[nextIdx].select(); } catch (_) {}
+                        }
+                    }
+                }
+                return;
+            }
+
             if (e.key === "Escape") {
                 const modal = document.getElementById("modalOverlay");
                 const story = document.getElementById("storyViewerOverlay");
@@ -106,7 +138,7 @@
                 }
                 postToRinaPhone({ rinaPhone: "esc" });
             }
-        });
+        }, true);
     </script>
 </head>
 <body class="h-screen w-screen overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-100 transition-colors duration-200">
@@ -123,10 +155,6 @@
             </div>
 
             <div class="flex items-center gap-1 shrink-0">
-                <button id="headerAdBtn" onclick="openNewAdModal()" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-[11px] font-black">
-                    Reklam
-                </button>
-
                 <button id="headerNotifBtn" onclick="openNotificationsModal()" class="hidden relative p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition" title="Bildirimler & Takip İstekleri">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/>
@@ -201,7 +229,7 @@
         </div>
     </div>
 
-    <!-- Gizli 1 Dakikalık YouTube Müzik Oynatıcı -->
+    <!-- Gizli YouTube Müzik Oynatıcı -->
     <div style="position:fixed; left:-9999px; top:-9999px; width:200px; height:200px; opacity:0.01; pointer-events:none;">
         <div id="ytMusicHost"></div>
     </div>
@@ -218,7 +246,8 @@
         const RINA_STATE_KEY = 'lslive_rina_oauth_state';
         const RINA_VERIFIER_KEY = 'lslive_rina_pkce_verifier';
         const PRESENCE_TIMEOUT_MS = 45 * 1000;
-        const CLIP_DURATION_SEC = 60;
+        const DEFAULT_CLIP_DURATION_SEC = 60;
+        const ALLOWED_CLIP_DURATIONS = [15, 30, 60];
         const MAX_USER_ACTIVE_ADS = 2;
 
         const STORY_BG_PRESETS = [
@@ -270,8 +299,8 @@
                 taggedUsers: ['moulinrouge'],
                 imageUrl: '',
                 overlayText: 'LSLive Yayında!',
-                caption: 'Gönderilere ve Reels videolarına istediğin dakikadan itibaren 1 dakikalık müzik ekleyebilir, kişi etiketleyebilirsin @moulinrouge',
-                music: { videoId: 'jfKfPfyJRdk', startSec: 10 },
+                caption: 'Gönderilere, Reels videolarına ve Hikayelere 15 sn, 30 sn veya 1 dk YouTube müziği ekleyebilirsin @moulinrouge',
+                music: { videoId: 'jfKfPfyJRdk', startSec: 10, durationSec: 60 },
                 likes: ['10002'],
                 comments: [{ id: 'c_init_1', userId: '10002', text: 'Harika görünüyor!', ts: Date.now() - 60000 }],
                 archived: false,
@@ -284,9 +313,10 @@
                 id: 'story_init_1',
                 userId: '10001',
                 imageUrl: '',
-                text: 'LSLive Hikayeler Aktif! Üzerine basılı tutarak durdurabilir, bırakınca devam ettirebilirsin.',
+                text: 'LSLive Hikayeler Aktif! Müzik ve yazı ekleyip paylaşabilirsin.',
                 location: 'Los Santos',
                 taggedUsers: [],
+                music: null,
                 bgClass: 'bg-gradient-to-br from-purple-700 via-fuchsia-800 to-zinc-950',
                 expiresAt: Date.now() + 86400000,
                 viewers: ['10001'],
@@ -338,10 +368,12 @@
         let clipLoopTimer = null;
         let activeYtVideoId = null;
         let activeYtStartSec = 0;
+        let activeYtDurationSec = DEFAULT_CLIP_DURATION_SEC;
         let feedScrollObserver = null;
         let storyTimerObj = { remaining: 5000, startedAt: 0, timeoutId: null, paused: false };
         let modalTagSelection = [];
         let musicPlaySeq = 0;
+        let activeModalMusicDuration = 30;
 
         function isFounderUser(u) {
             if (!u) return false;
@@ -401,7 +433,7 @@
         }
 
         /* =========================================================================
-           2. 1 DAKİKALIK YOUTUBE MÜZİK MOTORU
+           2. 15 SN / 30 SN / 1 DK YOUTUBE MÜZİK MOTORU
            ========================================================================= */
         function extractYoutubeId(url) {
             if (!url) return null;
@@ -418,12 +450,38 @@
             return `${m}:${String(s).padStart(2, '0')}`;
         }
 
-        function onPostMusicTimeRangeChange(val) {
+        function formatDurationShortLabel(durSec) {
+            const d = Number(durSec) || DEFAULT_CLIP_DURATION_SEC;
+            return d === 60 ? '1 Dk' : `${d} Sn`;
+        }
+
+        function selectMusicClipDuration(durSec, prefix = 'post') {
+            const cleanDur = ALLOWED_CLIP_DURATIONS.includes(Number(durSec)) ? Number(durSec) : 30;
+            activeModalMusicDuration = cleanDur;
+            const hiddenInp = document.getElementById(`${prefix}MusicDuration`);
+            if (hiddenInp) hiddenInp.value = String(cleanDur);
+
+            document.querySelectorAll(`[data-dur-btn="${prefix}"]`).forEach(btn => {
+                const bVal = Number(btn.getAttribute('data-dur-val'));
+                const isSel = bVal === cleanDur;
+                btn.className = `py-1.5 rounded-lg text-[11px] font-black border transition ${isSel
+                    ? 'bg-sky-500 text-white border-sky-500'
+                    : 'bg-white dark:bg-zinc-900 border-zinc-300 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300'}`;
+            });
+
+            const secInp = document.getElementById(`${prefix}MusicSec`);
+            onModalMusicTimeRangeChange(secInp ? secInp.value : 0, prefix);
+        }
+
+        function onModalMusicTimeRangeChange(val, prefix = 'post') {
             const startSec = Math.max(0, Number(val) || 0);
-            const endSec = startSec + CLIP_DURATION_SEC;
-            const lbl = document.getElementById('postMusicRangeLabel');
-            if (lbl) lbl.textContent = `${formatSecondsToMmSs(startSec)} - ${formatSecondsToMmSs(endSec)} (1 Dk)`;
-            const urlInp = document.getElementById('postMusicUrl');
+            const durInp = document.getElementById(`${prefix}MusicDuration`);
+            const durSec = durInp ? (Number(durInp.value) || activeModalMusicDuration || 30) : (activeModalMusicDuration || 30);
+            const endSec = startSec + durSec;
+            const lbl = document.getElementById(`${prefix}MusicRangeLabel`);
+            if (lbl) lbl.textContent = `${formatSecondsToMmSs(startSec)} - ${formatSecondsToMmSs(endSec)} (${formatDurationShortLabel(durSec)})`;
+
+            const urlInp = document.getElementById(`${prefix}MusicUrl`);
             const vid = extractYoutubeId(urlInp ? urlInp.value : '');
             if (vid && ytMusicReady && ytMusicPlayer) {
                 try {
@@ -433,6 +491,37 @@
                     ytMusicPlayer.playVideo();
                 } catch (_) {}
             }
+        }
+
+        function renderMusicSelectorBlock(prefix = 'post', defaultDur = 30) {
+            activeModalMusicDuration = defaultDur;
+            return `
+                <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-black">YouTube Şarkı Kesiti</span>
+                        <span id="${prefix}MusicRangeLabel" class="text-[11px] font-black text-sky-500">0:00 - ${formatSecondsToMmSs(defaultDur)} (${formatDurationShortLabel(defaultDur)})</span>
+                    </div>
+                    <input id="${prefix}MusicUrl" type="text" oninput="onModalMusicTimeRangeChange(document.getElementById('${prefix}MusicSec').value, '${prefix}')" placeholder="YouTube Şarkı Linki yapıştır..." class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                    
+                    <div class="space-y-1">
+                        <div class="text-[10.5px] font-bold text-zinc-500">Şarkı Süresi Seç (En Fazla 1 Dk):</div>
+                        <input id="${prefix}MusicDuration" type="hidden" value="${defaultDur}">
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" data-dur-btn="${prefix}" data-dur-val="15" onclick="selectMusicClipDuration(15, '${prefix}')" class="py-1.5 rounded-lg text-[11px] font-black border transition ${defaultDur === 15 ? 'bg-sky-500 text-white border-sky-500' : 'bg-white dark:bg-zinc-900 border-zinc-300 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300'}">15 Saniye</button>
+                            <button type="button" data-dur-btn="${prefix}" data-dur-val="30" onclick="selectMusicClipDuration(30, '${prefix}')" class="py-1.5 rounded-lg text-[11px] font-black border transition ${defaultDur === 30 ? 'bg-sky-500 text-white border-sky-500' : 'bg-white dark:bg-zinc-900 border-zinc-300 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300'}">30 Saniye</button>
+                            <button type="button" data-dur-btn="${prefix}" data-dur-val="60" onclick="selectMusicClipDuration(60, '${prefix}')" class="py-1.5 rounded-lg text-[11px] font-black border transition ${defaultDur === 60 ? 'bg-sky-500 text-white border-sky-500' : 'bg-white dark:bg-zinc-900 border-zinc-300 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300'}">1 Dakika</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-[10px] text-zinc-500 font-bold">
+                            <span>Başlangıç Dakikasını Kaydır:</span>
+                            <span>0:00 — 5:00</span>
+                        </div>
+                        <input id="${prefix}MusicSec" type="range" min="0" max="300" step="1" value="0" oninput="onModalMusicTimeRangeChange(this.value, '${prefix}')" class="w-full accent-sky-500 cursor-pointer">
+                    </div>
+                </div>
+            `;
         }
 
         function initYoutubeMusicApi() {
@@ -473,6 +562,7 @@
             const uniqueKey = `post_${post.id}`;
             const videoId = post.music.videoId;
             const startSec = Number(post.music.startSec || 0);
+            const durSec = Number(post.music.durationSec || DEFAULT_CLIP_DURATION_SEC);
 
             clearInterval(clipLoopTimer);
             musicPlaySeq++;
@@ -482,6 +572,7 @@
                 state.activeMusicKey = null;
                 activeYtVideoId = null;
                 activeYtStartSec = 0;
+                activeYtDurationSec = DEFAULT_CLIP_DURATION_SEC;
                 if (ytMusicReady && ytMusicPlayer) {
                     try { ytMusicPlayer.pauseVideo(); ytMusicPlayer.stopVideo(); } catch (_) {}
                 }
@@ -492,16 +583,52 @@
                 state.activeMusicKey = uniqueKey;
                 activeYtVideoId = videoId;
                 activeYtStartSec = startSec;
+                activeYtDurationSec = durSec;
                 state.musicMuted = false;
-                playOneMinuteLoop(videoId, startSec, true, musicPlaySeq);
+                playMusicClipLoop(videoId, startSec, durSec, true, musicPlaySeq);
             }
             updateMusicButtonsUi();
         }
 
-        function autoPlayPostMusic(uniqueKey, videoId, startSec = 0) {
+        function handleStoryAudioToggle(storyId) {
+            const st = state.stories.find(s => s.id === storyId);
+            if (!st || !st.music || !st.music.videoId) return;
+            const uniqueKey = `story_${st.id}`;
+            const videoId = st.music.videoId;
+            const startSec = Number(st.music.startSec || 0);
+            const durSec = Number(st.music.durationSec || DEFAULT_CLIP_DURATION_SEC);
+
+            clearInterval(clipLoopTimer);
+            musicPlaySeq++;
+
+            if (state.activeMusicKey === uniqueKey && !state.musicMuted) {
+                state.musicMuted = true;
+                state.activeMusicKey = null;
+                activeYtVideoId = null;
+                activeYtStartSec = 0;
+                activeYtDurationSec = DEFAULT_CLIP_DURATION_SEC;
+                if (ytMusicReady && ytMusicPlayer) {
+                    try { ytMusicPlayer.pauseVideo(); ytMusicPlayer.stopVideo(); } catch (_) {}
+                }
+            } else {
+                if (ytMusicReady && ytMusicPlayer) {
+                    try { ytMusicPlayer.stopVideo(); } catch (_) {}
+                }
+                state.activeMusicKey = uniqueKey;
+                activeYtVideoId = videoId;
+                activeYtStartSec = startSec;
+                activeYtDurationSec = durSec;
+                state.musicMuted = false;
+                playMusicClipLoop(videoId, startSec, durSec, true, musicPlaySeq);
+            }
+            updateMusicButtonsUi();
+        }
+
+        function autoPlayPostMusic(uniqueKey, videoId, startSec = 0, durSec = DEFAULT_CLIP_DURATION_SEC) {
             if (!videoId) return;
             const secNum = Number(startSec) || 0;
-            if (state.activeMusicKey === uniqueKey && activeYtVideoId === videoId && activeYtStartSec === secNum) return;
+            const durNum = Number(durSec) || DEFAULT_CLIP_DURATION_SEC;
+            if (state.activeMusicKey === uniqueKey && activeYtVideoId === videoId && activeYtStartSec === secNum && activeYtDurationSec === durNum) return;
 
             clearInterval(clipLoopTimer);
             musicPlaySeq++;
@@ -510,6 +637,7 @@
                 state.activeMusicKey = null;
                 activeYtVideoId = null;
                 activeYtStartSec = 0;
+                activeYtDurationSec = DEFAULT_CLIP_DURATION_SEC;
                 if (ytMusicReady && ytMusicPlayer) {
                     try { ytMusicPlayer.stopVideo(); } catch (_) {}
                 }
@@ -520,7 +648,8 @@
             state.activeMusicKey = uniqueKey;
             activeYtVideoId = videoId;
             activeYtStartSec = secNum;
-            playOneMinuteLoop(videoId, secNum, false, musicPlaySeq);
+            activeYtDurationSec = durNum;
+            playMusicClipLoop(videoId, secNum, durNum, false, musicPlaySeq);
             updateMusicButtonsUi();
         }
 
@@ -528,7 +657,8 @@
             document.querySelectorAll('[data-music-btn]').forEach(btn => {
                 const key = btn.getAttribute('data-music-btn');
                 const startSec = Number(btn.getAttribute('data-music-start') || 0);
-                const rangeStr = `${formatSecondsToMmSs(startSec)}-${formatSecondsToMmSs(startSec + CLIP_DURATION_SEC)}`;
+                const durSec = Number(btn.getAttribute('data-music-dur') || DEFAULT_CLIP_DURATION_SEC);
+                const rangeStr = `${formatSecondsToMmSs(startSec)}-${formatSecondsToMmSs(startSec + durSec)}`;
                 const isActive = key === state.activeMusicKey && !state.musicMuted;
                 const dot = btn.querySelector('[data-music-dot]');
                 const lbl = btn.querySelector('[data-music-lbl]');
@@ -537,15 +667,16 @@
             });
         }
 
-        function playOneMinuteLoop(videoId, startSec, forceUnmute = false, seqId = musicPlaySeq) {
+        function playMusicClipLoop(videoId, startSec, durSec = DEFAULT_CLIP_DURATION_SEC, forceUnmute = false, seqId = musicPlaySeq) {
             clearInterval(clipLoopTimer);
             if (!ytMusicReady || !ytMusicPlayer) return;
+            const cleanDur = Number(durSec) || DEFAULT_CLIP_DURATION_SEC;
             try {
                 if (forceUnmute) state.musicMuted = false;
                 ytMusicPlayer.loadVideoById({
                     videoId,
                     startSeconds: startSec,
-                    endSeconds: startSec + CLIP_DURATION_SEC
+                    endSeconds: startSec + cleanDur
                 });
                 if (state.musicMuted) {
                     ytMusicPlayer.mute();
@@ -566,7 +697,7 @@
                         ytMusicPlayer.setVolume(85);
                         ytMusicPlayer.playVideo();
                     } catch (_) {}
-                }, CLIP_DURATION_SEC * 1000);
+                }, cleanDur * 1000);
             } catch (_) {}
         }
 
@@ -576,6 +707,7 @@
             state.activeMusicKey = null;
             activeYtVideoId = null;
             activeYtStartSec = 0;
+            activeYtDurationSec = DEFAULT_CLIP_DURATION_SEC;
             if (ytMusicReady && ytMusicPlayer) {
                 try { ytMusicPlayer.pauseVideo(); ytMusicPlayer.stopVideo(); } catch (_) {}
             }
@@ -610,7 +742,8 @@
                     const key = el.getAttribute('data-auto-music-key');
                     const vid = el.getAttribute('data-video-id');
                     const sec = Number(el.getAttribute('data-start-sec') || 0);
-                    if (vid) autoPlayPostMusic(key, vid, sec);
+                    const dur = Number(el.getAttribute('data-dur-sec') || DEFAULT_CLIP_DURATION_SEC);
+                    if (vid) autoPlayPostMusic(key, vid, sec, dur);
                 } else {
                     const anyVisible = items.some(el => {
                         const r = el.getBoundingClientRect();
@@ -629,7 +762,8 @@
                     autoPlayPostMusic(
                         first.getAttribute('data-auto-music-key'),
                         first.getAttribute('data-video-id'),
-                        Number(first.getAttribute('data-start-sec') || 0)
+                        Number(first.getAttribute('data-start-sec') || 0),
+                        Number(first.getAttribute('data-dur-sec') || DEFAULT_CLIP_DURATION_SEC)
                     );
                 }
             }
@@ -918,22 +1052,6 @@
                         params: { serverId: RINA_SERVER_ID, title, message }
                     }).catch(() => {});
                 }
-            }
-        }
-
-        async function sendRinaInGameNotification(endpoint, title, message) {
-            if (!rinaAuth.accessToken) {
-                showToast('Önce Rina Club ile giriş yapmalısınız.');
-                return;
-            }
-            try {
-                await rinaGatewayApiCall(endpoint, {
-                    method: 'POST',
-                    params: { serverId: RINA_SERVER_ID, title, message }
-                });
-                showToast('Oyun içi bildirim gönderildi.');
-            } catch (err) {
-                showToast(`Bildirim hatası: ${err.message}`);
             }
         }
 
@@ -1778,7 +1896,7 @@
                     <button onclick="openNewPostModal('post')" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-left">
                         <div>
                             <div class="text-xs font-black">Gönderi</div>
-                            <div class="text-xs text-zinc-500">Fotoğraf, yazı, kişi etiketi ve 1 dk YouTube müziği ekle</div>
+                            <div class="text-xs text-zinc-500">Fotoğraf, yazı, kişi etiketi ve 15sn/30sn/1dk YouTube müziği ekle</div>
                         </div>
                         <span class="text-xs font-black text-zinc-400">›</span>
                     </button>
@@ -1791,7 +1909,7 @@
                             <div class="text-xs text-zinc-500">
                                 ${isPrivate
                                     ? 'Profilin gizli olduğu için Reels videoların Keşfet\'e düşmez, sadece profilinde gözükür.'
-                                    : 'Fotoğraf, konum ve 1 dk müzikli Reels paylaş'}
+                                    : 'Fotoğraf ve 15sn/30sn/1dk müzikli Reels paylaş'}
                             </div>
                         </div>
                         <span class="text-xs font-black text-zinc-400">›</span>
@@ -1799,7 +1917,7 @@
                     <button onclick="openNewStoryModal()" class="w-full p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-left">
                         <div>
                             <div class="text-xs font-black">Hikaye (Story)</div>
-                            <div class="text-xs text-zinc-500">Fotoğraf veya yazılı 24 saatlik hikaye paylaş</div>
+                            <div class="text-xs text-zinc-500">Fotoğraf, yazı ve 15sn/30sn/1dk YouTube şarkısı ile 24 saatlik hikaye paylaş</div>
                         </div>
                         <span class="text-xs font-black text-zinc-400">›</span>
                     </button>
@@ -1874,15 +1992,8 @@
                     </div>
 
                     <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
-                        <div class="text-xs font-black">Resmin Üstüne Yazı & Konum</div>
+                        <div class="text-xs font-black">Resmin Üstüne Yazı</div>
                         <input id="postOverlayTextInp" type="text" maxlength="80" oninput="const el=document.getElementById('postOverlayLivePreview'); if(el){ el.textContent=this.value.trim(); el.classList.toggle('hidden', !this.value.trim()); }" placeholder="Resmin üzerine yazılacak yazı..." class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
-                        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800">
-                            <svg class="w-4 h-4 text-rose-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
-                            </svg>
-                            <input id="postLocInput" type="text" placeholder="Konum yazın (Örn: Vespucci Sahili)" class="flex-1 bg-transparent text-xs outline-none">
-                        </div>
                     </div>
 
                     <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1.5">
@@ -1890,20 +2001,7 @@
                         <div id="modalTaggedUsersList" class="flex flex-wrap gap-1.5"></div>
                     </div>
 
-                    <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-black">Müzik Kesiti Seç (YouTube • 1 Dk)</span>
-                            <span id="postMusicRangeLabel" class="text-[11px] font-black text-sky-500">0:00 - 1:00 (1 Dk)</span>
-                        </div>
-                        <input id="postMusicUrl" type="text" oninput="onPostMusicTimeRangeChange(document.getElementById('postMusicSec').value)" placeholder="YouTube Şarkı Linki yapıştır..." class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs">
-                        <div class="space-y-1">
-                            <div class="flex items-center justify-between text-[10px] text-zinc-500 font-bold">
-                                <span>Başlangıç Dakikasını Kaydır:</span>
-                                <span>0:00 — 5:00</span>
-                            </div>
-                            <input id="postMusicSec" type="range" min="0" max="300" step="1" value="0" oninput="onPostMusicTimeRangeChange(this.value)" class="w-full accent-sky-500 cursor-pointer">
-                        </div>
-                    </div>
+                    ${renderMusicSelectorBlock('post', 30)}
 
                     <textarea id="postCapInput" rows="2" placeholder="Alt açıklama yaz..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs"></textarea>
                     <button onclick="submitNewPost('${postType}')" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Paylaş</button>
@@ -1914,12 +2012,12 @@
 
         function submitNewPost(postType = 'post') {
             const me = getUser(state.currentUser.id);
-            const loc = document.getElementById('postLocInput').value.trim() || 'Los Santos';
             const overlayText = (document.getElementById('postOverlayTextInp')?.value || '').trim();
             const rawImg = (document.getElementById('postImgInput').value || window._selectedAlbumDataUrl || '').trim();
             const cap = document.getElementById('postCapInput').value.trim();
             const mUrl = document.getElementById('postMusicUrl').value.trim();
             const mSec = Math.max(0, Number(document.getElementById('postMusicSec').value) || 0);
+            const mDur = Number(document.getElementById('postMusicDuration')?.value) || 30;
             const videoId = extractYoutubeId(mUrl);
 
             if (!rawImg && !cap && !overlayText) { showToast('Albümden fotoğraf seçin veya yazı yazın.'); return; }
@@ -1930,12 +2028,12 @@
                 id: newPostId,
                 userId: state.currentUser.id,
                 type: postType,
-                location: loc,
+                location: '',
                 taggedUsers: [...modalTagSelection],
                 imageUrl: normalizeImageUrl(rawImg),
                 overlayText,
                 caption: cap,
-                music: videoId ? { videoId, startSec: mSec } : null,
+                music: videoId ? { videoId, startSec: mSec, durationSec: mDur } : null,
                 likes: [],
                 comments: [],
                 archived: false,
@@ -2046,8 +2144,9 @@
                 userId: state.currentUser.id,
                 imageUrl: post.imageUrl || '',
                 text: sharedText.slice(0, 160),
-                location: post.location || '',
+                location: '',
                 taggedUsers: [author.username],
+                music: post.music ? { ...post.music } : null,
                 bgClass: STORY_BG_PRESETS[2].cls,
                 expiresAt: Date.now() + 86400000,
                 viewers: [state.currentUser.id],
@@ -2199,18 +2298,12 @@
 
                     <textarea id="storyTextInput" rows="2" maxlength="160" oninput="document.getElementById('storyTextPreviewCard').textContent = this.value.trim() || 'Hikaye yazın burada görünür...'" placeholder="Resmin üstüne veya hikayene yazı yaz..." class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs"></textarea>
 
-                    <div class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800">
-                        <svg class="w-4 h-4 text-rose-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
-                        </svg>
-                        <input id="storyLocInput" type="text" placeholder="Konum yazın (İsteğe bağlı)..." class="flex-1 bg-transparent text-xs outline-none">
-                    </div>
-
                     <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1.5">
                         <div class="text-xs font-black">Kişileri Etiketle (Bildirim Gider)</div>
                         <div id="modalTaggedUsersList" class="flex flex-wrap gap-1.5"></div>
                     </div>
+
+                    ${renderMusicSelectorBlock('story', 15)}
 
                     <div class="flex items-center justify-between gap-1.5">
                         <span class="text-xs font-bold text-zinc-500">Arka Plan:</span>
@@ -2239,7 +2332,10 @@
         function submitNewStory() {
             const rawImg = (document.getElementById('storyImgInput').value || window._selectedAlbumDataUrl || '').trim();
             const text = document.getElementById('storyTextInput').value.trim();
-            const location = (document.getElementById('storyLocInput')?.value || '').trim();
+            const mUrl = (document.getElementById('storyMusicUrl')?.value || '').trim();
+            const mSec = Math.max(0, Number(document.getElementById('storyMusicSec')?.value) || 0);
+            const mDur = Number(document.getElementById('storyMusicDuration')?.value) || 15;
+            const videoId = extractYoutubeId(mUrl);
 
             if (!rawImg && !text) { showToast('Hikayeye bir yazı yazın veya albümden fotoğraf seçin.'); return; }
             const oldStories = state.stories.filter(s => s.userId === state.currentUser.id);
@@ -2254,8 +2350,9 @@
                 userId: state.currentUser.id,
                 imageUrl: normalizeImageUrl(rawImg),
                 text,
-                location,
+                location: '',
                 taggedUsers: [...modalTagSelection],
+                music: videoId ? { videoId, startSec: mSec, durationSec: mDur } : null,
                 bgClass: state.selectedStoryBg || STORY_BG_PRESETS[0].cls,
                 expiresAt: Date.now() + 86400000,
                 viewers: [state.currentUser.id],
@@ -2332,23 +2429,39 @@
             const bgTheme = !st.imageUrl ? (st.bgClass || STORY_BG_PRESETS[0].cls) : 'bg-black';
             const viewerUsers = st.viewers.map(vid => getUser(vid));
             const taggedList = Array.isArray(st.taggedUsers) ? st.taggedUsers : [];
+            const hasStoryMusic = Boolean(st.music && st.music.videoId);
+            const stStart = hasStoryMusic ? Number(st.music.startSec || 0) : 0;
+            const stDur = hasStoryMusic ? Number(st.music.durationSec || 15) : 15;
+            const stRangeStr = `${formatSecondsToMmSs(stStart)}-${formatSecondsToMmSs(stStart + stDur)}`;
+            const isStoryMusicPlaying = state.activeMusicKey === `story_${st.id}` && !state.musicMuted;
+            const viewerDurationMs = hasStoryMusic ? (stDur * 1000) : 5000;
+
+            if (hasStoryMusic && !state.musicMuted) {
+                autoPlayPostMusic(`story_${st.id}`, st.music.videoId, stStart, stDur);
+            }
 
             viewer.className = `absolute inset-0 z-50 ${bgTheme} text-white flex flex-col justify-between p-4 pb-8 select-none`;
             viewer.oncontextmenu = (ev) => { ev.preventDefault(); return false; };
             viewer.innerHTML = `
                 <div class="space-y-3 select-none">
                     <div class="w-full h-1 bg-white/25 rounded-full overflow-hidden">
-                        <div id="storyProgressFillBar" class="h-full bg-white story-bar-fill"></div>
+                        <div id="storyProgressFillBar" style="animation-duration: ${viewerDurationMs}ms;" class="h-full bg-white story-bar-fill"></div>
                     </div>
-                    <div class="flex items-center justify-between">
-                        <div onclick="event.stopPropagation(); closeStoryViewer(); state.viewedProfileId='${author.id}'; renderApp();" class="flex items-center gap-2 cursor-pointer">
+                    <div class="flex items-center justify-between gap-2">
+                        <div onclick="event.stopPropagation(); closeStoryViewer(); state.viewedProfileId='${author.id}'; renderApp();" class="flex items-center gap-2 cursor-pointer min-w-0">
                             ${renderAvatar(author, 'w-8 h-8 text-xs')}
-                            <div>
-                                <div class="text-xs font-black text-white">${author.name}</div>
+                            <div class="min-w-0">
+                                <div class="text-xs font-black text-white truncate">${author.name}</div>
                                 <div class="text-[11px] text-zinc-200">${viewerUsers.length} görüntülenme • ${st.likes.length} beğeni</div>
                             </div>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${hasStoryMusic ? `
+                                <button type="button" data-music-btn="story_${st.id}" data-music-start="${stStart}" data-music-dur="${stDur}" onclick="event.stopPropagation(); handleStoryAudioToggle('${st.id}')" class="px-2.5 py-1 rounded-full bg-white/15 border border-white/25 text-[10.5px] font-bold flex items-center gap-1.5">
+                                    <span data-music-dot class="w-2 h-2 rounded-full ${isStoryMusicPlaying ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
+                                    <span data-music-lbl>${isStoryMusicPlaying ? `Ses Açık (${stRangeStr})` : `Sesi Aç (${stRangeStr})`}</span>
+                                </button>
+                            ` : ''}
                             ${canDelete ? `<button onclick="event.stopPropagation(); confirmDeleteStory('${st.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-black">Sil</button>` : ''}
                             <button onclick="event.stopPropagation(); closeStoryViewer()" class="w-8 h-8 rounded-full bg-white/20 text-white font-black text-sm">✕</button>
                         </div>
@@ -2358,15 +2471,6 @@
                     ${st.imageUrl ? `<img src="${st.imageUrl}" draggable="false" referrerpolicy="no-referrer" class="max-h-[55vh] w-auto object-contain rounded-2xl border border-white/15 pointer-events-none select-none">` : ''}
                     ${st.text ? `<div class="${st.imageUrl ? 'mt-3 px-4 py-2 rounded-2xl bg-black/75 border border-white/20 text-sm' : 'text-lg leading-relaxed px-4'} font-black text-center max-w-sm break-words pointer-events-none select-none">${st.text}</div>` : ''}
                     <div class="mt-2.5 flex items-center justify-center gap-1.5 flex-wrap pointer-events-none select-none">
-                        ${st.location ? `
-                            <div class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-bold text-white">
-                                <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
-                                </svg>
-                                <span>${st.location}</span>
-                            </div>
-                        ` : ''}
                         ${taggedList.map(uname => `
                             <span class="px-2.5 py-1 rounded-full bg-sky-500/30 border border-sky-400/50 text-xs font-black text-sky-200">@${uname}</span>
                         `).join('')}
@@ -2395,11 +2499,14 @@
                     </button>
                 </div>
             `;
-            startStoryTimer(5000);
+            startStoryTimer(viewerDurationMs);
         }
 
         function closeStoryViewer() {
             clearTimeout(storyTimerObj.timeoutId);
+            if (state.activeMusicKey && state.activeMusicKey.startsWith('story_')) {
+                stopGlobalMusic();
+            }
             const viewer = document.getElementById('storyViewerOverlay');
             if (viewer) viewer.classList.add('hidden');
             renderApp();
@@ -2481,7 +2588,44 @@
             renderApp();
         }
 
-        /* Şifre Kurtarma (4 Haneli Kod ile) & Direkt Şifre Değiştirme */
+        /* Şifre Kurtarma (4 Haneli Kod ile), Şifre Gözü & Uyumluluk Kontrolü */
+        function togglePasswordFieldVisibility(inputId, btnEl) {
+            const inp = document.getElementById(inputId);
+            if (!inp) return;
+            const isHidden = inp.type === 'password';
+            inp.type = isHidden ? 'text' : 'password';
+            if (btnEl) {
+                btnEl.innerHTML = isHidden
+                    ? `<svg class="w-4 h-4 text-sky-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"/></svg>`
+                    : `<svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`;
+            }
+        }
+
+        function updateDirectPasswordMatchStatus() {
+            const p1 = (document.getElementById('directNewPassInp')?.value || '').trim();
+            const p2 = (document.getElementById('directNewPassConfirmInp')?.value || '').trim();
+            const statusEl = document.getElementById('directPassMatchStatus');
+            if (!statusEl) return;
+
+            if (!p1 && !p2) {
+                statusEl.textContent = 'Şifre değiştirilmeyecekse boş bırakabilirsiniz.';
+                statusEl.className = 'text-[11px] font-bold text-zinc-400';
+                return;
+            }
+            if (p1.length < 3) {
+                statusEl.textContent = '⚠ Yeni şifre en az 3 karakter olmalıdır.';
+                statusEl.className = 'text-[11px] font-black text-amber-500';
+                return;
+            }
+            if (p1 !== p2) {
+                statusEl.textContent = '✕ Şifreler uyumlu değil!';
+                statusEl.className = 'text-[11px] font-black text-rose-500';
+            } else {
+                statusEl.textContent = '✓ Şifreler uyumlu';
+                statusEl.className = 'text-[11px] font-black text-emerald-500';
+            }
+        }
+
         function openForgotPasswordModal() {
             openModal(`
                 <div class="space-y-3">
@@ -2500,7 +2644,12 @@
                     </div>
                     <div>
                         <label class="text-xs font-bold text-zinc-500">Yeni Şifre</label>
-                        <input id="fpNewPassInp" type="password" maxlength="12" placeholder="Yeni şifreni gir..." class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                        <div class="relative mt-1">
+                            <input id="fpNewPassInp" type="password" maxlength="12" placeholder="Yeni şifreni gir..." class="w-full pl-3 pr-9 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <button type="button" onclick="togglePasswordFieldVisibility('fpNewPassInp', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2" title="Şifreyi Göster/Gizle">
+                                <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                            </button>
+                        </div>
                     </div>
                     <button onclick="submitForgotPassword()" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Şifreyi Sıfırla ve Kaydet</button>
                 </div>
@@ -2537,42 +2686,77 @@
             openModal(`
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-black">Şifre Değiştir</h3>
-                        <button onclick="closeModal()" class="text-zinc-400 font-bold">✕</button>
+                        <h3 class="text-sm font-black">Şifre & Kurtarma Kodu</h3>
+                        <button onclick="openEditProfileModal()" class="text-zinc-400 font-bold">✕</button>
                     </div>
-                    <div class="p-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs flex items-center justify-between">
-                        <span class="text-zinc-500">Kurtarma Kodun:</span>
-                        <span class="font-black text-sky-500">${me.recoveryCode || 'Belirtilmedi'}</span>
+
+                    <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-bold text-zinc-500">4 Haneli Kurtarma Kodu:</span>
+                            <span class="font-black text-sky-500">Mevcut: ${me.recoveryCode || '----'}</span>
+                        </div>
+                        <input id="directRecoveryCodeInp" type="text" maxlength="4" inputmode="numeric" value="${me.recoveryCode || ''}" placeholder="4 haneli kurtarma kodun (Örn: 8502)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs font-black outline-none">
                     </div>
+
                     <div>
                         <label class="text-xs font-bold text-zinc-500">Yeni Şifre</label>
-                        <input id="directNewPassInp" type="password" maxlength="12" placeholder="Yeni şifre (En az 3 karakter)" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                        <div class="relative mt-1">
+                            <input id="directNewPassInp" type="password" maxlength="12" oninput="updateDirectPasswordMatchStatus()" placeholder="Yeni şifre (En az 3 karakter)" class="w-full pl-3 pr-9 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <button type="button" onclick="togglePasswordFieldVisibility('directNewPassInp', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2" title="Şifreyi Göster/Gizle">
+                                <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                            </button>
+                        </div>
                     </div>
+
                     <div>
                         <label class="text-xs font-bold text-zinc-500">Yeni Şifre (Tekrar)</label>
-                        <input id="directNewPassConfirmInp" type="password" maxlength="12" placeholder="Yeni şifreyi tekrar girin" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                        <div class="relative mt-1">
+                            <input id="directNewPassConfirmInp" type="password" maxlength="12" oninput="updateDirectPasswordMatchStatus()" placeholder="Yeni şifreyi tekrar girin" class="w-full pl-3 pr-9 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <button type="button" onclick="togglePasswordFieldVisibility('directNewPassConfirmInp', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2" title="Şifreyi Göster/Gizle">
+                                <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                            </button>
+                        </div>
                     </div>
-                    <button onclick="submitDirectChangePassword()" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Yeni Şifreyi Kaydet</button>
+
+                    <div id="directPassMatchStatus" class="text-[11px] font-bold text-zinc-400">
+                        Şifre değiştirilmeyecekse boş bırakabilirsiniz.
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="openEditProfileModal()" class="py-2.5 rounded-xl bg-zinc-200 dark:bg-zinc-800 font-black text-xs">Geri Dön</button>
+                        <button type="button" onclick="submitDirectChangePassword()" class="py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Kaydet</button>
+                    </div>
                 </div>
             `);
         }
 
         function submitDirectChangePassword() {
             const me = getUser(state.currentUser.id);
+            const newCode = (document.getElementById('directRecoveryCodeInp')?.value || '').trim();
             const p1 = (document.getElementById('directNewPassInp')?.value || '').trim();
             const p2 = (document.getElementById('directNewPassConfirmInp')?.value || '').trim();
-            if (p1.length < 3) {
-                showToast('Yeni şifre en az 3 karakter olmalıdır.');
+
+            if (!/^\d{4}$/.test(newCode)) {
+                showToast('Kurtarma kodu tam 4 rakamdan oluşmalıdır.');
                 return;
             }
-            if (p1 !== p2) {
-                showToast('Girdiğiniz şifreler eşleşmiyor.');
-                return;
+
+            if (p1 || p2) {
+                if (p1.length < 3) {
+                    showToast('Yeni şifre en az 3 karakter olmalıdır.');
+                    return;
+                }
+                if (p1 !== p2) {
+                    showToast('Şifreler uyumlu değil!');
+                    return;
+                }
+                me.password = p1.slice(0, 12);
             }
-            me.password = p1.slice(0, 12);
+
+            me.recoveryCode = newCode;
             syncWorldState();
             closeModal();
-            showToast('Şifren başarıyla değiştirildi.');
+            showToast((p1 && p2) ? 'Şifren ve kurtarma kodun güncellendi.' : 'Kurtarma kodun güncellendi.');
         }
 
         /* Profil Düzenleme */
@@ -2629,7 +2813,7 @@
                     </div>
 
                     <button type="button" onclick="openDirectChangePasswordModal()" class="w-full py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-black text-sky-500">
-                        Şifre Değiştir
+                        Şifre & Kurtarma Kodu Değiştir
                     </button>
 
                     <button onclick="saveProfileChanges()" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Kaydet</button>
@@ -2745,34 +2929,44 @@
                     </div>
 
                     <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-zinc-200 dark:bg-zinc-900">
-                        <button onclick="state.authMode='login'; renderApp()" class="py-2 rounded-xl text-xs font-black ${isLogin ? 'bg-white text-black dark:bg-black dark:text-white shadow-xs' : 'text-zinc-500'}">Giriş Yap</button>
-                        <button onclick="state.authMode='register'; renderApp()" class="py-2 rounded-xl text-xs font-black ${!isLogin ? 'bg-white text-black dark:bg-black dark:text-white shadow-xs' : 'text-zinc-500'}">Kayıt Ol</button>
+                        <button type="button" onclick="state.authMode='login'; renderApp()" class="py-2 rounded-xl text-xs font-black ${isLogin ? 'bg-white text-black dark:bg-black dark:text-white shadow-xs' : 'text-zinc-500'}">Giriş Yap</button>
+                        <button type="button" onclick="state.authMode='register'; renderApp()" class="py-2 rounded-xl text-xs font-black ${!isLogin ? 'bg-white text-black dark:bg-black dark:text-white shadow-xs' : 'text-zinc-500'}">Kayıt Ol</button>
                     </div>
 
                     ${isLogin ? `
                         <form onsubmit="handleAuth(event)" class="space-y-3 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-4 rounded-3xl">
-                            <input id="loginUser" type="text" placeholder="Kullanıcı adı" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
-                            <input id="loginPass" type="password" placeholder="Şifre" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <input id="loginUser" tabindex="1" type="text" placeholder="Kullanıcı adı" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <div class="relative">
+                                <input id="loginPass" tabindex="2" type="password" placeholder="Şifre" class="w-full pl-3.5 pr-9 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                                <button type="button" tabindex="-1" onclick="togglePasswordFieldVisibility('loginPass', this)" class="absolute right-3 top-1/2 -translate-y-1/2" title="Şifreyi Göster/Gizle">
+                                    <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                </button>
+                            </div>
                             <div class="flex justify-end">
-                                <button type="button" onclick="openForgotPasswordModal()" class="text-[11px] font-bold text-sky-500 hover:underline">
+                                <button type="button" tabindex="-1" onclick="openForgotPasswordModal()" class="text-[11px] font-bold text-sky-500 hover:underline">
                                     Şifremi Unuttum (4 Haneli Kod ile Sıfırla)
                                 </button>
                             </div>
-                            <button type="submit" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">Giriş Yap</button>
+                            <button type="submit" tabindex="3" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">Giriş Yap</button>
                         </form>
                     ` : `
                         <form onsubmit="handleAuth(event)" class="space-y-2.5 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-4 rounded-3xl">
-                            <input id="regUser" type="text" maxlength="20" placeholder="Kullanıcı Adı" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
-                            <input id="regNick" type="text" maxlength="20" placeholder="Görünecek Ad" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
-                            <select id="regGender" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs font-bold outline-none">
+                            <input id="regUser" tabindex="1" type="text" maxlength="20" placeholder="Kullanıcı Adı" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <input id="regNick" tabindex="2" type="text" maxlength="20" placeholder="Görünecek Ad" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <select id="regGender" tabindex="3" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs font-bold outline-none">
                                 <option value="Erkek">Erkek</option>
                                 <option value="Bayan">Bayan</option>
                             </select>
                             <div class="grid grid-cols-2 gap-2">
-                                <input id="regPass" type="password" maxlength="12" placeholder="Şifre" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
-                                <input id="regCode" type="text" maxlength="4" placeholder="4 Haneli Kod" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                                <div class="relative">
+                                    <input id="regPass" tabindex="4" type="password" maxlength="12" placeholder="Şifre" class="w-full pl-3.5 pr-8 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                                    <button type="button" tabindex="-1" onclick="togglePasswordFieldVisibility('regPass', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2" title="Şifreyi Göster/Gizle">
+                                        <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                    </button>
+                                </div>
+                                <input id="regCode" tabindex="5" type="text" maxlength="4" placeholder="4 Haneli Kod" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
                             </div>
-                            <button type="submit" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">Hesap Oluştur</button>
+                            <button type="submit" tabindex="6" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">Hesap Oluştur</button>
                         </form>
                     `}
                 </div>
@@ -2858,7 +3052,8 @@
                             const canDelete = isOwner || isFounderUser(me);
                             const isPlayingThis = state.activeMusicKey === `post_${post.id}` && !state.musicMuted;
                             const mStart = post.music ? (post.music.startSec || 0) : 0;
-                            const rangeStr = `${formatSecondsToMmSs(mStart)}-${formatSecondsToMmSs(mStart + CLIP_DURATION_SEC)}`;
+                            const mDur = post.music ? (post.music.durationSec || DEFAULT_CLIP_DURATION_SEC) : DEFAULT_CLIP_DURATION_SEC;
+                            const rangeStr = `${formatSecondsToMmSs(mStart)}-${formatSecondsToMmSs(mStart + mDur)}`;
 
                             return `
                                 <article class="bg-white dark:bg-black py-3.5 space-y-2.5">
@@ -2870,15 +3065,6 @@
                                                     <span class="text-xs font-black truncate">${author.name}</span>
                                                     ${post.type === 'reel' ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-zinc-200 dark:bg-zinc-800 font-bold">Reels</span>' : ''}
                                                 </div>
-                                                ${post.location ? `
-                                                    <div class="flex items-center gap-1 text-[11px] text-zinc-500">
-                                                        <svg class="w-3 h-3 text-rose-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
-                                                        </svg>
-                                                        <span>${post.location}</span>
-                                                    </div>
-                                                ` : ''}
                                             </div>
                                         </div>
                                         <div class="flex items-center gap-1 shrink-0">
@@ -2887,7 +3073,7 @@
                                         </div>
                                     </div>
 
-                                    <div ondblclick="toggleLike('${post.id}', true)" ${post.music && post.music.videoId ? `data-auto-music-key="post_${post.id}" data-video-id="${post.music.videoId}" data-start-sec="${mStart}"` : ''} class="relative w-full bg-zinc-100 dark:bg-zinc-950 border-y border-zinc-200 dark:border-zinc-900 flex items-center justify-center overflow-hidden cursor-pointer">
+                                    <div ondblclick="toggleLike('${post.id}', true)" ${post.music && post.music.videoId ? `data-auto-music-key="post_${post.id}" data-video-id="${post.music.videoId}" data-start-sec="${mStart}" data-dur-sec="${mDur}"` : ''} class="relative w-full bg-zinc-100 dark:bg-zinc-950 border-y border-zinc-200 dark:border-zinc-900 flex items-center justify-center overflow-hidden cursor-pointer">
                                         ${post.imageUrl ? `
                                             <img src="${post.imageUrl}" referrerpolicy="no-referrer" onerror="handleImgFallback(this, '${post.imageUrl.replace(/'/g, "\\'")}')" class="w-full max-h-[440px] object-cover">
                                             <div style="display:none" class="py-16 px-4 text-center text-sm font-bold text-zinc-400">${post.caption}</div>
@@ -2914,7 +3100,7 @@
                                         ` : ''}
 
                                         ${post.music && post.music.videoId ? `
-                                            <button type="button" data-music-btn="post_${post.id}" data-music-start="${mStart}" onclick="event.stopPropagation(); handlePostAudioToggle('${post.id}')" class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/75 text-white border border-white/20 text-[10.5px] font-bold flex items-center gap-1.5 backdrop-blur-xs">
+                                            <button type="button" data-music-btn="post_${post.id}" data-music-start="${mStart}" data-music-dur="${mDur}" onclick="event.stopPropagation(); handlePostAudioToggle('${post.id}')" class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/75 text-white border border-white/20 text-[10.5px] font-bold flex items-center gap-1.5 backdrop-blur-xs">
                                                 <span data-music-dot class="w-2 h-2 rounded-full ${isPlayingThis ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
                                                 <span data-music-lbl>${isPlayingThis ? `Ses Açık (${rangeStr})` : `Sesi Aç (${rangeStr})`}</span>
                                             </button>
@@ -3011,10 +3197,11 @@
                         const isLiked = (r.likes || []).includes(me.id);
                         const isPlayingThis = state.activeMusicKey === `post_${r.id}` && !state.musicMuted;
                         const mStart = r.music ? (r.music.startSec || 0) : 0;
-                        const rangeStr = `${formatSecondsToMmSs(mStart)}-${formatSecondsToMmSs(mStart + CLIP_DURATION_SEC)}`;
+                        const mDur = r.music ? (r.music.durationSec || DEFAULT_CLIP_DURATION_SEC) : DEFAULT_CLIP_DURATION_SEC;
+                        const rangeStr = `${formatSecondsToMmSs(mStart)}-${formatSecondsToMmSs(mStart + mDur)}`;
 
                         return `
-                            <div ondblclick="toggleLike('${r.id}', true)" ${r.music && r.music.videoId ? `data-auto-music-key="post_${r.id}" data-video-id="${r.music.videoId}" data-start-sec="${mStart}"` : ''} class="snap-start relative min-h-[75vh] border-b border-zinc-900 flex flex-col justify-end p-4 pb-6 bg-zinc-950">
+                            <div ondblclick="toggleLike('${r.id}', true)" ${r.music && r.music.videoId ? `data-auto-music-key="post_${r.id}" data-video-id="${r.music.videoId}" data-start-sec="${mStart}" data-dur-sec="${mDur}"` : ''} class="snap-start relative min-h-[75vh] border-b border-zinc-900 flex flex-col justify-end p-4 pb-6 bg-zinc-950">
                                 ${r.imageUrl ? `<img src="${r.imageUrl}" referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full object-cover opacity-80 pointer-events-none">` : ''}
                                 <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent pointer-events-none"></div>
 
@@ -3038,15 +3225,6 @@
                                             ${renderAvatar(author, 'w-9 h-9 text-xs')}
                                             <span class="text-xs font-black text-white">${author.name}</span>
                                         </div>
-                                        ${r.location ? `
-                                            <div class="inline-flex items-center gap-1 text-[11px] text-zinc-300">
-                                                <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/>
-                                                </svg>
-                                                <span>${r.location}</span>
-                                            </div>
-                                        ` : ''}
                                         <p class="text-xs text-zinc-200 line-clamp-3">${r.caption || ''}</p>
                                         ${Array.isArray(r.taggedUsers) && r.taggedUsers.length ? `
                                             <div class="flex items-center gap-1 flex-wrap">
@@ -3058,7 +3236,7 @@
                                             </div>
                                         ` : ''}
                                         ${r.music && r.music.videoId ? `
-                                            <button type="button" data-music-btn="post_${r.id}" data-music-start="${mStart}" onclick="event.stopPropagation(); handlePostAudioToggle('${r.id}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-bold text-white">
+                                            <button type="button" data-music-btn="post_${r.id}" data-music-start="${mStart}" data-music-dur="${mDur}" onclick="event.stopPropagation(); handlePostAudioToggle('${r.id}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-bold text-white">
                                                 <span data-music-dot class="w-2 h-2 rounded-full ${isPlayingThis ? 'bg-emerald-400 animate-ping' : 'bg-zinc-400'}"></span>
                                                 <span data-music-lbl>${isPlayingThis ? `Ses Açık (${rangeStr})` : `Sesi Aç (${rangeStr})`}</span>
                                             </button>
@@ -3322,12 +3500,9 @@
 
                     <div class="px-3.5 pt-3">
                         ${isMe ? `
-                            <div class="grid grid-cols-3 gap-1.5">
+                            <div class="grid grid-cols-2 gap-2">
                                 <button onclick="openEditProfileModal()" class="py-2 rounded-lg bg-zinc-200/80 hover:bg-zinc-300/80 dark:bg-zinc-900 dark:hover:bg-zinc-800 font-bold text-xs transition">
                                     Profili düzenle
-                                </button>
-                                <button onclick="openDirectChangePasswordModal()" class="py-2 rounded-lg bg-zinc-200/80 hover:bg-zinc-300/80 dark:bg-zinc-900 dark:hover:bg-zinc-800 font-bold text-xs transition">
-                                    Şifre değiştir
                                 </button>
                                 <button onclick="openShareProfileModal(getUser('${user.id}'))" class="py-2 rounded-lg bg-zinc-200/80 hover:bg-zinc-300/80 dark:bg-zinc-900 dark:hover:bg-zinc-800 font-bold text-xs transition">
                                     Profili paylaş
@@ -3407,7 +3582,6 @@
             const nav = document.getElementById('bottomNav');
             const createBtn = document.getElementById('headerCreateBtn');
             const notifBtn = document.getElementById('headerNotifBtn');
-            const adBtn = document.getElementById('headerAdBtn');
             const reqDot = document.getElementById('reqBadgeDot');
             const main = document.getElementById('mainContent');
             const dmDot = document.getElementById('dmUnreadBadge');
@@ -3416,7 +3590,6 @@
                 nav.classList.add('hidden');
                 createBtn.classList.add('hidden');
                 notifBtn.classList.add('hidden');
-                adBtn.classList.add('hidden');
                 main.innerHTML = renderAuthScreen();
                 return;
             }
@@ -3427,7 +3600,6 @@
             nav.classList.remove('hidden');
             createBtn.classList.remove('hidden');
             notifBtn.classList.remove('hidden');
-            adBtn.classList.remove('hidden');
 
             const pendingReqs = (state.followRequests[me.id] || []).length;
             const unreadNotifs = (state.notifications[me.id] || []).filter(n => !n.read).length;
