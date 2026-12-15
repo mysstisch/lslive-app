@@ -10446,6 +10446,15 @@ Ana Akıştan & Profilden Tıklayınca Açılma: Ana sayfa akışındaki veya pr
 
 Kırpılma Önleme (object-contain): Dikey görseller yanlardan veya üstten/alttan kesilmeden tam ekran görünür.
 
+bozuldu
+
+Düzeltilmiş HTML dosyan hazır:
+
+HTML icon
+index-v2
+ HTML 
+Önceki dosyada onerror="handleImgFallback(...)" satırındaki kaçış karakteri (\\') tek ters eğik çizgiye dönüştüğü için JavaScript kodunun çalışması durmuştu. Bu hata giderildi ve tüm Reels tam ekran/tıklama iyileştirmeleri korunarak dosya yeniden üretildi.
+
 
 
 
@@ -10454,7 +10463,7 @@ Kırpılma Önleme (object-contain): Dikey görseller yanlardan veya üstten/alt
 
 Gemini is AI and can make mistakes.
 
-Analysing
+Processed and analysed in code
 <!DOCTYPE html>
 <html lang="tr" class="dark">
 <head>
@@ -13466,7 +13475,7 @@ Analysing
 
                                     <div onclick="${isReelPost ? `openReelFromFeed('${post.id}')` : ''}" ondblclick="toggleLike('${post.id}', true)" ${post.music && post.music.videoId ? `data-auto-music-key="post_${post.id}" data-video-id="${post.music.videoId}" data-start-sec="${mStart}" data-dur-sec="${mDur}"` : ''} class="relative w-full ${isReelPost ? 'aspect-[4/5] max-h-[580px] bg-black' : 'bg-zinc-100 dark:bg-zinc-950'} border-y border-zinc-200 dark:border-zinc-900 flex items-center justify-center overflow-hidden cursor-pointer">
                                         ${post.imageUrl ? `
-                                            <img src="${post.imageUrl}" referrerpolicy="no-referrer" onerror="handleImgFallback(this, '${post.imageUrl.replace(/'/g, "\'")}')" class="w-full ${isReelPost ? 'h-full object-contain bg-black' : 'max-h-[480px] object-cover'}">
+                                            <img src="${post.imageUrl}" referrerpolicy="no-referrer" onerror="handleImgFallback(this, '${post.imageUrl.replace(/'/g, "\\'")}')" class="w-full ${isReelPost ? 'h-full object-contain bg-black' : 'max-h-[480px] object-cover'}">
                                             <div style="display:none" class="py-16 px-4 text-center text-sm font-bold text-zinc-400">${post.caption}</div>
                                         ` : `
                                             <div class="py-14 px-6 text-center text-sm font-black tracking-tight">${post.caption}</div>
@@ -14094,5 +14103,5 @@ Analysing
     </script>
 </body>
 </html>
-index.html
-Displaying index.html.
+index-v2.html
+Displaying index-v2.html.
