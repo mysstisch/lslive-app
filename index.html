@@ -241,7 +241,7 @@
         const STORAGE_KEY = 'lslive_clean_v4';
         const THEME_KEY = 'lslive_theme_mode';
         const FIREBASE_RTDB_URL = 'https://lslive-8fee7-default-rtdb.firebaseio.com';
-        const RINA_CFG_KEY = 'lslive_rina_cfg';
+        const RINA_CFG_KEY = 'lslive_rina_cfg_v2';
         const RINA_TOKEN_KEY = 'lslive_rina_tokens';
         const RINA_STATE_KEY = 'lslive_rina_oauth_state';
         const RINA_VERIFIER_KEY = 'lslive_rina_pkce_verifier';
@@ -258,12 +258,14 @@
             { id: 'bg_emerald', name: 'Zümrüt', cls: 'bg-gradient-to-br from-emerald-600 via-teal-700 to-zinc-950' }
         ];
 
-        let rinaCfg = {
-            clientId: '',
-            redirectUri: window.location.origin + window.location.pathname,
+        const DEFAULT_RINA_CFG = {
+            clientId: 'lslive',
+            redirectUri: 'https://lslive-app.vercel.app/auth/rina',
             scopes: 'basic characters notifications',
-            backendProxyUrl: ''
+            backendProxyUrl: '/api/rina-token'
         };
+
+        let rinaCfg = { ...DEFAULT_RINA_CFG };
 
         let rinaAuth = {
             accessToken: null,
@@ -813,7 +815,15 @@
             try { applyTheme(localStorage.getItem(THEME_KEY) || 'dark'); } catch (_) { applyTheme('dark'); }
             try {
                 const c = localStorage.getItem(RINA_CFG_KEY);
-                if (c) Object.assign(rinaCfg, JSON.parse(c));
+                if (c) {
+                    const parsedCfg = JSON.parse(c);
+                    rinaCfg = {
+                        clientId: parsedCfg.clientId || DEFAULT_RINA_CFG.clientId,
+                        redirectUri: parsedCfg.redirectUri || DEFAULT_RINA_CFG.redirectUri,
+                        scopes: parsedCfg.scopes || DEFAULT_RINA_CFG.scopes,
+                        backendProxyUrl: parsedCfg.backendProxyUrl !== undefined ? parsedCfg.backendProxyUrl : DEFAULT_RINA_CFG.backendProxyUrl
+                    };
+                }
                 const t = localStorage.getItem(RINA_TOKEN_KEY);
                 if (t) Object.assign(rinaAuth, JSON.parse(t));
             } catch (_) {}
@@ -986,12 +996,13 @@
         }
 
         async function rinaGatewayApiCall(endpoint, { method = 'GET', params = null, useProxy = false } = {}) {
-            const base = (useProxy && rinaCfg.backendProxyUrl)
-                ? rinaCfg.backendProxyUrl.replace(/\/$/, '')
-                : RINA_GATEWAY_BASE;
-            const url = `${base}${endpoint}`;
+            const isTokenEndpoint = endpoint === '/oauth/token';
+            const url = (useProxy && rinaCfg.backendProxyUrl && isTokenEndpoint)
+                ? rinaCfg.backendProxyUrl
+                : `${RINA_GATEWAY_BASE}${endpoint}`;
+
             const headers = { 'Accept': 'application/json' };
-            if (rinaAuth.accessToken) {
+            if (rinaAuth.accessToken && !isTokenEndpoint) {
                 headers['Authorization'] = `Bearer ${rinaAuth.accessToken}`;
             }
             const opts = { method, headers };
@@ -1181,7 +1192,6 @@
         function openRinaSettingsModal() {
             const activeChar = rinaAuth.activeCharacter;
             const chars = rinaAuth.characters || [];
-            const defaultRedir = window.location.origin + window.location.pathname;
 
             openModal(`
                 <div class="space-y-3">
@@ -1193,7 +1203,7 @@
                     <div class="p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1.5 text-xs">
                         <div class="flex items-center justify-between">
                             <span class="text-zinc-500">OAuth2 Durumu:</span>
-                            <span class="font-black ${rinaAuth.accessToken ? 'text-emerald-500' : 'text-amber-500'}">${rinaAuth.accessToken ? 'Bağlı (Bearer Aktif)' : 'Bağlı Değil'}</span>
+                            <span class="font-black ${rinaAuth.accessToken ? 'text-emerald-500' : 'text-amber-500'}">${rinaAuth.accessToken ? 'Bağlı (Bearer Aktif)' : 'Hazır (lslive)'}</span>
                         </div>
                         <div class="flex items-center justify-between">
                             <span class="text-zinc-500">iFruit Telefon Köprüsü:</span>
@@ -1224,19 +1234,19 @@
                     <div class="space-y-2">
                         <div>
                             <label class="text-[11px] font-bold text-zinc-500">Rina Application Client ID</label>
-                            <input id="rinaCidInput" type="text" value="${rinaCfg.clientId || ''}" placeholder="Örn: cli_xxxxxxxxxxxx" class="mt-0.5 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                            <input id="rinaCidInput" type="text" value="${rinaCfg.clientId || DEFAULT_RINA_CFG.clientId}" class="mt-0.5 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                         </div>
                         <div>
-                            <label class="text-[11px] font-bold text-zinc-500">Redirect URI (Developer Portal ile aynı olmalı)</label>
-                            <input id="rinaRedirInput" type="text" value="${rinaCfg.redirectUri || defaultRedir}" placeholder="${defaultRedir}" class="mt-0.5 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                            <label class="text-[11px] font-bold text-zinc-500">Redirect URI</label>
+                            <input id="rinaRedirInput" type="text" value="${rinaCfg.redirectUri || DEFAULT_RINA_CFG.redirectUri}" class="mt-0.5 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                         </div>
                         <div>
                             <label class="text-[11px] font-bold text-zinc-500">OAuth2 Scopes</label>
-                            <input id="rinaScopesInput" type="text" value="${rinaCfg.scopes || 'basic characters notifications'}" placeholder="basic characters notifications" class="mt-0.5 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                            <input id="rinaScopesInput" type="text" value="${rinaCfg.scopes || DEFAULT_RINA_CFG.scopes}" class="mt-0.5 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                         </div>
                         <div>
-                            <label class="text-[11px] font-bold text-zinc-500">Opsiyonel Backend Token Proxy URL</label>
-                            <input id="rinaProxyInput" type="text" value="${rinaCfg.backendProxyUrl || ''}" placeholder="Boş bırakılırsa PKCE ile doğrudan bağlanır" class="mt-0.5 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
+                            <label class="text-[11px] font-bold text-zinc-500">Backend Token Proxy URL</label>
+                            <input id="rinaProxyInput" type="text" value="${rinaCfg.backendProxyUrl || ''}" placeholder="/api/rina-token" class="mt-0.5 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs">
                         </div>
                     </div>
 
@@ -1249,10 +1259,9 @@
         }
 
         function saveRinaSettings(startLogin) {
-            const defaultRedir = window.location.origin + window.location.pathname;
-            rinaCfg.clientId = (document.getElementById('rinaCidInput')?.value || '').trim();
-            rinaCfg.redirectUri = (document.getElementById('rinaRedirInput')?.value || '').trim() || defaultRedir;
-            rinaCfg.scopes = (document.getElementById('rinaScopesInput')?.value || '').trim() || 'basic characters notifications';
+            rinaCfg.clientId = (document.getElementById('rinaCidInput')?.value || '').trim() || DEFAULT_RINA_CFG.clientId;
+            rinaCfg.redirectUri = (document.getElementById('rinaRedirInput')?.value || '').trim() || DEFAULT_RINA_CFG.redirectUri;
+            rinaCfg.scopes = (document.getElementById('rinaScopesInput')?.value || '').trim() || DEFAULT_RINA_CFG.scopes;
             rinaCfg.backendProxyUrl = (document.getElementById('rinaProxyInput')?.value || '').trim();
             try { localStorage.setItem(RINA_CFG_KEY, JSON.stringify(rinaCfg)); } catch (_) {}
             closeModal();
@@ -1261,17 +1270,11 @@
         }
 
         async function startRinaOAuth() {
-            const activeClientId = (rinaCfg.clientId || '').trim();
+            const activeClientId = (rinaCfg.clientId || DEFAULT_RINA_CFG.clientId).trim();
             postToRinaPhone({ rinaPhone: 'auth_request', app: RINA_APP_SLUG });
 
             if (rinaAuth.phoneBridgeConnected) {
                 showToast('Oyun içi telefon oturumu bekleniyor...');
-                return;
-            }
-
-            if (!activeClientId) {
-                openRinaSettingsModal();
-                showToast('Önce Rina Developer Client ID girin.');
                 return;
             }
 
@@ -1284,8 +1287,8 @@
                 localStorage.setItem(RINA_VERIFIER_KEY, codeVerifier);
             } catch (_) {}
 
-            const redir = rinaCfg.redirectUri || (window.location.origin + window.location.pathname);
-            const scope = rinaCfg.scopes || 'basic characters notifications';
+            const redir = rinaCfg.redirectUri || DEFAULT_RINA_CFG.redirectUri;
+            const scope = rinaCfg.scopes || DEFAULT_RINA_CFG.scopes;
             const url = `${RINA_GATEWAY_BASE}/oauth/authorize?response_type=code&client_id=${encodeURIComponent(activeClientId)}&redirect_uri=${encodeURIComponent(redir)}&scope=${encodeURIComponent(scope)}&state=${encodeURIComponent(stateParam)}&code_challenge=${encodeURIComponent(codeChallenge)}&code_challenge_method=S256`;
 
             postToRinaPhone({ rinaPhone: 'oauth', action: 'authorize', url, state: stateParam });
@@ -1297,10 +1300,7 @@
                 }
             } catch (_) {}
 
-            const popup = window.open(url, '_blank', 'noopener,noreferrer');
-            if (!popup) {
-                window.location.assign(url);
-            }
+            window.location.assign(url);
         }
 
         function switchRinaActiveCharacter(charIndex) {
@@ -1328,7 +1328,7 @@
             const directToken = params.get('access_token') || params.get('token');
 
             if (directToken) {
-                try { window.history.replaceState({}, document.title, window.location.pathname); } catch (_) {}
+                try { window.history.replaceState({}, document.title, '/'); } catch (_) {}
                 rinaAuth.accessToken = directToken;
                 rinaAuth.expiresAt = Date.now() + 86400 * 1000;
                 saveRinaTokens();
@@ -1338,7 +1338,7 @@
 
             if (!code && !err) return;
 
-            try { window.history.replaceState({}, document.title, window.location.pathname); } catch (_) {}
+            try { window.history.replaceState({}, document.title, '/'); } catch (_) {}
             if (err) { showToast(`Rina Club giriş iptal edildi: ${err}`); return; }
 
             let expectedState = '';
@@ -1353,20 +1353,37 @@
                 return;
             }
 
-            try {
-                const tokenParams = {
-                    grant_type: 'authorization_code',
-                    client_id: rinaCfg.clientId,
-                    code,
-                    redirect_uri: rinaCfg.redirectUri || (window.location.origin + window.location.pathname)
-                };
-                if (codeVerifier) tokenParams.code_verifier = codeVerifier;
+            const tokenParams = {
+                grant_type: 'authorization_code',
+                client_id: rinaCfg.clientId || DEFAULT_RINA_CFG.clientId,
+                code,
+                redirect_uri: rinaCfg.redirectUri || DEFAULT_RINA_CFG.redirectUri
+            };
+            if (codeVerifier) tokenParams.code_verifier = codeVerifier;
 
-                const tok = await rinaGatewayApiCall('/oauth/token', {
-                    method: 'POST',
-                    useProxy: Boolean(rinaCfg.backendProxyUrl),
-                    params: tokenParams
-                });
+            try {
+                let tok = null;
+                if (rinaCfg.backendProxyUrl) {
+                    try {
+                        tok = await rinaGatewayApiCall('/oauth/token', {
+                            method: 'POST',
+                            useProxy: true,
+                            params: tokenParams
+                        });
+                    } catch (_) {
+                        tok = await rinaGatewayApiCall('/oauth/token', {
+                            method: 'POST',
+                            useProxy: false,
+                            params: tokenParams
+                        });
+                    }
+                } else {
+                    tok = await rinaGatewayApiCall('/oauth/token', {
+                        method: 'POST',
+                        useProxy: false,
+                        params: tokenParams
+                    });
+                }
 
                 if (tok && tok.access_token) {
                     rinaAuth.accessToken = tok.access_token;
@@ -2900,7 +2917,6 @@
            ========================================================================= */
         function renderAuthScreen() {
             const isLogin = state.authMode === 'login';
-            const hasClientId = Boolean((rinaCfg.clientId || '').trim());
             return `
                 <div class="p-5 flex flex-col justify-center min-h-full max-w-md mx-auto space-y-5">
                     <div class="text-center space-y-1">
@@ -2917,8 +2933,8 @@
                             <a href="${RINA_DEVELOPERS_URL}" target="_blank" rel="noopener noreferrer" class="text-[11px] text-zinc-500 hover:underline">
                                 Rina Developers Portal ↗
                             </a>
-                            <button type="button" onclick="openRinaSettingsModal()" class="text-[11px] font-black ${hasClientId ? 'text-emerald-500' : 'text-amber-500'} underline">
-                                ${hasClientId ? 'Client ID Kayıtlı ✓' : 'Client ID Ayarla (Gerekli)'}
+                            <button type="button" onclick="openRinaSettingsModal()" class="text-[11px] font-black text-emerald-500 underline">
+                                Rina API Hazır (lslive) ✓
                             </button>
                         </div>
                     </div>
