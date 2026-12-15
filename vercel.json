@@ -5,13 +5,25 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "frame-ancestors 'self' https://cfx-nui-rina nui://game https://nui-game-internal"
+          "value": "frame-ancestors 'self' https://cfx-nui-rina https://cfx-nui-* nui://game-internal nui://*"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Access-Control-Allow-Methods",
+          "value": "GET, POST, PUT, DELETE, OPTIONS"
+        },
+        {
+          "key": "Access-Control-Allow-Headers",
+          "value": "Content-Type, Authorization"
         }
       ]
     }
   ],
   "rewrites": [
     { "source": "/auth/rina", "destination": "/index.html" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!auth\\.js|payment\\.js|webhook\\.js).*)", "destination": "/index.html" }
   ]
 }
