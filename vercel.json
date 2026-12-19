@@ -23,7 +23,8 @@
     }
   ],
   "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/auth/rina", "destination": "/index.html" },
-    { "source": "/((?!auth\\.js|payment\\.js|webhook\\.js).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|auth\\.js|payment\\.js|webhook\\.js).*)", "destination": "/index.html" }
   ]
 }
