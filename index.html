@@ -185,7 +185,7 @@
         <!-- Ana İçerik -->
         <main id="mainContent" class="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-white dark:bg-black pb-2"></main>
 
-        <!-- Alt Navigasyon (5 Buton: Ana Sayfa, Kişi Ara, Reels, Mesajlar, Profil) -->
+        <!-- Alt Navigasyon -->
         <nav id="bottomNav" class="hidden relative z-20 bg-white/95 dark:bg-black/95 border-t border-zinc-200 dark:border-zinc-800/90 px-2 pt-2.5 pb-7 mb-1 grid grid-cols-5 gap-1 shrink-0">
             <button onclick="switchTab('feed')" data-tab="feed" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-900 dark:text-white" title="Ana Sayfa">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -238,7 +238,7 @@
 
     <script>
         /* =========================================================================
-1. SABİTLER & YAPILANDIRMA
+           1. SABİTLER & YAPILANDIRMA
            ========================================================================= */
         const STORAGE_KEY = 'lslive_clean_v4';
         const THEME_KEY = 'lslive_theme_mode';
@@ -363,7 +363,7 @@
             viewedProfileId: null,
             activeDmUserId: null,
             focusedReelId: null,
-            reelsFilterMode: 'all', // 'all' | 'following'
+            reelsFilterMode: 'all',
             selectedStoryBg: 'bg-gradient-to-br from-zinc-900 via-neutral-900 to-black',
             unreadDmByUser: {},
             activeMusicKey: null,
@@ -452,7 +452,7 @@
         }
 
         /* =========================================================================
-2. 15 SN / 30 SN / 1 DK YOUTUBE MÜZİK MOTORU
+           2. 15 SN / 30 SN / 1 DK YOUTUBE MÜZİK MOTORU
            ========================================================================= */
         function extractYoutubeId(url) {
             if (!url) return null;
@@ -806,7 +806,7 @@
         }
 
         /* =========================================================================
-3. SİYAH & BEYAZ TEMA
+           3. SİYAH & BEYAZ TEMA
            ========================================================================= */
         function applyTheme(mode) {
             state.theme = mode === 'light' ? 'light' : 'dark';
@@ -824,7 +824,7 @@
         }
 
         /* =========================================================================
-4. VERİ SAKLAMA & FIREBASE RTDB SENKRONİZASYON
+           4. VERİ SAKLAMA & FIREBASE RTDB SENKRONİZASYON
            ========================================================================= */
         function saveLocal() {
             try {
@@ -1002,7 +1002,7 @@
         }
 
         /* =========================================================================
-5. RINA ROLEPLAY CLUB DEVELOPERS & GATEWAY API v2
+           5. RINA ROLEPLAY CLUB DEVELOPERS & GATEWAY API v2
            ========================================================================= */
         function saveRinaTokens() {
             try { localStorage.setItem(RINA_TOKEN_KEY, JSON.stringify(rinaAuth)); } catch (_) {}
@@ -1041,6 +1041,7 @@
             if (rinaAuth.accessToken && !isTokenEndpoint) {
                 headers['Authorization'] = `Bearer ${rinaAuth.accessToken}`;
             }
+
             const opts = { method, headers };
             if (method === 'POST') {
                 headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
@@ -1052,9 +1053,12 @@
                 }
                 opts.body = bodyParams.toString();
             }
+
             const res = await fetch(url, opts);
             const json = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(json.error_description || json.error || `http_${res.status}`);
+            if (!res.ok) {
+                throw new Error(json.error_description || json.details || json.error || `http_${res.status}`);
+            }
             return json;
         }
 
@@ -1315,45 +1319,32 @@
 
             const tokenParams = {
                 grant_type: 'authorization_code',
-                client_id: rinaCfg.clientId || DEFAULT_RINA_CFG.clientId,
+                client_id: (rinaCfg.clientId || DEFAULT_RINA_CFG.clientId).trim(),
                 code,
-                redirect_uri: rinaCfg.redirectUri || DEFAULT_RINA_CFG.redirectUri
+                redirect_uri: (rinaCfg.redirectUri || DEFAULT_RINA_CFG.redirectUri).trim()
             };
             if (codeVerifier) tokenParams.code_verifier = codeVerifier;
 
             try {
-                let tok = null;
-                if (rinaCfg.backendProxyUrl) {
-                    try {
-                        tok = await rinaGatewayApiCall('/oauth/token', {
-                            method: 'POST',
-                            useProxy: true,
-                            params: tokenParams
-                        });
-                    } catch (_) {
-                        tok = await rinaGatewayApiCall('/oauth/token', {
-                            method: 'POST',
-                            useProxy: false,
-                            params: tokenParams
-                        });
-                    }
-                } else {
-                    tok = await rinaGatewayApiCall('/oauth/token', {
-                        method: 'POST',
-                        useProxy: false,
-                        params: tokenParams
-                    });
-                }
+                const tok = await rinaGatewayApiCall('/oauth/token', {
+                    method: 'POST',
+                    useProxy: Boolean(rinaCfg.backendProxyUrl),
+                    params: tokenParams
+                });
 
                 if (tok && tok.access_token) {
                     rinaAuth.accessToken = tok.access_token;
                     rinaAuth.refreshToken = tok.refresh_token || null;
                     rinaAuth.expiresAt = Date.now() + ((Number(tok.expires_in) || 86400) * 1000);
                     saveRinaTokens();
+                    try {
+                        localStorage.removeItem(RINA_STATE_KEY);
+                        localStorage.removeItem(RINA_VERIFIER_KEY);
+                    } catch (_) {}
                     await fetchRinaUserAndCharacters();
                 } else {
                     postToRinaPhone({ rinaPhone: 'oauth_code', code, state: st, code_verifier: codeVerifier });
-                    showToast('Rina yetkilendirme kodu alındı.');
+                    showToast('Rina yetkilendirme kodu alındı ama token dönmedi.');
                 }
             } catch (e) {
                 postToRinaPhone({ rinaPhone: 'oauth_code', code, state: st, code_verifier: codeVerifier });
@@ -1437,7 +1428,7 @@
         });
 
         /* =========================================================================
-6. ALBÜMDEN / PC'DEN GÖRSEL & VİDEO SEÇME YARDIMCILARI
+           6. ALBÜMDEN / PC'DEN GÖRSEL & VİDEO SEÇME YARDIMCILARI
            ========================================================================= */
         window._selectedAlbumDataUrl = '';
         window._selectedVideoDataUrl = '';
@@ -1603,7 +1594,7 @@
         }
 
         /* =========================================================================
-7. BİLDİRİM SİSTEMİ
+           7. BİLDİRİM SİSTEMİ
            ========================================================================= */
         function pushUserNotification(targetUserId, notifObj) {
             if (!targetUserId || !state.currentUser || targetUserId === state.currentUser.id) return;
@@ -1709,7 +1700,7 @@
         }
 
         /* =========================================================================
-8. TAKİPÇİ / TAKİP LİSTESİ MODALI
+           8. TAKİPÇİ / TAKİP LİSTESİ MODALI
            ========================================================================= */
         function openFollowListModal(targetUserId, mode = 'followers') {
             const targetUser = getUser(targetUserId);
@@ -1763,7 +1754,7 @@
         }
 
         /* =========================================================================
-9. GİRİŞ / KAYIT, TAKİP, REELS / GÖNDERİ OLUŞTURMA & YÖNETİM
+           9. GİRİŞ / KAYIT, TAKİP, REELS / GÖNDERİ OLUŞTURMA & YÖNETİM
            ========================================================================= */
         function handleAuth(e) {
             e.preventDefault();
@@ -2124,7 +2115,7 @@
             renderApp();
         }
 
-        /* GÖNDERİ / REELS PAYLAŞIM MENÜSÜ (DM'YE GÖNDER & HİKAYEYE EKLE) */
+        /* GÖNDERİ / REELS PAYLAŞIM MENÜSÜ */
         function openSharePostModal(postId) {
             const post = state.posts.find(p => p.id === postId);
             if (!post) return;
@@ -2905,7 +2896,7 @@
         }
 
         /* =========================================================================
-10. EKRAN RENDER FONKSİYONLARI
+           10. EKRAN RENDER FONKSİYONLARI
            ========================================================================= */
         function renderAuthScreen() {
             const isLogin = state.authMode === 'login';
@@ -2982,7 +2973,6 @@
 
             return `
                 <div class="max-w-lg mx-auto pb-8">
-                    <!-- 1. HİKAYELER ŞERİDİ -->
                     <div class="px-3 py-2.5 bg-white dark:bg-black border-b border-zinc-200 dark:border-zinc-800/90 flex items-center gap-3 overflow-x-auto">
                         <div class="flex flex-col items-center gap-1 shrink-0">
                             <div class="relative">
@@ -3012,7 +3002,6 @@
                         }).join('')}
                     </div>
 
-                    <!-- 2. AKIŞ GÖNDERİLERİ -->
                     <div class="divide-y divide-zinc-200 dark:divide-zinc-900">
                         ${visiblePosts.map(post => {
                             const author = getUser(post.userId);
@@ -3149,19 +3138,14 @@
             `;
         }
 
-        /* =========================================================================
-           YENİDEN TASARLANMIŞ TAM EKRAN DİKEY REELS SİSTEMİ
-           ========================================================================= */
         function renderReelsScreen() {
             const me = state.currentUser;
             const isPrivate = Boolean(me && me.isPrivate);
             const myFollowing = state.following[me.id] || [];
 
-            // Yalnızca gerçek Reels (type === 'reel') içeriklerini getir
             let reelPosts = state.posts.filter(p => {
                 if (p.archived || p.type !== 'reel') return false;
                 const owner = getUser(p.userId);
-                // Kullanıcının kendi Reels'i her zaman görünür; gizli hesaplarınki sadece onaylı takipçilere görünür
                 if (p.userId === me.id) return true;
                 if (owner.isPrivate && !myFollowing.includes(owner.id)) return false;
                 if (state.reelsFilterMode === 'following') {
@@ -3170,7 +3154,6 @@
                 return true;
             });
 
-            // Belirli bir Reels'e tıklandıysa en üste getir
             if (state.focusedReelId) {
                 const idx = reelPosts.findIndex(x => x.id === state.focusedReelId);
                 if (idx > 0) {
@@ -3181,7 +3164,6 @@
 
             return `
                 <div class="relative w-full h-full max-w-lg mx-auto bg-black text-white overflow-hidden select-none">
-                    <!-- Sabit Üst Kontrol Şeridi -->
                     <div class="absolute top-0 inset-x-0 z-30 px-3.5 py-2.5 flex items-center justify-between bg-gradient-to-b from-black/85 via-black/40 to-transparent pointer-events-none">
                         <div class="flex items-center gap-2 pointer-events-auto">
                             <button type="button" onclick="state.reelsFilterMode='all'; state.focusedReelId=null; renderApp();" class="text-xs font-black px-2.5 py-1 rounded-full transition ${state.reelsFilterMode === 'all' ? 'bg-white text-black' : 'bg-white/15 text-white/80'}">
@@ -3203,7 +3185,6 @@
                         </div>
                     ` : ''}
 
-                    <!-- Dikey Tam Ekran Snap Akışı -->
                     <div id="reelsSnapContainer" class="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar">
                         ${reelPosts.length ? reelPosts.map((r, idx) => {
                             const author = getUser(r.userId);
@@ -3220,25 +3201,20 @@
 
                             return `
                                 <section data-reel-card="${r.id}" ondblclick="toggleLike('${r.id}', true)" ${r.music && r.music.videoId ? `data-auto-music-key="post_${r.id}" data-video-id="${r.music.videoId}" data-start-sec="${mStart}" data-dur-sec="${mDur}"` : ''} class="relative w-full h-full min-h-full snap-start snap-always flex flex-col justify-end overflow-hidden ${cardBg}">
-                                    
-                                    <!-- Arka Plan Medyası (Video veya Görsel) -->
                                     ${r.videoUrl ? `
                                         <video src="${r.videoUrl}" ${idx === 0 ? 'autoplay' : ''} loop muted playsinline class="absolute inset-0 w-full h-full object-cover pointer-events-none"></video>
                                     ` : (r.imageUrl ? `
                                         <img src="${r.imageUrl}" referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full object-cover pointer-events-none">
                                     ` : '')}
 
-                                    <!-- Sinematik Karartma Gradyanı -->
                                     <div class="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-black/40 pointer-events-none"></div>
 
-                                    <!-- Çift Tıklama Kalp Efekti -->
                                     <div id="heartOverlay_${r.id}" class="hidden pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
                                         <svg class="w-24 h-24 text-rose-500 heart-pop-anim drop-shadow-2xl" fill="currentColor" viewBox="0 0 24 24">
                                             <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
                                         </svg>
                                     </div>
 
-                                    <!-- Orta Ekran Başlık / Yazı -->
                                     ${r.overlayText ? `
                                         <div class="pointer-events-none absolute inset-x-5 top-[34%] flex justify-center z-10">
                                             <div class="px-4 py-2.5 rounded-2xl bg-black/60 border border-white/20 text-white font-black text-base text-center backdrop-blur-xs shadow-xl max-w-[90%] break-words">
@@ -3253,10 +3229,7 @@
                                         </div>
                                     ` : '')}
 
-                                    <!-- Alt Bilgi + Sağ Aksiyon Sütunu -->
                                     <div class="relative z-20 px-3.5 pb-5 pt-4 flex items-end justify-between gap-3">
-                                        
-                                        <!-- Sol Alt: Yazar, Takip Et, Açıklama, Etiketler, Ses Barı -->
                                         <div class="space-y-2.5 min-w-0 flex-1">
                                             <div class="flex items-center gap-2 flex-wrap">
                                                 <div onclick="event.stopPropagation(); state.viewedProfileId='${author.id}'; renderApp()" class="flex items-center gap-2 cursor-pointer">
@@ -3297,7 +3270,6 @@
                                             ` : ''}
                                         </div>
 
-                                        <!-- Sağ Alt: Beğeni, Yorum, Paylaş, Sil/Arşivle, Dönen Plak -->
                                         <div class="flex flex-col items-center gap-4 shrink-0">
                                             <button id="reelLikeBtn_${r.id}" type="button" onclick="event.stopPropagation(); toggleLike('${r.id}')" class="p-1.5 flex flex-col items-center gap-1 cursor-pointer active:scale-125 transition ${isLiked ? 'text-rose-500' : 'text-white'}">
                                                 <svg class="w-7 h-7 drop-shadow" fill="${isLiked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -3327,7 +3299,6 @@
                                                 </button>
                                             ` : ''}
 
-                                            <!-- Dönen Müzik Plağı -->
                                             <div data-reel-disc class="w-9 h-9 rounded-full bg-zinc-900 border-2 border-white/40 flex items-center justify-center overflow-hidden shadow-lg ${isPlayingThis ? 'disc-spin' : ''}">
                                                 ${renderAvatar(author, 'w-6 h-6 text-[9px]')}
                                             </div>
@@ -3698,7 +3669,6 @@
                 btn.classList.toggle('text-zinc-400', !active);
             });
 
-            // Reels sekmesinde dış mainContent kaydırmasını kapatıp tam ekran snap konteynerine bırak
             if (state.activeTab === 'reels' && !state.viewedProfileId) {
                 main.classList.remove('overflow-y-auto', 'pb-2');
                 main.classList.add('overflow-hidden', 'pb-0');
