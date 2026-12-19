@@ -14,7 +14,7 @@
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
-        html { font-size: 18px !important; }
+        html { font-size: 15px; }
         html, body {
             height: 100%;
             width: 100vw;
@@ -143,9 +143,9 @@
         }, true);
     </script>
 </head>
-<body class="h-screen w-screen overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-100 transition-colors duration-200">
+<body class="h-[100dvh] w-screen overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-black dark:text-zinc-100 transition-colors duration-200">
 
-    <div id="appShell" class="relative w-full h-screen flex flex-col bg-white dark:bg-black overflow-hidden">
+    <div id="appShell" class="relative w-full h-[100dvh] flex flex-col bg-white dark:bg-black overflow-hidden">
         
         <!-- Üst Bar -->
         <header id="topHeader" class="relative z-20 px-3 py-2 bg-white/95 dark:bg-black/95 border-b border-zinc-200 dark:border-zinc-800/90 flex items-center justify-between gap-1 shrink-0">
@@ -238,7 +238,7 @@
 
     <script>
         /* =========================================================================
-           1. SABİTLER & YAPILANDIRMA
+1. SABİTLER & YAPILANDIRMA
            ========================================================================= */
         const STORAGE_KEY = 'lslive_clean_v4';
         const THEME_KEY = 'lslive_theme_mode';
@@ -452,7 +452,7 @@
         }
 
         /* =========================================================================
-           2. 15 SN / 30 SN / 1 DK YOUTUBE MÜZİK MOTORU
+2. 15 SN / 30 SN / 1 DK YOUTUBE MÜZİK MOTORU
            ========================================================================= */
         function extractYoutubeId(url) {
             if (!url) return null;
@@ -806,7 +806,7 @@
         }
 
         /* =========================================================================
-           3. SİYAH & BEYAZ TEMA
+3. SİYAH & BEYAZ TEMA
            ========================================================================= */
         function applyTheme(mode) {
             state.theme = mode === 'light' ? 'light' : 'dark';
@@ -824,7 +824,7 @@
         }
 
         /* =========================================================================
-           4. VERİ SAKLAMA & FIREBASE RTDB SENKRONİZASYON
+4. VERİ SAKLAMA & FIREBASE RTDB SENKRONİZASYON
            ========================================================================= */
         function saveLocal() {
             try {
@@ -1002,7 +1002,7 @@
         }
 
         /* =========================================================================
-           5. RINA ROLEPLAY CLUB DEVELOPERS & GATEWAY API v2
+5. RINA ROLEPLAY CLUB DEVELOPERS & GATEWAY API v2
            ========================================================================= */
         function saveRinaTokens() {
             try { localStorage.setItem(RINA_TOKEN_KEY, JSON.stringify(rinaAuth)); } catch (_) {}
@@ -1437,7 +1437,7 @@
         });
 
         /* =========================================================================
-           6. ALBÜMDEN / PC'DEN GÖRSEL & VİDEO SEÇME YARDIMCILARI
+6. ALBÜMDEN / PC'DEN GÖRSEL & VİDEO SEÇME YARDIMCILARI
            ========================================================================= */
         window._selectedAlbumDataUrl = '';
         window._selectedVideoDataUrl = '';
@@ -1603,7 +1603,7 @@
         }
 
         /* =========================================================================
-           7. BİLDİRİM SİSTEMİ
+7. BİLDİRİM SİSTEMİ
            ========================================================================= */
         function pushUserNotification(targetUserId, notifObj) {
             if (!targetUserId || !state.currentUser || targetUserId === state.currentUser.id) return;
@@ -1709,7 +1709,7 @@
         }
 
         /* =========================================================================
-           8. TAKİPÇİ / TAKİP LİSTESİ MODALI
+8. TAKİPÇİ / TAKİP LİSTESİ MODALI
            ========================================================================= */
         function openFollowListModal(targetUserId, mode = 'followers') {
             const targetUser = getUser(targetUserId);
@@ -1763,7 +1763,7 @@
         }
 
         /* =========================================================================
-           9. GİRİŞ / KAYIT, TAKİP, REELS / GÖNDERİ OLUŞTURMA & YÖNETİM
+9. GİRİŞ / KAYIT, TAKİP, REELS / GÖNDERİ OLUŞTURMA & YÖNETİM
            ========================================================================= */
         function handleAuth(e) {
             e.preventDefault();
@@ -2905,7 +2905,7 @@
         }
 
         /* =========================================================================
-           10. EKRAN RENDER FONKSİYONLARI
+10. EKRAN RENDER FONKSİYONLARI
            ========================================================================= */
         function renderAuthScreen() {
             const isLogin = state.authMode === 'login';
@@ -3219,7 +3219,7 @@
                             const cardBg = r.bgClass || REELS_BG_PRESETS[idx % REELS_BG_PRESETS.length];
 
                             return `
-                                <section data-reel-card="${r.id}" ondblclick="toggleLike('${r.id}', true)" ${r.music && r.music.videoId ? `data-auto-music-key="post_${r.id}" data-video-id="${r.music.videoId}" data-start-sec="${mStart}" data-dur-sec="${mDur}"` : ''} class="relative w-full h-full snap-start snap-always flex flex-col justify-end overflow-hidden ${cardBg}">
+                                <section data-reel-card="${r.id}" ondblclick="toggleLike('${r.id}', true)" ${r.music && r.music.videoId ? `data-auto-music-key="post_${r.id}" data-video-id="${r.music.videoId}" data-start-sec="${mStart}" data-dur-sec="${mDur}"` : ''} class="relative w-full h-full min-h-full snap-start snap-always flex flex-col justify-end overflow-hidden ${cardBg}">
                                     
                                     <!-- Arka Plan Medyası (Video veya Görsel) -->
                                     ${r.videoUrl ? `
