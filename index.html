@@ -1033,9 +1033,15 @@
 
         async function rinaGatewayApiCall(endpoint, { method = 'GET', params = null, useProxy = false } = {}) {
             const isTokenEndpoint = endpoint === '/oauth/token';
-            const url = (useProxy && rinaCfg.backendProxyUrl && isTokenEndpoint)
-                ? rinaCfg.backendProxyUrl
-                : `${RINA_GATEWAY_BASE}${endpoint}`;
+            let url = '';
+            
+            if (isTokenEndpoint) {
+                url = rinaCfg.backendProxyUrl || '/api/rina-token';
+            } else {
+                // CORS engelini aşmak için tüm diğer Rina API isteklerini /api/rina-proxy üzerinden yönlendir
+                const cleanEndpoint = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
+                url = `/api/rina-proxy?endpoint=${encodeURIComponent(cleanEndpoint)}`;
+            }
 
             const headers = { 'Accept': 'application/json' };
             if (rinaAuth.accessToken && !isTokenEndpoint) {
