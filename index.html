@@ -2466,7 +2466,7 @@
             const post = state.posts.find(p => p.id === postId);
             if (!post) return;
             const author = getUser(post.userId);
-            const others = state.users.filter(u => u.id !== state.currentUser.id);
+            const others = state.users.filter(u => canMessage(u.id));
 
             openModal(`
                 <div class="space-y-3">
@@ -2531,6 +2531,7 @@
         }
 
         function sendPostAsDm(postId, targetUserId) {
+            if (!canMessage(targetUserId)) return;
             const post = state.posts.find(p => p.id === postId);
             if (!post) return;
             const author = getUser(post.userId);
@@ -2873,6 +2874,7 @@
             const st = state.stories.find(s => s.id === storyId);
             const text = (document.getElementById('storyReplyInp')?.value || '').trim();
             if (!st || !text) return;
+            if (!canMessage(st.userId)) { showToast('Yanıtlamak için önce takip et.'); return; }
             const key = getDmKey(state.currentUser.id, st.userId);
             state.dmThreads[key] = state.dmThreads[key] || [];
             state.dmThreads[key].push({ id: 'dm_' + Date.now(), senderId: state.currentUser.id, text: `↩️ Hikayene yanıt: ${text}`, ts: Date.now() });
@@ -3313,6 +3315,7 @@
             const inp = document.getElementById('dmInput');
             const text = (inp?.value || '').trim();
             if (!text || !state.activeDmUserId) return;
+            if (!canMessage(state.activeDmUserId)) { showToast('Yalnızca takipçi veya takip ettiklerine mesaj gönderebilirsin.'); return; }
             const key = getDmKey(state.currentUser.id, state.activeDmUserId);
             state.dmThreads[key] = state.dmThreads[key] || [];
             state.dmThreads[key].push({ id: 'dm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), senderId: state.currentUser.id, text, ts: Date.now() });
@@ -3328,6 +3331,12 @@
             syncWorldState();
             showToast('Mesaj geri alındı.');
             renderApp();
+        }
+
+        // Mesaj yalnızca takipçiler ve takip edilenler arasında
+        function canMessage(userId) {
+            const myId = state.currentUser.id;
+            return userId !== myId && ((state.following[myId] || []).includes(userId) || (state.following[userId] || []).includes(myId));
         }
 
         function visibleDms(partnerId) {
@@ -3364,7 +3373,7 @@
         }
 
         function openNewMessageModal() {
-            const others = state.users.filter(u => u.id !== state.currentUser.id);
+            const others = state.users.filter(u => canMessage(u.id));
             openModal(`
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
@@ -3377,7 +3386,7 @@
                             <button data-q="${(u.username + ' ' + u.name).toLowerCase()}" onclick="closeModal(); state.activeDmUserId='${u.id}'; renderApp()" class="w-full p-2 flex items-center gap-2.5 text-left rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800">
                                 ${renderAvatar(u, 'w-9 h-9 text-xs')}
                                 <span class="min-w-0"><span class="block text-xs font-black truncate">${userName(u)}</span><span class="block text-[11px] text-zinc-500 truncate">@${u.username}</span></span>
-                            </button>`).join('')}
+                            </button>`).join('') || '<div class="text-center text-xs text-zinc-500 py-6">Mesaj göndermek için önce birini takip et.</div>'}
                     </div>
                 </div>`);
         }
@@ -4057,9 +4066,9 @@
                                 <button onclick="toggleFollow('${user.id}')" class="py-2 rounded-lg font-bold text-xs ${(isFol || isReq) ? 'bg-zinc-200 dark:bg-zinc-900' : 'bg-sky-500 text-white'}">
                                     ${isFol ? 'Takiptesin' : (isReq ? 'İstek Gönderildi' : (user.isPrivate ? 'İstek Gönder' : 'Takip Et'))}
                                 </button>
-                                <button onclick="state.viewedProfileId=null; state.activeTab='dm'; state.activeDmUserId='${user.id}'; renderApp()" class="py-2 rounded-lg bg-zinc-200/80 dark:bg-zinc-900 font-bold text-xs">
+                                ${canMessage(user.id) ? `<button onclick="state.viewedProfileId=null; state.activeTab='dm'; state.activeDmUserId='${user.id}'; renderApp()" class="py-2 rounded-lg bg-zinc-200/80 dark:bg-zinc-900 font-bold text-xs">
                                     Mesaj
-                                </button>
+                                </button>` : ''}
                             </div>
                         `}
                     </div>
