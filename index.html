@@ -80,10 +80,26 @@
         const RINA_SERVER_ID = 1;
         const RINA_APP_SLUG = "lslive";
 
+        const TRUSTED_PHONE_ORIGIN = /^(https:\/\/([a-z0-9-]+\.)*rina-roleplay\.com|nui:\/\/.+|https:\/\/cfx-nui-[a-z0-9_-]+)$/i;
+        let rinaPhoneOrigin = '';
+
+        function trustedParentOrigin() {
+            if (rinaPhoneOrigin) return rinaPhoneOrigin;
+            let o = '';
+            try {
+                o = (window.location.ancestorOrigins && window.location.ancestorOrigins[0])
+                    || (document.referrer ? new URL(document.referrer).origin : '');
+            } catch (_) {}
+            return TRUSTED_PHONE_ORIGIN.test(o) ? o : '';
+        }
+
         function postToRinaPhone(payload) {
             try {
                 if (window.parent && window.parent !== window) {
-                    window.parent.postMessage(payload, "*");
+                    // DM metni, OAuth kodu vb. yalnızca tanınan telefon köprüsüne gider
+                    const sensitive = ['notify', 'oauth', 'oauth_code'].includes(payload.rinaPhone);
+                    const target = sensitive ? trustedParentOrigin() : "*";
+                    if (target) window.parent.postMessage(payload, target);
                 }
             } catch (_) {}
         }
@@ -218,7 +234,7 @@
         </nav>
 
         <!-- Modal Katmanı -->
-        <div id="modalOverlay" class="hidden absolute inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 pb-8">
+        <div id="modalOverlay" class="hidden absolute inset-0 z-[60] bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 pb-8">
             <div id="modalContent" class="w-full max-h-[86%] overflow-y-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 shadow-2xl text-zinc-900 dark:text-zinc-100"></div>
         </div>
 
@@ -226,7 +242,7 @@
         <div id="storyViewerOverlay" class="hidden absolute inset-0 z-50 bg-black text-white flex flex-col justify-between p-4 pb-8 select-none"></div>
 
         <!-- Toast Bildirim -->
-        <div id="toastBox" class="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-300 max-w-[90vw]">
+        <div id="toastBox" class="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-[70] opacity-0 transition-all duration-300 max-w-[90vw]">
             <div id="toastText" class="px-4 py-2 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-black text-xs font-bold shadow-xl text-center"></div>
         </div>
     </div>
@@ -290,12 +306,12 @@
 
         const DEFAULT_USERS = [
             {
-                id: '10001', username: 'mystisch', name: 'mystisch', password: '566311', recoveryCode: '8502',
+                id: '10001', username: 'mystisch', name: 'mystisch',
                 gender: 'Erkek', avatarUrl: '', bio: 'Los Santos • LSLive Kurucusu', isPrivate: false, isFounder: true,
                 isOnline: false, lastSeenAt: 0
             },
             {
-                id: '10002', username: 'moulinrouge', name: 'moulinrouge', password: '566311', recoveryCode: '8502',
+                id: '10002', username: 'moulinrouge', name: 'moulinrouge',
                 gender: 'Bayan', avatarUrl: '', bio: 'Vinewood & Bahama Mamas', isPrivate: false, isFounder: true,
                 isOnline: false, lastSeenAt: 0
             }
@@ -375,11 +391,11 @@
             followRequests: {},
             notifications: {},
             dmThreads: {},
+            saved: {},
             deletedPostIds: [],
             deletedStoryIds: []
         };
 
-        let lastSyncTs = 0;
         let fbWriteTimer = null;
         let ytMusicPlayer = null;
         let ytMusicReady = false;
@@ -393,10 +409,206 @@
         let musicPlaySeq = 0;
         let activeModalMusicDuration = 30;
 
+        // Kurucu kullanıcı adları (küçük harf). Yeni kurucu eklemek için buraya yaz.
+        const FOUNDER_USERNAMES = ['mystisch', 'moulinrouge'];
+        let remoteReady = false;
+
         function isFounderUser(u) {
+            return Boolean(u) && FOUNDER_USERNAMES.includes(String(u.username || '').toLowerCase());
+        }
+
+        function isReservedName(v) {
+            const n = String(v || '').trim().toLowerCase();
+            return FOUNDER_USERNAMES.includes(n) || n === 'kurucu';
+        }
+
+        function userName(u) {
+            if (!isFounderUser(u)) return u.name;
+            return `<span class="text-red-500">${u.name}</span> <span class="inline-block align-middle px-1.5 rounded bg-red-600 text-white text-[9px] font-black">KURUCU</span>`;
+        }
+
+        // Başkasından gelen metin HTML/JS olarak çalışmasın
+        function cleanText(v) {
+            return String(v)
+                .replace(/</g, '‹').replace(/>/g, '›')
+                .replace(/"/g, '”').replace(/['`]/g, '’')
+                .replace(/\\/g, '⧵')
+                .replace(/&(?=#|[a-z][a-z0-9]*;|quot|apos|lt|gt)/gi, '＆');
+        }
+
+        function cleanDeep(v) {
+            if (typeof v === 'string') return cleanText(v);
+            if (v && typeof v === 'object') {
+                // Eski düz metin şifreler değiştirilmeden kalmalı, yoksa giriş bozulur
+                Object.keys(v).forEach(k => { if (!(k === 'password' && typeof v[k] === 'string')) v[k] = cleanDeep(v[k]); });
+            }
+            return v;
+        }
+
+        /* ŞİFRE & KURTARMA KODU: tuzlu PBKDF2-SHA256.
+           Not: veritabanı herkese açık olduğu sürece bu tek başına hesapları korumaz (bkz. NOTLAR.md). */
+        const HASH_ITERATIONS = 100000;
+        const MIN_PASSWORD_LEN = 6;
+        const SECRET_HASH_KEY = { password: 'passHash', recoveryCode: 'recoveryHash' };
+
+        // crypto.subtle güvenli olmayan bağlamda (bazı oyun içi çerçeveler) yoktur; kimse dışarıda kalmasın diye yedek
+        const SHA256_K = [
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+        ];
+
+        function sha256Bytes(bytes) {
+            const len = bytes.length;
+            const total = ((len + 72) >> 6) << 6;
+            const buf = new Uint8Array(total);
+            buf.set(bytes);
+            buf[len] = 0x80;
+            const dv = new DataView(buf.buffer);
+            dv.setUint32(total - 8, Math.floor(len / 0x20000000));
+            dv.setUint32(total - 4, (len << 3) >>> 0);
+            const H = new Int32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+            const W = new Int32Array(64);
+            const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+            for (let off = 0; off < total; off += 64) {
+                for (let i = 0; i < 16; i++) W[i] = dv.getInt32(off + i * 4);
+                for (let i = 16; i < 64; i++) {
+                    const x = W[i - 15], y = W[i - 2];
+                    W[i] = (W[i - 16] + (rotr(x, 7) ^ rotr(x, 18) ^ (x >>> 3)) + W[i - 7] + (rotr(y, 17) ^ rotr(y, 19) ^ (y >>> 10))) | 0;
+                }
+                let [a, b, c, d, e, f, g, h] = H;
+                for (let i = 0; i < 64; i++) {
+                    const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + SHA256_K[i] + W[i]) | 0;
+                    const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+                    h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+                }
+                H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+            }
+            const out = new Uint8Array(32);
+            const odv = new DataView(out.buffer);
+            H.forEach((v, i) => odv.setInt32(i * 4, v));
+            return out;
+        }
+
+        // Tek blokluk (32 bayt) PBKDF2-HMAC-SHA256
+        function pbkdf2Fallback(passBytes, salt, iterations) {
+            const key = passBytes.length > 64 ? sha256Bytes(passBytes) : passBytes;
+            const ipad = new Uint8Array(64).fill(0x36);
+            const opad = new Uint8Array(64).fill(0x5c);
+            key.forEach((b, i) => { ipad[i] ^= b; opad[i] ^= b; });
+            const hmac = (msg) => {
+                const inner = new Uint8Array(64 + msg.length);
+                inner.set(ipad); inner.set(msg, 64);
+                const outer = new Uint8Array(96);
+                outer.set(opad); outer.set(sha256Bytes(inner), 64);
+                return sha256Bytes(outer);
+            };
+            const first = new Uint8Array(salt.length + 4);
+            first.set(salt); first[salt.length + 3] = 1;
+            let u = hmac(first);
+            const out = u.slice();
+            for (let i = 1; i < iterations; i++) {
+                u = hmac(u);
+                for (let j = 0; j < 32; j++) out[j] ^= u[j];
+            }
+            return out;
+        }
+
+        const toHex = (bytes) => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+
+        async function pbkdf2Hex(secret, saltHex, iterations) {
+            const pass = new TextEncoder().encode(secret);
+            const salt = new Uint8Array(saltHex.match(/../g).map(h => parseInt(h, 16)));
+            if (window.crypto && window.crypto.subtle) {
+                const key = await window.crypto.subtle.importKey('raw', pass, 'PBKDF2', false, ['deriveBits']);
+                const bits = await window.crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256);
+                return toHex(new Uint8Array(bits));
+            }
+            return toHex(pbkdf2Fallback(pass, salt, iterations));
+        }
+
+        async function hashSecret(secret) {
+            const saltHex = toHex(window.crypto.getRandomValues(new Uint8Array(16)));
+            return `pbkdf2$${HASH_ITERATIONS}$${saltHex}$${await pbkdf2Hex(secret, saltHex, HASH_ITERATIONS)}`;
+        }
+
+        const hasLegacySecret = (u, kind) => Boolean(u) && u[kind] !== undefined && u[kind] !== null && u[kind] !== '';
+        const hasSecret = (u, kind) => hasLegacySecret(u, kind) || Boolean(u && u[SECRET_HASH_KEY[kind]]);
+
+        async function verifySecret(u, kind, input) {
+            if (!u || !input) return false;
+            // Düz metin alan varsa eski sürümden daha yeni yazılmıştır, o geçerlidir
+            if (hasLegacySecret(u, kind)) return String(u[kind]) === input;
+            const m = /^pbkdf2\$(\d{1,6})\$([0-9a-f]{32})\$([0-9a-f]{64})$/.exec(String(u[SECRET_HASH_KEY[kind]] || ''));
+            if (!m || Number(m[1]) < 1 || Number(m[1]) > 200000) return false;
+            return (await pbkdf2Hex(input, m[2], Number(m[1]))) === m[3];
+        }
+
+        // Hash beklerken senkronizasyon state.users'ı değiştirebilir; kullanıcı sonradan yeniden bulunur
+        async function setSecret(userId, kind, value) {
+            const hash = await hashSecret(value);
+            const u = state.users.find(x => x && x.id === userId);
             if (!u) return false;
-            const n = (u.username || u.name || '').toLowerCase();
-            return Boolean(u.isFounder) || n === 'mystisch' || n === 'moulinrouge';
+            u[SECRET_HASH_KEY[kind]] = hash;
+            delete u[kind];
+            return true;
+        }
+
+        let secretMigrationBusy = false;
+        async function migrateLegacySecrets(userId) {
+            if (secretMigrationBusy || !remoteReady) return;
+            secretMigrationBusy = true;
+            try {
+                let changed = false;
+                for (const kind of Object.keys(SECRET_HASH_KEY)) {
+                    const before = state.users.find(x => x && x.id === userId);
+                    if (!hasLegacySecret(before, kind)) continue;
+                    const plain = String(before[kind]);
+                    const hash = await hashSecret(plain);
+                    const u = state.users.find(x => x && x.id === userId);
+                    if (!u || String(u[kind]) !== plain) continue;
+                    u[SECRET_HASH_KEY[kind]] = hash;
+                    delete u[kind];
+                    changed = true;
+                }
+                if (changed) syncWorldState(true);
+            } catch (_) {
+            } finally {
+                secretMigrationBusy = false;
+            }
+        }
+
+        function newUserId() {
+            let id;
+            do { id = String(10000 + (window.crypto.getRandomValues(new Uint32Array(1))[0] % 90000)); }
+            while (state.users.some(u => u && u.id === id));
+            return id;
+        }
+
+        function findUsersByLogin(input) {
+            const byUsername = state.users.filter(u => u && u.username.toLowerCase() === input);
+            const byName = state.users.filter(u => u && u.name.toLowerCase() === input && !byUsername.includes(u));
+            return [...byUsername, ...byName];
+        }
+
+        const SYNC_KEYS = ['users', 'posts', 'stories', 'following', 'followRequests', 'notifications', 'dmThreads', 'saved'];
+        function cleanState() { SYNC_KEYS.forEach(k => cleanDeep(state[k])); }
+
+        function richText(t) {
+            return String(t || '').replace(/(^|\s)([#@])([\p{L}\p{N}_.-]+)/gu, (m, sp, sign, word) =>
+                `${sp}<span class="text-sky-500 font-bold cursor-pointer" onclick="event.stopPropagation(); openRef('${sign}','${word}')">${sign}${word}</span>`);
+        }
+
+        function openRef(sign, word) {
+            closeModal();
+            if (sign === '@') {
+                const u = state.users.find(x => x.username.toLowerCase() === word.toLowerCase());
+                if (u) { state.viewedProfileId = u.id; renderApp(); }
+                return;
+            }
+            state.exploreQuery = '#' + word;
+            switchTab('explore');
         }
 
         function isUserOnline(u) {
@@ -417,7 +629,6 @@
         async function manualRefreshPage() {
             const ind = document.getElementById('pullRefreshIndicator');
             if (ind) ind.classList.remove('hidden');
-            lastSyncTs = 0;
             await pullWorldState();
             renderApp();
             setTimeout(() => { if (ind) ind.classList.add('hidden'); }, 600);
@@ -837,6 +1048,7 @@
                     followRequests: state.followRequests,
                     notifications: state.notifications,
                     dmThreads: state.dmThreads,
+                    saved: state.saved,
                     deletedPostIds: state.deletedPostIds,
                     deletedStoryIds: state.deletedStoryIds,
                     updatedAt: Date.now()
@@ -854,7 +1066,7 @@
                         clientId: parsedCfg.clientId || DEFAULT_RINA_CFG.clientId,
                         redirectUri: parsedCfg.redirectUri || DEFAULT_RINA_CFG.redirectUri,
                         scopes: parsedCfg.scopes || DEFAULT_RINA_CFG.scopes,
-                        backendProxyUrl: parsedCfg.backendProxyUrl !== undefined ? parsedCfg.backendProxyUrl : DEFAULT_RINA_CFG.backendProxyUrl
+                        backendProxyUrl: DEFAULT_RINA_CFG.backendProxyUrl // OAuth kodu depodan gelen bir adrese gönderilmesin
                     };
                 }
                 const t = localStorage.getItem(RINA_TOKEN_KEY);
@@ -878,6 +1090,8 @@
                         state.followRequests = p.followRequests || {};
                         state.notifications = p.notifications || {};
                         state.dmThreads = p.dmThreads || {};
+                        state.saved = p.saved || {};
+                        cleanState();
                         if (p.currentUserId) {
                             state.currentUser = state.users.find(u => u && u.id === p.currentUserId) || null;
                         }
@@ -891,114 +1105,187 @@
             state.stories = JSON.parse(JSON.stringify(DEFAULT_STORIES));
         }
 
-        function syncWorldState(immediate = false) {
-            const now = Date.now();
-            lastSyncTs = now;
-            saveLocal();
-            if (!FIREBASE_RTDB_URL) return;
-            clearTimeout(fbWriteTimer);
+        /* Üç yönlü birleştirme: base = sunucuda son görülen hal, l = bu cihaz, r = sunucu */
+        const MERGE_KEYS = [...SYNC_KEYS, 'deletedPostIds', 'deletedStoryIds'];
+        const LIST_KEYS = ['users', 'posts', 'stories', 'deletedPostIds', 'deletedStoryIds'];
+        let syncBase = null;
+        let syncChain = Promise.resolve();
+        let syncWarned = false;
 
-            const writePayload = () => {
-                fetch(`${FIREBASE_RTDB_URL}/lslive_ig_v9.json`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        users: state.users,
-                        posts: state.posts,
-                        stories: state.stories,
-                        following: state.following,
-                        followRequests: state.followRequests,
-                        notifications: state.notifications,
-                        dmThreads: state.dmThreads,
-                        deletedPostIds: state.deletedPostIds.slice(-300),
-                        deletedStoryIds: state.deletedStoryIds.slice(-300),
-                        updatedAt: now
-                    })
-                }).catch(() => {});
-            };
+        // Firebase boş dizi/nesneleri ve null değerleri saklamaz; karşılaştırma öncesi aynı hale getir
+        function prune(v) {
+            if (v === null || v === undefined) return undefined;
+            if (typeof v !== 'object') return v;
+            if (Array.isArray(v)) {
+                const a = v.map(prune).filter(x => x !== undefined);
+                return a.length ? a : undefined;
+            }
+            const o = {};
+            Object.keys(v).sort().forEach(k => { const x = prune(v[k]); if (x !== undefined) o[k] = x; });
+            return Object.keys(o).length ? o : undefined;
+        }
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const hasId = x => x && typeof x === 'object' && x.id !== undefined;
 
-            if (immediate) {
-                writePayload();
-            } else {
-                fbWriteTimer = setTimeout(writePayload, 60);
+        function merge3(b, l, r) {
+            if (same(l, b)) return r;
+            if (same(r, b) || same(l, r)) return l;
+            if (Array.isArray(l) || Array.isArray(r)) {
+                const B = Array.isArray(b) ? b : [], L = Array.isArray(l) ? l : [], R = Array.isArray(r) ? r : [];
+                if (![...B, ...L, ...R].every(hasId)) {
+                    const removed = new Set(B.filter(x => !L.includes(x)));
+                    const out = R.filter(x => !removed.has(x));
+                    L.forEach(x => { if (!B.includes(x) && !out.includes(x)) out.push(x); });
+                    return out.length ? out : undefined;
+                }
+                const bm = new Map(B.map(x => [x.id, x])), lm = new Map(L.map(x => [x.id, x])), rm = new Map(R.map(x => [x.id, x]));
+                const out = [];
+                R.forEach(x => {
+                    if (lm.has(x.id)) out.push(merge3(bm.get(x.id), lm.get(x.id), x));
+                    else if (!bm.has(x.id)) out.push(x);
+                });
+                const firstShared = L.findIndex(x => rm.has(x.id));
+                const head = [], tail = [];
+                L.forEach((x, i) => {
+                    if (rm.has(x.id) || bm.has(x.id)) return;
+                    (firstShared === -1 || i < firstShared ? head : tail).push(x);
+                });
+                const all = [...head, ...out, ...tail];
+                return all.length ? all : undefined;
+            }
+            if ((l && typeof l === 'object') || (r && typeof r === 'object')) {
+                const o = {};
+                new Set([...Object.keys(l || {}), ...Object.keys(r || {})]).forEach(k => {
+                    const x = merge3(b?.[k], l?.[k], r?.[k]);
+                    if (x !== undefined) o[k] = x;
+                });
+                return Object.keys(o).length ? o : undefined;
+            }
+            return l;
+        }
+
+        function snapshotState() {
+            const o = {};
+            MERGE_KEYS.forEach(k => { o[k] = state[k]; });
+            return prune(JSON.parse(JSON.stringify(o))) || {};
+        }
+
+        function applySnapshot(m) {
+            const copy = JSON.parse(JSON.stringify(m));
+            MERGE_KEYS.forEach(k => { state[k] = copy[k] || (LIST_KEYS.includes(k) ? [] : {}); });
+            const gonePosts = new Set(state.deletedPostIds), goneStories = new Set(state.deletedStoryIds);
+            state.posts = state.posts.filter(p => !gonePosts.has(p.id));
+            state.stories = state.stories.filter(x => !goneStories.has(x.id) && x.expiresAt > Date.now());
+            state.deletedPostIds = state.deletedPostIds.slice(-300);
+            state.deletedStoryIds = state.deletedStoryIds.slice(-300);
+            if (state.currentUser) {
+                const me = state.users.find(u => u.id === state.currentUser.id);
+                if (me) state.currentUser = me;
+                else state.users.push(state.currentUser);
             }
         }
 
-        async function pullWorldState() {
-            if (!FIREBASE_RTDB_URL) return;
+        function notifyNewDms(before) {
+            if (!state.currentUser) return;
+            const myId = state.currentUser.id;
+            Object.entries(state.dmThreads).forEach(([k, list]) => {
+                if (!k.split('_').includes(myId)) return;
+                const seen = new Set((before[k] || []).map(m => m.id));
+                list.filter(m => !seen.has(m.id) && m.senderId !== myId && state.activeDmUserId !== m.senderId).forEach(m => {
+                    state.unreadDmByUser[m.senderId] = (state.unreadDmByUser[m.senderId] || 0) + 1;
+                    notifyRinaPhone(`LSLive • ${getUser(m.senderId).name}`, m.text);
+                });
+            });
+        }
+
+        async function syncOnce(attempt = 0) {
+            const url = `${FIREBASE_RTDB_URL}/lslive_ig_v9.json`;
+            let res;
             try {
-                const res = await fetch(`${FIREBASE_RTDB_URL}/lslive_ig_v9.json?t=${Date.now()}`, { cache: 'no-store' });
-                if (!res.ok) return;
-                const data = await res.json();
-                if (!data || typeof data !== 'object') { syncWorldState(); return; }
-                if (data.updatedAt && data.updatedAt > lastSyncTs) {
-                    lastSyncTs = data.updatedAt;
+                res = await fetch(url, { cache: 'no-store', headers: { 'X-Firebase-ETag': 'true' } });
+            } catch (_) {
+                res = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store' });
+            }
+            if (!res.ok) return;
+            const etag = res.headers.get('ETag');
+            const data = await res.json();
+            const remote = prune(data && typeof data === 'object' ? cleanDeep(data) : {}) || {};
+            delete remote.updatedAt;
 
-                    const mergedDelPosts = new Set([...(state.deletedPostIds || []), ...(Array.isArray(data.deletedPostIds) ? data.deletedPostIds : [])]);
-                    const mergedDelStories = new Set([...(state.deletedStoryIds || []), ...(Array.isArray(data.deletedStoryIds) ? data.deletedStoryIds : [])]);
-                    state.deletedPostIds = Array.from(mergedDelPosts).slice(-300);
-                    state.deletedStoryIds = Array.from(mergedDelStories).slice(-300);
+            const first = syncBase === null;
+            const before = snapshotState();
+            const merged = first
+                ? (same(remote, {}) ? before : remote)
+                : (merge3(syncBase, before, remote) || {});
+            const dmsBefore = state.dmThreads;
+            applySnapshot(merged);
+            syncBase = remote;
+            remoteReady = true;
+            if (!first) notifyNewDms(dmsBefore);
+            saveLocal();
 
-                    if (Array.isArray(data.users) && data.users.length) {
-                        const myId = state.currentUser ? state.currentUser.id : null;
-                        state.users = data.users.filter(Boolean).map(u => {
-                            if (myId && u.id === myId) return { ...u, isOnline: true, lastSeenAt: Date.now() };
-                            return u;
-                        });
-                    }
-                    if (Array.isArray(data.posts)) {
-                        const cleanRemotePosts = data.posts.filter(p => p && !mergedDelPosts.has(p.id));
-                        const remIds = new Set(cleanRemotePosts.map(p => p.id));
-                        const unsyncedLocal = state.posts.filter(p => p && !remIds.has(p.id) && !mergedDelPosts.has(p.id) && (Date.now() - (p.ts || 0) < 20000));
-                        state.posts = [...unsyncedLocal, ...cleanRemotePosts];
-                    }
-                    if (Array.isArray(data.stories)) {
-                        const cleanRemoteStories = data.stories.filter(s => s && !mergedDelStories.has(s.id));
-                        const remIds = new Set(cleanRemoteStories.map(s => s.id));
-                        const unsyncedStories = state.stories.filter(s => s && !remIds.has(s.id) && !mergedDelStories.has(s.id) && (s.expiresAt - Date.now() > 86380000));
-                        state.stories = [...unsyncedStories, ...cleanRemoteStories];
-                    }
-                    if (data.following) state.following = data.following;
-                    if (data.followRequests) state.followRequests = data.followRequests;
-                    if (data.notifications) state.notifications = data.notifications;
+            const next = snapshotState();
+            if (!same(before, next)) refreshView();
 
-                    if (data.dmThreads) {
-                        Object.entries(data.dmThreads).forEach(([k, list]) => {
-                            if (!Array.isArray(list)) return;
-                            const localList = state.dmThreads[k] || [];
-                            const seenIds = new Set(list.map(m => m.id));
-                            const keptLocal = localList.filter(m => !seenIds.has(m.id) && (Date.now() - (m.ts || 0) < 20000));
-                            const merged = [...list, ...keptLocal].sort((a, b) => (a.ts || 0) - (b.ts || 0));
+            if (same(next, remote)) return;
+            const headers = { 'Content-Type': 'application/json' };
+            if (etag) headers['if-match'] = etag;
+            const put = await fetch(url, { method: 'PUT', headers, body: JSON.stringify({ ...next, updatedAt: Date.now() }) });
+            if (put.ok) { syncBase = next; syncWarned = false; return; }
+            if (put.status === 412 && attempt < 5) return syncOnce(attempt + 1);
+            if (!syncWarned) { syncWarned = true; showToast('Sunucuya kaydedilemedi. Büyük video eklediyseniz silin.'); }
+        }
 
-                            if (state.currentUser && k.includes(state.currentUser.id) && merged.length > localList.length) {
-                                const lastMsg = merged[merged.length - 1];
-                                if (lastMsg && lastMsg.senderId !== state.currentUser.id && state.activeDmUserId !== lastMsg.senderId) {
-                                    state.unreadDmByUser[lastMsg.senderId] = (state.unreadDmByUser[lastMsg.senderId] || 0) + 1;
-                                    const sender = getUser(lastMsg.senderId);
-                                    notifyRinaPhone(`LSLive • ${sender.name}`, lastMsg.text);
-                                }
-                            }
-                            state.dmThreads[k] = merged;
-                        });
-                    }
-                    if (state.currentUser) {
-                        const refreshedMe = state.users.find(u => u && u.id === state.currentUser.id);
-                        if (refreshedMe) {
-                            state.currentUser = refreshedMe;
-                        } else {
-                            state.users.push(state.currentUser);
-                        }
-                    }
-                    saveLocal();
-                    const activeEl = document.activeElement;
-                    const isTyping = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
-                    const modalOpen = !document.getElementById('modalOverlay')?.classList.contains('hidden');
-                    const storyOpen = !document.getElementById('storyViewerOverlay')?.classList.contains('hidden');
-                    if (!isTyping && !modalOpen && !storyOpen && state.activeTab !== 'reels') {
-                        renderApp();
-                    }
-                }
-            } catch (_) {}
+        function runSync() {
+            if (!FIREBASE_RTDB_URL) return Promise.resolve();
+            syncChain = syncChain.then(() => syncOnce()).catch(() => {});
+            return syncChain;
+        }
+
+        function refreshView() {
+            const open = id => !document.getElementById(id)?.classList.contains('hidden');
+            if (open('modalOverlay') || open('storyViewerOverlay')) return;
+            const a = document.activeElement;
+            const typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA');
+            if (typing && a.id !== 'dmInput') return;
+            if (state.activeTab === 'reels' && !state.viewedProfileId && state.currentUser) return;
+            renderApp();
+        }
+
+        // Yazılan taslakları, odağı ve kaydırma konumunu koru
+        function renderApp() {
+            const main = document.getElementById('mainContent');
+            if (!main) return;
+            const view = `${state.activeTab}|${state.viewedProfileId}|${state.activeDmUserId}|${state.reelsFilterMode}`;
+            const keep = view === main.dataset.view;
+            const drafts = keep ? [...main.querySelectorAll('input[id], textarea[id]')].filter(x => x.value && x.type !== 'file').map(x => [x.id, x.value]) : [];
+            const focusId = keep && main.contains(document.activeElement) ? document.activeElement.id : '';
+            const top = main.scrollTop;
+            const reelTop = document.getElementById('reelsSnapContainer')?.scrollTop;
+            const dm = document.getElementById('dmScrollArea');
+            const dmTop = dm && dm.scrollHeight - dm.scrollTop - dm.clientHeight > 40 ? dm.scrollTop : null;
+            drawApp();
+            main.dataset.view = view;
+            if (!keep) return;
+            drafts.forEach(([id, v]) => { const x = document.getElementById(id); if (x && !x.value) x.value = v; });
+            if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
+            main.scrollTop = top;
+            const reels = document.getElementById('reelsSnapContainer');
+            if (reels && reelTop) reels.scrollTop = reelTop;
+            if (dmTop !== null) { const d = document.getElementById('dmScrollArea'); if (d) d.scrollTop = dmTop; }
+        }
+
+        function syncWorldState() {
+            cleanState();
+            saveLocal();
+            // Sunucudaki veri okunmadan asla üzerine yazma
+            if (!remoteReady) return;
+            clearTimeout(fbWriteTimer);
+            fbWriteTimer = setTimeout(runSync, 60);
+        }
+
+        function pullWorldState() {
+            return runSync();
         }
 
         /* =========================================================================
@@ -1020,15 +1307,14 @@
         }
 
         async function generatePkceChallenge(verifier) {
-            if (window.crypto && window.crypto.subtle) {
-                const enc = new TextEncoder().encode(verifier);
-                const digest = await window.crypto.subtle.digest('SHA-256', enc);
-                return btoa(String.fromCharCode(...new Uint8Array(digest)))
-                    .replace(/\+/g, '-')
-                    .replace(/\//g, '_')
-                    .replace(/=+$/, '');
-            }
-            return verifier;
+            const enc = new TextEncoder().encode(verifier);
+            const digest = (window.crypto && window.crypto.subtle)
+                ? new Uint8Array(await window.crypto.subtle.digest('SHA-256', enc))
+                : sha256Bytes(enc);
+            return btoa(String.fromCharCode(...digest))
+                .replace(/\+/g, '-')
+                .replace(/\//g, '_')
+                .replace(/=+$/, '');
         }
 
         async function rinaGatewayApiCall(endpoint, { method = 'GET', params = null, useProxy = false } = {}) {
@@ -1112,6 +1398,21 @@
             }
         }
 
+        function freeName(base, field) {
+            base = cleanText(base).slice(0, 20);
+            let out = base, i = 2;
+            while (isReservedName(out) || state.users.some(u => String(u[field]).toLowerCase() === out.toLowerCase())) {
+                out = base.slice(0, 17) + '_' + (i++);
+            }
+            return out;
+        }
+
+        function linkRinaAccount() {
+            try { localStorage.setItem('lslive_rina_link', JSON.stringify({ id: state.currentUser.id, at: Date.now() })); } catch (_) {}
+            closeModal();
+            startRinaOAuth();
+        }
+
         function bindRinaSessionToUser(clubUser, activeChar = null, charsList = []) {
             if (!clubUser) return null;
             const accId = String(clubUser.AccountID || clubUser.accountId || clubUser.id || '');
@@ -1122,23 +1423,36 @@
                 : forumUname;
             const charName = charRawName.slice(0, 20);
 
+            if (!accId) { showToast('Rina hesap bilgisi alınamadı.'); return null; }
+            cleanDeep(charsList);
             rinaAuth.clubUser = clubUser;
             if (Array.isArray(charsList) && charsList.length) rinaAuth.characters = charsList;
             if (activeChar) rinaAuth.activeCharacter = activeChar;
             saveRinaTokens();
 
-            let user = state.users.find(u => (accId && u.rinaAccountId === accId) || u.username.toLowerCase() === uname.toLowerCase());
+            // Yalnızca Rina hesap numarasıyla eşleştir; kullanıcı adı benzerliği giriş sağlamaz
+            let user = accId ? state.users.find(u => u.rinaAccountId === accId) : null;
+            let linkId = null;
+            try {
+                const intent = JSON.parse(localStorage.getItem('lslive_rina_link') || 'null');
+                localStorage.removeItem('lslive_rina_link');
+                if (intent && Date.now() - intent.at < 10 * 60 * 1000) linkId = intent.id;
+            } catch (_) {}
+            if (linkId && accId && state.currentUser && state.currentUser.id === linkId) {
+                if (user && user.id !== linkId) delete user.rinaAccountId;
+                user = getUser(linkId);
+            }
             let isNewlyCreated = false;
+            // Açık bir oturum varken telefondan sessizce ikinci hesap açma
+            if (!user && state.currentUser) return null;
             if (!user) {
                 user = {
-                    id: String(Math.floor(10000 + Math.random() * 90000)),
+                    id: newUserId(),
                     rinaAccountId: accId,
                     rinaForumUsername: forumUname,
-                    username: uname,
-                    name: charName,
+                    username: freeName(uname, 'username'),
+                    name: freeName(charName, 'name'),
                     gender: 'Belirtilmedi',
-                    password: Math.random().toString(36).slice(2, 10),
-                    recoveryCode: String(Math.floor(1000 + Math.random() * 9000)),
                     avatarUrl: '',
                     bio: `Los Santos • @${forumUname}`,
                     isPrivate: false,
@@ -1150,9 +1464,6 @@
             } else {
                 if (accId) user.rinaAccountId = accId;
                 user.rinaForumUsername = forumUname;
-                if (activeChar && charName && !isFounderUser(user)) {
-                    user.name = charName;
-                }
             }
             state.currentUser = user;
             updateCurrentUserPresence(true, true);
@@ -1183,7 +1494,7 @@
                             <div class="grid grid-cols-2 gap-1.5">
                                 ${chars.map((c, idx) => {
                                     const cname = c.name || c.CharacterName || `Karakter #${idx + 1}`;
-                                    return `<button type="button" onclick="document.getElementById('onboardNickInp').value='${cname.replace(/'/g, "\\'")}'; switchRinaActiveCharacter(${idx});" class="p-2 rounded-xl border border-zinc-300 dark:border-zinc-800 hover:border-sky-500 text-left text-xs font-black">${cname}</button>`;
+                                    return `<button type="button" onclick="document.getElementById('onboardNickInp').value='${cname.replace(/'/g, "\\'")}'; rinaAuth.activeCharacter=rinaAuth.characters[${idx}];" class="p-2 rounded-xl border border-zinc-300 dark:border-zinc-800 hover:border-sky-500 text-left text-xs font-black">${cname}</button>`;
                                 }).join('')}
                             </div>
                         </div>
@@ -1222,10 +1533,10 @@
             const rawNick = (document.getElementById('onboardNickInp')?.value || u.name).trim().slice(0, 20);
             const gender = document.getElementById('onboardGenderInp')?.value || 'Belirtilmedi';
 
-            if (rawUname && !state.users.some(x => x.id !== u.id && x.username.toLowerCase() === rawUname.toLowerCase())) {
+            if (rawUname && (isFounderUser({ username: rawUname }) ? isFounderUser(u) : true) && !state.users.some(x => x.id !== u.id && x.username.toLowerCase() === rawUname.toLowerCase())) {
                 u.username = rawUname;
             }
-            if (rawNick) u.name = rawNick;
+            if (rawNick && (!isReservedName(rawNick) || isFounderUser(u))) u.name = rawNick;
             u.gender = gender;
             rinaAuth.pendingOnboardingUserId = null;
             saveRinaTokens();
@@ -1241,7 +1552,8 @@
 
             if (rinaAuth.phoneBridgeConnected) {
                 showToast('Oyun içi telefon oturumu bekleniyor...');
-                return;
+                await new Promise(r => setTimeout(r, 2500));
+                if (rinaAuth.accessToken) { await fetchRinaUserAndCharacters(); return; }
             }
 
             const stateParam = 'st_' + generateRandomString(24);
@@ -1282,7 +1594,7 @@
             if (state.currentUser) {
                 const me = getUser(state.currentUser.id);
                 const cName = String(selected.name || selected.CharacterName || selected.characterName || me.name).slice(0, 20);
-                me.name = cName;
+                if (!isReservedName(cName) || isFounderUser(me)) me.name = cName;
                 syncWorldState();
             }
             showToast(`Aktif karakter seçildi: ${selected.name || selected.CharacterName}`);
@@ -1295,21 +1607,15 @@
             const code = params.get('code');
             const st = params.get('state');
             const err = params.get('error');
-            const directToken = params.get('access_token') || params.get('token');
-
-            if (directToken) {
-                try { window.history.replaceState({}, document.title, '/'); } catch (_) {}
-                rinaAuth.accessToken = directToken;
-                rinaAuth.expiresAt = Date.now() + 86400 * 1000;
-                saveRinaTokens();
-                await fetchRinaUserAndCharacters();
-                return;
-            }
 
             if (!code && !err) return;
 
             try { window.history.replaceState({}, document.title, '/'); } catch (_) {}
-            if (err) { showToast(`Rina Club giriş iptal edildi: ${err}`); return; }
+            if (err) {
+                try { localStorage.removeItem('lslive_rina_link'); } catch (_) {}
+                showToast(`Rina Club giriş iptal edildi: ${err}`);
+                return;
+            }
 
             let expectedState = '';
             let codeVerifier = '';
@@ -1318,10 +1624,15 @@
                 codeVerifier = localStorage.getItem(RINA_VERIFIER_KEY) || '';
             } catch (_) {}
 
-            if (expectedState && st && expectedState !== st) {
+            if (!expectedState || expectedState !== st) {
                 showToast('OAuth state doğrulaması başarısız.');
                 return;
             }
+            // state ve PKCE doğrulayıcısı tek kullanımlıktır
+            try {
+                localStorage.removeItem(RINA_STATE_KEY);
+                localStorage.removeItem(RINA_VERIFIER_KEY);
+            } catch (_) {}
 
             const tokenParams = {
                 grant_type: 'authorization_code',
@@ -1343,10 +1654,6 @@
                     rinaAuth.refreshToken = tok.refresh_token || null;
                     rinaAuth.expiresAt = Date.now() + ((Number(tok.expires_in) || 86400) * 1000);
                     saveRinaTokens();
-                    try {
-                        localStorage.removeItem(RINA_STATE_KEY);
-                        localStorage.removeItem(RINA_VERIFIER_KEY);
-                    } catch (_) {}
                     await fetchRinaUserAndCharacters();
                 } else {
                     postToRinaPhone({ rinaPhone: 'oauth_code', code, state: st, code_verifier: codeVerifier });
@@ -1360,6 +1667,8 @@
 
         async function fetchRinaUserAndCharacters() {
             if (!rinaAuth.accessToken) return;
+            if (!remoteReady) await pullWorldState();
+            if (!remoteReady) { showToast('Sunucuya ulaşılamadı, tekrar deneyin.'); return; }
             try {
                 if (rinaAuth.expiresAt && Date.now() > rinaAuth.expiresAt - 60000) {
                     await refreshRinaAccessToken();
@@ -1403,13 +1712,20 @@
             }
         }
 
+        function isTrustedPhone(event) {
+            if (window.parent === window || event.source !== window.parent) return false;
+            return TRUSTED_PHONE_ORIGIN.test(event.origin);
+        }
+
         window.addEventListener('message', async (event) => {
+            if (!isTrustedPhone(event)) return;
             const msg = event.data;
             if (!msg || typeof msg !== 'object') return;
             const kind = msg.rinaPhone || msg.type;
             if (!kind) return;
 
             rinaAuth.phoneBridgeConnected = true;
+            rinaPhoneOrigin = event.origin;
 
             if (msg.theme === 'light' || msg.theme === 'dark') {
                 applyTheme(msg.theme);
@@ -1422,13 +1738,8 @@
                 saveRinaTokens();
             }
 
-            if (msg.user || msg.clubUser) {
-                const cUser = msg.clubUser || msg.user;
-                const aChar = msg.character || msg.activeCharacter || null;
-                const cList = Array.isArray(msg.characters) ? msg.characters : (aChar ? [aChar] : []);
-                const u = bindRinaSessionToUser(cUser, aChar, cList);
-                if (u) renderApp();
-            } else if (rinaAuth.accessToken && (kind === 'init' || kind === 'auth' || kind === 'token')) {
+            // Kimlik her zaman token ile Rina sunucusundan doğrulanır
+            if (rinaAuth.accessToken && (msg.accessToken || msg.token || kind === 'init' || kind === 'auth')) {
                 await fetchRinaUserAndCharacters();
             }
         });
@@ -1444,8 +1755,8 @@
             if (!file) return;
 
             if (file.type && file.type.startsWith('video/')) {
-                if (file.size > 12 * 1024 * 1024) {
-                    showToast('Video boyutu çok büyük (En fazla 12 MB veya URL kullanın).');
+                if (file.size > 3 * 1024 * 1024) {
+                    showToast('Video boyutu çok büyük (En fazla 3 MB veya URL kullanın).');
                     return;
                 }
                 const reader = new FileReader();
@@ -1597,6 +1908,7 @@
             state.activeDmUserId = null;
             state.focusedReelId = (tab === 'reels') ? focusPostId : null;
             renderApp();
+            if (tab === 'feed' && focusPostId) setTimeout(() => document.getElementById('art_' + focusPostId)?.scrollIntoView(), 80);
         }
 
         /* =========================================================================
@@ -1666,7 +1978,7 @@
                                         <div onclick="closeModal(); state.viewedProfileId='${ru.id}'; renderApp();" class="flex items-center gap-2.5 cursor-pointer min-w-0">
                                             ${renderAvatar(ru, 'w-9 h-9 text-xs')}
                                             <div class="min-w-0">
-                                                <div class="text-xs font-black truncate">${ru.name}</div>
+                                                <div class="text-xs font-black truncate">${userName(ru)}</div>
                                                 <div class="text-[11px] text-zinc-500">seni takip etmek istiyor</div>
                                             </div>
                                         </div>
@@ -1692,7 +2004,7 @@
                                     <div class="flex items-center gap-2.5 min-w-0">
                                         ${renderAvatar(fu, 'w-8 h-8 text-xs')}
                                         <div class="text-xs min-w-0">
-                                            <span class="font-black">${fu.name}</span>
+                                            <span class="font-black">${userName(fu)}</span>
                                             <span class="text-zinc-600 dark:text-zinc-300"> ${n.text}</span>
                                             <div class="text-[10px] text-zinc-400">${timeAgo(n.ts)}</div>
                                         </div>
@@ -1742,7 +2054,7 @@
                                     <div onclick="closeModal(); state.viewedProfileId='${u.id}'; renderApp();" class="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
                                         ${renderAvatar(u, 'w-9 h-9 text-xs')}
                                         <div class="min-w-0">
-                                            <div class="text-xs font-black truncate">${u.name}</div>
+                                            <div class="text-xs font-black truncate">${userName(u)}</div>
                                             <div class="text-[11px] text-zinc-500 truncate">@${u.username}</div>
                                         </div>
                                     </div>
@@ -1762,20 +2074,35 @@
         /* =========================================================================
            9. GİRİŞ / KAYIT, TAKİP, REELS / GÖNDERİ OLUŞTURMA & YÖNETİM
            ========================================================================= */
-        function handleAuth(e) {
+        let authBusy = false;
+        async function handleAuth(e) {
             e.preventDefault();
+            if (authBusy) return;
+            authBusy = true;
+            try { await runAuth(); } finally { authBusy = false; }
+        }
+
+        async function runAuth() {
+            if (!remoteReady) await pullWorldState();
+            if (!remoteReady) { showToast('Sunucuya ulaşılamadı, tekrar deneyin.'); return; }
             if (state.authMode === 'login') {
                 const uInp = document.getElementById('loginUser').value.trim().toLowerCase();
                 const pInp = document.getElementById('loginPass').value.trim();
-                const found = state.users.find(u => (u.username.toLowerCase() === uInp || u.name.toLowerCase() === uInp) && u.password === pInp);
+                let foundId = null;
+                for (const u of findUsersByLogin(uInp)) {
+                    if (await verifySecret(u, 'password', pInp)) { foundId = u.id; break; }
+                }
+                const found = foundId && state.users.find(u => u && u.id === foundId);
                 if (!found) { showToast('Kullanıcı adı veya şifre hatalı.'); return; }
                 state.currentUser = found;
                 updateCurrentUserPresence(true, true);
                 showToast(`Hoş geldin ${found.name}`);
                 renderApp();
+                await migrateLegacySecrets(found.id);
             } else {
-                const username = document.getElementById('regUser').value.trim();
-                const name = document.getElementById('regNick').value.trim();
+                const username = document.getElementById('regUser').value.trim().replace(/[^a-zA-Z0-9_.-]/g, '');
+                const name = cleanText(document.getElementById('regNick').value.trim());
+                if (isReservedName(username) || isReservedName(name)) { showToast('Bu ad kuruculara ayrılmış.'); return; }
                 const gender = document.getElementById('regGender')?.value || 'Belirtilmedi';
                 const password = document.getElementById('regPass').value.trim();
                 const code = document.getElementById('regCode').value.trim();
@@ -1783,17 +2110,23 @@
                     showToast('Tüm alanları doldurun (Kurtarma kodu 4 rakam olmalı).');
                     return;
                 }
+                if (password.length < MIN_PASSWORD_LEN) {
+                    showToast(`Şifre en az ${MIN_PASSWORD_LEN} karakter olmalıdır.`);
+                    return;
+                }
+                const passHash = await hashSecret(password.slice(0, 64));
+                const recoveryHash = await hashSecret(code);
                 if (state.users.some(u => u.username.toLowerCase() === username.toLowerCase() || u.name.toLowerCase() === name.toLowerCase())) {
                     showToast('Bu kullanıcı adı veya takma ad alınmış.');
                     return;
                 }
                 const newUser = {
-                    id: String(Math.floor(10000 + Math.random() * 90000)),
+                    id: newUserId(),
                     username: username.slice(0, 20),
                     name: name.slice(0, 20),
                     gender,
-                    password: password.slice(0, 12),
-                    recoveryCode: code,
+                    passHash,
+                    recoveryHash,
                     avatarUrl: '',
                     bio: 'Los Santos',
                     isPrivate: false,
@@ -1811,7 +2144,10 @@
         function logout() {
             updateCurrentUserPresence(false, true);
             stopGlobalMusic();
+            Object.assign(rinaAuth, { accessToken: null, refreshToken: null, expiresAt: 0, clubUser: null, characters: [], activeCharacter: null });
+            try { [RINA_TOKEN_KEY, RINA_STATE_KEY, RINA_VERIFIER_KEY, 'lslive_rina_link'].forEach(k => localStorage.removeItem(k)); } catch (_) {}
             state.currentUser = null;
+            state.unreadDmByUser = {};
             saveLocal();
             renderApp();
         }
@@ -2150,7 +2486,7 @@
                                 <div class="flex items-center gap-2 min-w-0">
                                     ${renderAvatar(u, 'w-8 h-8 text-xs')}
                                     <div class="min-w-0">
-                                        <div class="text-xs font-black truncate">${u.name}</div>
+                                        <div class="text-xs font-black truncate">${userName(u)}</div>
                                         <div class="text-[10.5px] text-zinc-500 truncate">@${u.username}</div>
                                     </div>
                                 </div>
@@ -2170,7 +2506,6 @@
             const author = getUser(post.userId);
             const sharedText = `🔁 @${author.username}: ${post.overlayText || post.caption || 'Paylaşımı incele!'}`;
 
-            state.stories = state.stories.filter(s => s.userId !== state.currentUser.id);
             state.stories.unshift({
                 id: 'st_' + Date.now(),
                 userId: state.currentUser.id,
@@ -2207,6 +2542,75 @@
             });
             syncWorldState();
             showToast(`${getUser(targetUserId).name} kişisine gönderildi.`);
+        }
+
+        /* KAYDET / AÇIKLAMA DÜZENLE / YORUM BEĞEN-YANITLA */
+        function isSaved(postId) { return (state.saved[state.currentUser.id] || []).includes(postId); }
+
+        function toggleSave(postId) {
+            const uid = state.currentUser.id;
+            const list = state.saved[uid] || [];
+            const had = list.includes(postId);
+            state.saved[uid] = had ? list.filter(x => x !== postId) : [postId, ...list];
+            syncWorldState();
+            showToast(had ? 'Kaydedilenlerden çıkarıldı.' : 'Kaydedildi.');
+            renderApp();
+        }
+
+        function openEditCaptionModal(postId) {
+            const p = state.posts.find(x => x.id === postId);
+            if (!p || p.userId !== state.currentUser.id) return;
+            openModal(`
+                <div class="space-y-3">
+                    <h3 class="text-sm font-black">Açıklamayı Düzenle</h3>
+                    <textarea id="editCapInp" rows="3" class="w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 text-xs">${p.caption || ''}</textarea>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="closeModal()" class="py-2.5 rounded-xl bg-zinc-200 dark:bg-zinc-800 font-black text-xs">Vazgeç</button>
+                        <button onclick="saveCaption('${p.id}')" class="py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Kaydet</button>
+                    </div>
+                </div>`);
+        }
+
+        function saveCaption(postId) {
+            const p = state.posts.find(x => x.id === postId);
+            if (!p || p.userId !== state.currentUser.id) return;
+            p.caption = document.getElementById('editCapInp').value.trim();
+            closeModal();
+            syncWorldState();
+            renderApp();
+        }
+
+        function toggleCommentLike(postId, commentId, inModal) {
+            const c = state.posts.find(p => p.id === postId)?.comments?.find(x => x.id === commentId);
+            if (!c) return;
+            const uid = state.currentUser.id;
+            const likes = c.likes || [];
+            const had = likes.includes(uid);
+            c.likes = had ? likes.filter(x => x !== uid) : [...likes, uid];
+            if (!had) pushUserNotification(c.userId, { type: 'like', text: 'yorumunu beğendi.', postId });
+            syncWorldState();
+            inModal ? openPostCommentsModal(postId) : renderApp();
+        }
+
+        function replyComment(userId, inputId) {
+            const inp = document.getElementById(inputId);
+            if (!inp) return;
+            inp.value = `@${getUser(userId).username} `;
+            inp.focus();
+        }
+
+        function commentActions(post, c, inModal) {
+            const n = (c.likes || []).length;
+            const liked = (c.likes || []).includes(state.currentUser.id);
+            const inp = (inModal ? 'reelCmt_' : 'cmt_') + post.id;
+            return `<span class="inline-flex gap-2 ml-2 text-[10.5px] font-bold text-zinc-400">
+                <button type="button" onclick="toggleCommentLike('${post.id}','${c.id}',${inModal})" class="${liked ? 'text-rose-500' : ''}">♥${n ? ' ' + n : ''}</button>
+                <button type="button" onclick="replyComment('${c.userId}','${inp}')">Yanıtla</button></span>`;
+        }
+
+        function saveButton(postId) {
+            return `<button type="button" onclick="event.stopPropagation(); toggleSave('${postId}')" class="p-1" title="Kaydet">
+                <svg class="w-6 h-6" fill="${isSaved(postId) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>`;
         }
 
         /* BEĞENİ BUTONLARI */
@@ -2313,8 +2717,8 @@
                             return `
                                 <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 flex items-start justify-between gap-2">
                                     <div class="min-w-0">
-                                        <span class="text-xs font-black mr-1">${cu.name}</span>
-                                        <span class="text-xs text-zinc-700 dark:text-zinc-300 break-words">${c.text}</span>
+                                        <span class="text-xs font-black mr-1">${userName(cu)}</span>
+                                        <span class="text-xs text-zinc-700 dark:text-zinc-300 break-words">${richText(c.text)}</span>${commentActions(post, c, true)}
                                     </div>
                                     ${canDel ? `<button onclick="deleteComment('${post.id}', '${c.id}', true)" class="text-xs text-rose-500 font-black shrink-0">Sil</button>` : ''}
                                 </div>
@@ -2393,12 +2797,6 @@
             const videoId = extractYoutubeId(mUrl);
 
             if (!rawImg && !text) { showToast('Hikayeye bir yazı yazın veya albümden fotoğraf seçin.'); return; }
-            const oldStories = state.stories.filter(s => s.userId === state.currentUser.id);
-            oldStories.forEach(os => {
-                if (!state.deletedStoryIds.includes(os.id)) state.deletedStoryIds.push(os.id);
-            });
-            state.stories = state.stories.filter(s => s.userId !== state.currentUser.id);
-
             const allTagged = extractTaggedUsernames(modalTagSelection, text);
             state.stories.unshift({
                 id: 'st_' + Date.now(),
@@ -2425,7 +2823,7 @@
             storyTimerObj.remaining = durationMs;
             storyTimerObj.startedAt = Date.now();
             storyTimerObj.paused = false;
-            storyTimerObj.timeoutId = setTimeout(() => closeStoryViewer(), durationMs);
+            storyTimerObj.timeoutId = setTimeout(() => stepStory(1), durationMs);
         }
 
         function pauseStoryTimer(e) {
@@ -2441,6 +2839,7 @@
         }
 
         function resumeStoryTimer(e) {
+            if (!currentStoryId) return;
             if (e && typeof e.preventDefault === 'function') e.preventDefault();
             try { if (window.getSelection) window.getSelection().removeAllRanges(); } catch (_) {}
             if (!storyTimerObj.paused) return;
@@ -2448,7 +2847,7 @@
             storyTimerObj.startedAt = Date.now();
             const bar = document.getElementById('storyProgressFillBar');
             if (bar) bar.classList.remove('story-bar-paused');
-            storyTimerObj.timeoutId = setTimeout(() => closeStoryViewer(), storyTimerObj.remaining);
+            storyTimerObj.timeoutId = setTimeout(() => stepStory(1), storyTimerObj.remaining);
         }
 
         function toggleLikeStory(storyId) {
@@ -2468,7 +2867,36 @@
             viewStory(storyId);
         }
 
+        let currentStoryId = null;
+
+        function stepStory(dir) {
+            const cur = state.stories.find(s => s.id === currentStoryId);
+            if (!cur) return closeStoryViewer();
+            const live = state.stories.filter(s => s.expiresAt > Date.now() && canViewUserContent(getUser(s.userId)));
+            const owners = [...new Set([state.currentUser.id, ...live.map(s => s.userId)])];
+            const list = owners.flatMap(id => live.filter(s => s.userId === id).sort((a, b) => a.expiresAt - b.expiresAt));
+            const next = list[list.findIndex(s => s.id === cur.id) + dir];
+            if (!next) return closeStoryViewer();
+            if (state.activeMusicKey && state.activeMusicKey.startsWith('story_')) stopGlobalMusic();
+            viewStory(next.id);
+        }
+
+        function replyStory(e, storyId) {
+            e.preventDefault();
+            const st = state.stories.find(s => s.id === storyId);
+            const text = (document.getElementById('storyReplyInp')?.value || '').trim();
+            if (!st || !text) return;
+            const key = getDmKey(state.currentUser.id, st.userId);
+            state.dmThreads[key] = state.dmThreads[key] || [];
+            state.dmThreads[key].push({ id: 'dm_' + Date.now(), senderId: state.currentUser.id, text: `↩️ Hikayene yanıt: ${text}`, ts: Date.now() });
+            syncWorldState();
+            showToast('Yanıt gönderildi.');
+            closeStoryViewer();
+        }
+
         function viewStory(storyId) {
+            currentStoryId = storyId;
+            clearTimeout(storyTimerObj.timeoutId);
             const st = state.stories.find(s => s.id === storyId);
             if (!st) return;
             st.viewers = st.viewers || [];
@@ -2506,8 +2934,8 @@
                         <div onclick="event.stopPropagation(); closeStoryViewer(); state.viewedProfileId='${author.id}'; renderApp();" class="flex items-center gap-2 cursor-pointer min-w-0">
                             ${renderAvatar(author, 'w-8 h-8 text-xs')}
                             <div class="min-w-0">
-                                <div class="text-xs font-black text-white truncate">${author.name}</div>
-                                <div class="text-[11px] text-zinc-200">${viewerUsers.length} görüntülenme • ${st.likes.length} beğeni</div>
+                                <div class="text-xs font-black text-white truncate">${userName(author)}</div>
+                                <div class="text-[11px] text-zinc-200">${timeAgo(st.expiresAt - 86400000)}${st.userId === state.currentUser.id ? ` • ${viewerUsers.length} görüntülenme • ${st.likes.length} beğeni` : ''}</div>
                             </div>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
@@ -2532,6 +2960,12 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
+                    <button type="button" onclick="stepStory(-1)" class="px-3 py-3 rounded-2xl bg-black/55 border border-white/20 font-black">‹</button>
+                    <button type="button" onclick="stepStory(1)" class="px-3 py-3 rounded-2xl bg-black/55 border border-white/20 font-black">›</button>
+                    ${st.userId !== state.currentUser.id ? `
+                    <form onsubmit="replyStory(event, '${st.id}')" class="flex-1 min-w-0">
+                        <input id="storyReplyInp" onfocus="pauseStoryTimer()" onblur="resumeStoryTimer()" placeholder="Hikayeye yanıt ver..." class="w-full px-3.5 py-3 rounded-full bg-black/55 border border-white/20 text-xs text-white outline-none">
+                    </form>` : `
                     <div class="flex-1 p-2.5 rounded-2xl bg-black/55 border border-white/15 space-y-1 select-none min-w-0">
                         <div class="text-[11px] font-black text-zinc-300">Görüntüleyenler (${viewerUsers.length})</div>
                         <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
@@ -2540,13 +2974,13 @@
                                 return `
                                     <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/10 text-xs shrink-0">
                                         ${renderAvatar(vu, 'w-5 h-5 text-[10px]')}
-                                        <span class="font-bold">${vu.name}</span>
+                                        <span class="font-bold">${userName(vu)}</span>
                                         ${likedByVu ? '<span class="text-rose-400 text-[10px]">❤️</span>' : ''}
                                     </div>
                                 `;
                             }).join('')}
                         </div>
-                    </div>
+                    </div>`}
                     <button type="button" onclick="event.stopPropagation(); toggleLikeStory('${st.id}')" class="p-3.5 rounded-2xl border transition active:scale-125 shrink-0 ${isStoryLiked ? 'bg-rose-500/25 border-rose-500 text-rose-500' : 'bg-black/55 border-white/20 text-white'}" title="Hikayeyi Beğen">
                         <svg class="w-6 h-6" fill="${isStoryLiked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/>
@@ -2559,6 +2993,7 @@
 
         function closeStoryViewer() {
             clearTimeout(storyTimerObj.timeoutId);
+            currentStoryId = null;
             if (state.activeMusicKey && state.activeMusicKey.startsWith('story_')) {
                 stopGlobalMusic();
             }
@@ -2619,8 +3054,8 @@
                 statusEl.className = 'text-[11px] font-bold text-zinc-400';
                 return;
             }
-            if (p1.length < 3) {
-                statusEl.textContent = '⚠ Yeni şifre en az 3 karakter olmalıdır.';
+            if (p1.length < MIN_PASSWORD_LEN) {
+                statusEl.textContent = `⚠ Yeni şifre en az ${MIN_PASSWORD_LEN} karakter olmalıdır.`;
                 statusEl.className = 'text-[11px] font-black text-amber-500';
                 return;
             }
@@ -2647,12 +3082,12 @@
                     </div>
                     <div>
                         <label class="text-xs font-bold text-zinc-500">4 Haneli Kurtarma Kodu</label>
-                        <input id="fpCodeInp" type="text" maxlength="4" inputmode="numeric" placeholder="Örn: 8502" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                        <input id="fpCodeInp" type="text" maxlength="4" inputmode="numeric" placeholder="Örn: 1234" class="mt-1 w-full px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
                     </div>
                     <div>
                         <label class="text-xs font-bold text-zinc-500">Yeni Şifre</label>
                         <div class="relative mt-1">
-                            <input id="fpNewPassInp" type="password" maxlength="12" placeholder="Yeni şifreni gir..." class="w-full pl-3 pr-9 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <input id="fpNewPassInp" type="password" maxlength="64" placeholder="Yeni şifreni gir..." class="w-full pl-3 pr-9 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
                             <button type="button" onclick="togglePasswordFieldVisibility('fpNewPassInp', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2" title="Şifreyi Göster/Gizle">
                                 <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                             </button>
@@ -2669,21 +3104,26 @@
             const code = (document.getElementById('fpCodeInp')?.value || '').trim();
             const newPass = (document.getElementById('fpNewPassInp')?.value || '').trim();
 
-            if (!uname || !/^\d{4}$/.test(code) || newPass.length < 3) {
-                showToast('Kullanıcı adı, 4 haneli kod ve en az 3 karakterli yeni şifre girin.');
+            if (!uname || !/^\d{4}$/.test(code) || newPass.length < MIN_PASSWORD_LEN) {
+                showToast(`Kullanıcı adı, 4 haneli kod ve en az ${MIN_PASSWORD_LEN} karakterli yeni şifre girin.`);
                 return;
             }
-            const user = state.users.find(u => u.username.toLowerCase() === uname || u.name.toLowerCase() === uname);
-            if (!user) {
+            if (!remoteReady) { showToast('Sunucuya ulaşılamadı, tekrar deneyin.'); return; }
+            const candidates = findUsersByLogin(uname);
+            if (!candidates.length) {
                 showToast('Bu kullanıcı adına ait kayıt bulunamadı.');
                 return;
             }
-            if (String(user.recoveryCode) !== code) {
+            let userId = null;
+            for (const u of candidates) {
+                if (await verifySecret(u, 'recoveryCode', code)) { userId = u.id; break; }
+            }
+            if (!userId || !(await setSecret(userId, 'password', newPass.slice(0, 64)))) {
                 showToast('4 haneli kurtarma kodu hatalı.');
                 return;
             }
-            user.password = newPass.slice(0, 12);
-            syncWorldState();
+            syncWorldState(true);
+            await migrateLegacySecrets(userId);
             closeModal();
             showToast('Şifren başarıyla güncellendi!');
         }
@@ -2700,15 +3140,15 @@
                     <div class="p-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-1.5">
                         <div class="flex items-center justify-between text-xs">
                             <span class="font-bold text-zinc-500">4 Haneli Kurtarma Kodu:</span>
-                            <span class="font-black text-sky-500">Mevcut: ${me.recoveryCode || '----'}</span>
+                            <span class="font-black text-sky-500">${hasSecret(me, 'recoveryCode') ? 'Kayıtlı ✓' : 'Henüz yok'}</span>
                         </div>
-                        <input id="directRecoveryCodeInp" type="text" maxlength="4" inputmode="numeric" value="${me.recoveryCode || ''}" placeholder="4 haneli kurtarma kodun (Örn: 8502)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs font-black outline-none">
+                        <input id="directRecoveryCodeInp" type="text" maxlength="4" inputmode="numeric" placeholder="${hasSecret(me, 'recoveryCode') ? 'Değiştirmek için yeni 4 haneli kod' : '4 haneli kurtarma kodun (Örn: 1234)'}" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs font-black outline-none">
                     </div>
 
                     <div>
                         <label class="text-xs font-bold text-zinc-500">Yeni Şifre</label>
                         <div class="relative mt-1">
-                            <input id="directNewPassInp" type="password" maxlength="12" oninput="updateDirectPasswordMatchStatus()" placeholder="Yeni şifre (En az 3 karakter)" class="w-full pl-3 pr-9 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <input id="directNewPassInp" type="password" maxlength="64" oninput="updateDirectPasswordMatchStatus()" placeholder="Yeni şifre (En az 6 karakter)" class="w-full pl-3 pr-9 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
                             <button type="button" onclick="togglePasswordFieldVisibility('directNewPassInp', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2" title="Şifreyi Göster/Gizle">
                                 <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                             </button>
@@ -2718,7 +3158,7 @@
                     <div>
                         <label class="text-xs font-bold text-zinc-500">Yeni Şifre (Tekrar)</label>
                         <div class="relative mt-1">
-                            <input id="directNewPassConfirmInp" type="password" maxlength="12" oninput="updateDirectPasswordMatchStatus()" placeholder="Yeni şifreyi tekrar girin" class="w-full pl-3 pr-9 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                            <input id="directNewPassConfirmInp" type="password" maxlength="64" oninput="updateDirectPasswordMatchStatus()" placeholder="Yeni şifreyi tekrar girin" class="w-full pl-3 pr-9 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
                             <button type="button" onclick="togglePasswordFieldVisibility('directNewPassConfirmInp', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2" title="Şifreyi Göster/Gizle">
                                 <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                             </button>
@@ -2737,33 +3177,35 @@
             `);
         }
 
-        function submitDirectChangePassword() {
+        async function submitDirectChangePassword() {
             const me = getUser(state.currentUser.id);
             const newCode = (document.getElementById('directRecoveryCodeInp')?.value || '').trim();
             const p1 = (document.getElementById('directNewPassInp')?.value || '').trim();
             const p2 = (document.getElementById('directNewPassConfirmInp')?.value || '').trim();
 
-            if (!/^\d{4}$/.test(newCode)) {
+            // Boş kod = mevcut kod korunur
+            if ((newCode || !hasSecret(me, 'recoveryCode')) && !/^\d{4}$/.test(newCode)) {
                 showToast('Kurtarma kodu tam 4 rakamdan oluşmalıdır.');
                 return;
             }
-
             if (p1 || p2) {
-                if (p1.length < 3) {
-                    showToast('Yeni şifre en az 3 karakter olmalıdır.');
+                if (p1.length < MIN_PASSWORD_LEN) {
+                    showToast(`Yeni şifre en az ${MIN_PASSWORD_LEN} karakter olmalıdır.`);
                     return;
                 }
                 if (p1 !== p2) {
                     showToast('Şifreler uyumlu değil!');
                     return;
                 }
-                me.password = p1.slice(0, 12);
             }
+            if (!p1 && !newCode) { closeModal(); return; }
 
-            me.recoveryCode = newCode;
-            syncWorldState();
+            if (p1) await setSecret(me.id, 'password', p1.slice(0, 64));
+            if (newCode) await setSecret(me.id, 'recoveryCode', newCode);
+            syncWorldState(true);
+            await migrateLegacySecrets(me.id);
             closeModal();
-            showToast((p1 && p2) ? 'Şifren ve kurtarma kodun güncellendi.' : 'Kurtarma kodun güncellendi.');
+            showToast(p1 && newCode ? 'Şifren ve kurtarma kodun güncellendi.' : (p1 ? 'Şifren güncellendi.' : 'Kurtarma kodun güncellendi.'));
         }
 
         function openEditProfileModal() {
@@ -2822,6 +3264,10 @@
                         Şifre & Kurtarma Kodu Değiştir
                     </button>
 
+                    <button type="button" onclick="linkRinaAccount()" class="w-full py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-950 border border-sky-500 text-xs font-black text-sky-500">
+                        ${me.rinaAccountId ? 'Rina Club Bağlı ✓ (Yeniden Bağla)' : 'Rina Club Hesabını Bağla'}
+                    </button>
+
                     <button onclick="saveProfileChanges()" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-black text-xs">Kaydet</button>
                 </div>
             `);
@@ -2837,6 +3283,10 @@
             const isPrivate = Boolean(document.getElementById('editPrivateChk')?.checked);
 
             if (!newName) { showToast('Ad alanı boş olamaz.'); return; }
+            const lower = newName.toLowerCase();
+            if (lower !== me.name.toLowerCase() && ((isReservedName(lower) && !isFounderUser(me)) || state.users.some(u => u.id !== me.id && (u.name.toLowerCase() === lower || u.username.toLowerCase() === lower)))) {
+                showToast('Bu ad kullanılamaz.'); return;
+            }
             me.name = newName.slice(0, 20);
             me.gender = newGender;
             me.avatarUrl = newUrl;
@@ -2859,7 +3309,7 @@
                     </div>
                     <div class="p-4 rounded-3xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2 flex flex-col items-center">
                         ${renderAvatar(user, 'w-16 h-16 text-lg')}
-                        <div class="text-sm font-black">${user.name}</div>
+                        <div class="text-sm font-black">${userName(user)}</div>
                         <div class="text-xs font-bold text-zinc-500">${profileCode}</div>
                     </div>
                     <button onclick="navigator.clipboard?.writeText('${profileCode}'); closeModal(); showToast('Kullanıcı adı kopyalandı: ${profileCode}');" class="w-full py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black font-black text-xs">
@@ -2955,7 +3405,7 @@
                             </select>
                             <div class="grid grid-cols-2 gap-2">
                                 <div class="relative">
-                                    <input id="regPass" tabindex="4" type="password" maxlength="12" placeholder="Şifre" class="w-full pl-3.5 pr-8 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
+                                    <input id="regPass" tabindex="4" type="password" maxlength="64" placeholder="Şifre" class="w-full pl-3.5 pr-8 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-xs outline-none">
                                     <button type="button" tabindex="-1" onclick="togglePasswordFieldVisibility('regPass', this)" class="absolute right-2.5 top-1/2 -translate-y-1/2" title="Şifreyi Göster/Gizle">
                                         <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                                     </button>
@@ -2973,8 +3423,14 @@
             const me = state.currentUser;
             const now = Date.now();
             const activeStories = state.stories.filter(s => s.expiresAt > now && canViewUserContent(getUser(s.userId)));
-            const myStory = activeStories.find(s => s.userId === me.id);
-            const otherStories = activeStories.filter(s => s.userId !== me.id);
+            const byUser = new Map();
+            [...activeStories].sort((a, b) => a.expiresAt - b.expiresAt).forEach(s => {
+                const cur = byUser.get(s.userId);
+                // ilk görülmemiş hikayeden başla
+                if (!cur || ((cur.viewers || []).includes(me.id) && !(s.viewers || []).includes(me.id))) byUser.set(s.userId, s);
+            });
+            const myStory = byUser.get(me.id);
+            const otherStories = [...byUser.values()].filter(s => s.userId !== me.id);
             const visiblePosts = state.posts.filter(p => !p.archived && canViewUserContent(getUser(p.userId)));
 
             return `
@@ -3002,7 +3458,7 @@
                                             ${renderAvatar(author, 'w-[52px] h-[52px] text-sm')}
                                         </div>
                                     </div>
-                                    <span class="text-[11px] font-semibold max-w-[64px] truncate">${author.name}</span>
+                                    <span class="text-[11px] font-semibold max-w-[64px] truncate">${userName(author)}</span>
                                 </button>
                             `;
                         }).join('')}
@@ -3021,18 +3477,19 @@
                             const rangeStr = `${formatSecondsToMmSs(mStart)}-${formatSecondsToMmSs(mStart + mDur)}`;
 
                             return `
-                                <article class="bg-white dark:bg-black py-3.5 space-y-2.5">
+                                <article id="art_${post.id}" class="bg-white dark:bg-black py-3.5 space-y-2.5">
                                     <div class="px-3 flex items-center justify-between gap-2">
                                         <div onclick="state.viewedProfileId='${author.id}'; renderApp()" class="flex items-center gap-2.5 cursor-pointer min-w-0">
                                             ${renderAvatar(author, 'w-9 h-9 text-xs')}
                                             <div class="min-w-0">
                                                 <div class="flex items-center gap-1.5 flex-wrap">
-                                                    <span class="text-xs font-black truncate">${author.name}</span>
+                                                    <span class="text-xs font-black truncate">${userName(author)}</span>
                                                     ${post.type === 'reel' ? `<button type="button" onclick="event.stopPropagation(); switchTab('reels', '${post.id}')" class="text-[10px] px-1.5 py-0.2 rounded bg-sky-500/15 text-sky-500 font-black">Reels ↗</button>` : ''}
                                                 </div>
                                             </div>
                                         </div>
                                         <div class="flex items-center gap-1 shrink-0">
+                                            ${isOwner ? `<button type="button" onclick="openEditCaptionModal('${post.id}')" class="text-[11px] text-sky-500 font-bold px-2 py-1">Düzenle</button>` : ''}
                                             ${isOwner ? `<button type="button" onclick="toggleArchivePost('${post.id}')" class="text-[11px] text-amber-500 font-bold px-2 py-1 rounded-lg hover:bg-amber-500/10">Arşivle</button>` : ''}
                                             ${canDelete ? `<button type="button" onclick="confirmDeletePost('${post.id}')" class="text-[11px] text-rose-500 font-bold px-2 py-1 rounded-lg hover:bg-rose-500/10">Sil</button>` : ''}
                                         </div>
@@ -3099,6 +3556,7 @@
                                                     </svg>
                                                 </button>
                                             </div>
+                                            ${saveButton(post.id)}
                                         </div>
 
                                         <div class="flex items-center justify-between text-xs font-black">
@@ -3108,8 +3566,8 @@
 
                                         ${post.caption ? `
                                             <div class="text-xs leading-relaxed">
-                                                <span onclick="state.viewedProfileId='${author.id}'; renderApp()" class="font-black cursor-pointer mr-1">${author.name}</span>
-                                                <span class="text-zinc-800 dark:text-zinc-200">${post.caption}</span>
+                                                <span onclick="state.viewedProfileId='${author.id}'; renderApp()" class="font-black cursor-pointer mr-1">${userName(author)}</span>
+                                                <span class="text-zinc-800 dark:text-zinc-200">${richText(post.caption)}</span>
                                             </div>
                                         ` : ''}
 
@@ -3121,8 +3579,8 @@
                                                     return `
                                                         <div class="text-xs flex items-center justify-between gap-2">
                                                             <div class="min-w-0 break-words">
-                                                                <span class="font-bold mr-1">${cu.name}</span>
-                                                                <span class="text-zinc-600 dark:text-zinc-300">${c.text}</span>
+                                                                <span class="font-bold mr-1">${userName(cu)}</span>
+                                                                <span class="text-zinc-600 dark:text-zinc-300">${richText(c.text)}</span>${commentActions(post, c, false)}
                                                             </div>
                                                             ${canDelCmt ? `<button onclick="deleteComment('${post.id}', '${c.id}')" class="text-[11px] text-rose-500 font-bold shrink-0">Sil</button>` : ''}
                                                         </div>
@@ -3241,7 +3699,7 @@
                                                 <div onclick="event.stopPropagation(); state.viewedProfileId='${author.id}'; renderApp()" class="flex items-center gap-2 cursor-pointer">
                                                     ${renderAvatar(author, 'w-9 h-9 text-xs')}
                                                     <div>
-                                                        <div class="text-xs font-black text-white leading-tight">${author.name}</div>
+                                                        <div class="text-xs font-black text-white leading-tight">${userName(author)}</div>
                                                         <div class="text-[10px] text-zinc-300">@${author.username} • ${timeAgo(r.ts)}</div>
                                                     </div>
                                                 </div>
@@ -3255,7 +3713,7 @@
                                             </div>
 
                                             ${r.caption ? `
-                                                <p class="text-xs text-zinc-100 leading-relaxed line-clamp-3 break-words">${r.caption}</p>
+                                                <p class="text-xs text-zinc-100 leading-relaxed line-clamp-3 break-words">${richText(r.caption)}</p>
                                             ` : ''}
 
                                             ${Array.isArray(r.taggedUsers) && r.taggedUsers.length ? `
@@ -3297,6 +3755,8 @@
                                                 </svg>
                                             </button>
 
+                                            <div class="text-white">${saveButton(r.id)}</div>
+
                                             ${canDelete ? `
                                                 <button type="button" onclick="event.stopPropagation(); confirmDeletePost('${r.id}')" class="p-2 rounded-full bg-rose-600/80 hover:bg-rose-600 text-white cursor-pointer" title="Reels'i Sil">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -3334,12 +3794,13 @@
                 (!q || u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q))
             );
             const myFollowing = state.following[state.currentUser.id] || [];
-            const publicPosts = state.posts.filter(p => !p.archived && !getUser(p.userId).isPrivate);
+            const publicPosts = state.posts.filter(p => !p.archived && !getUser(p.userId).isPrivate
+                && (!q.startsWith('#') || String(p.caption || '').toLowerCase().includes(q)));
 
             return `
                 <div class="max-w-lg mx-auto p-3 space-y-3">
                     <div class="relative">
-                        <input type="text" value="${state.exploreQuery}" oninput="state.exploreQuery=this.value; renderApp()" placeholder="Kullanıcı adı veya isim ile ara..." class="w-full pl-9 pr-3.5 py-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs outline-none">
+                        <input type="text" id="exploreInp" value="${cleanText(state.exploreQuery)}" oninput="state.exploreQuery=this.value; renderApp(); const i=document.getElementById('exploreInp'); i.focus(); i.setSelectionRange(i.value.length, i.value.length)" placeholder="Kullanıcı adı veya isim ile ara..." class="w-full pl-9 pr-3.5 py-2.5 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs outline-none">
                         <svg class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                             <circle cx="11" cy="11" r="7"></circle>
                             <path stroke-linecap="round" stroke-linejoin="round" d="M20 20l-3.5-3.5"></path>
@@ -3358,7 +3819,7 @@
                                         ${renderAvatar(u, 'w-10 h-10 text-xs')}
                                         <div class="min-w-0">
                                             <div class="flex items-center gap-1.5 flex-wrap">
-                                                <span class="text-xs font-black truncate">${u.name}</span>
+                                                <span class="text-xs font-black truncate">${userName(u)}</span>
                                                 <span class="text-[11px] text-zinc-500">@${u.username}</span>
                                                 ${u.isPrivate ? '<span class="text-[10px] text-amber-500 font-bold">Gizli</span>' : ''}
                                             </div>
@@ -3408,7 +3869,7 @@
                                     </div>
                                     <div class="min-w-0">
                                         <div class="text-xs font-black leading-tight truncate flex items-center gap-1">
-                                            <span>${partner.name}</span>
+                                            <span>${userName(partner)}</span>
                                             <span class="text-[10px] text-sky-500 font-bold">› Profil</span>
                                         </div>
                                         <div class="text-[10.5px] font-bold ${partnerOnline ? 'text-emerald-500' : 'text-zinc-400'}">${partnerOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</div>
@@ -3459,7 +3920,7 @@
                                     </div>
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center gap-1.5">
-                                            <span class="text-xs font-black truncate">${u.name}</span>
+                                            <span class="text-xs font-black truncate">${userName(u)}</span>
                                             <span class="text-[10.5px] font-bold ${online ? 'text-emerald-500' : 'text-zinc-400'}">${online ? '• Çevrimiçi' : '• Çevrimdışı'}</span>
                                         </div>
                                         <div class="text-xs text-zinc-500 truncate">${last ? last.text : 'Mesaj göndermek için dokun'}</div>
@@ -3492,12 +3953,13 @@
             const isFol = (state.following[state.currentUser.id] || []).includes(uid);
             const isReq = (state.followRequests[uid] || []).includes(state.currentUser.id);
 
-            const activeSub = (!isMe && state.profileSubTab === 'archived') ? 'posts' : state.profileSubTab;
+            const activeSub = (!isMe && ['archived', 'saved'].includes(state.profileSubTab)) ? 'posts' : state.profileSubTab;
 
             let tabItems = [];
             if (activeSub === 'posts') tabItems = allUserPosts;
             else if (activeSub === 'reels') tabItems = allUserPosts.filter(p => p.type === 'reel');
             else if (activeSub === 'archived' && isMe) tabItems = archivedUserPosts;
+            else if (activeSub === 'saved' && isMe) tabItems = state.posts.filter(p => isSaved(p.id) && !p.archived && canViewUserContent(getUser(p.userId)));
             else {
                 const tagStr = `@${user.username.toLowerCase()}`;
                 const tagNameStr = `@${user.name.toLowerCase()}`;
@@ -3521,7 +3983,7 @@
                                     <path d="M8 11V7a4 4 0 018 0v4"></path>
                                 </svg>
                             ` : ''}
-                            <span class="text-base font-black">${user.username}</span>
+                            <span class="text-base font-black ${isFounderUser(user) ? 'text-red-500' : ''}">${user.username}</span>
                         </div>
                         ${isMe ? `<button onclick="logout()" class="text-xs font-bold text-rose-500">Çıkış</button>` : ''}
                     </div>
@@ -3549,7 +4011,7 @@
 
                     <div class="px-3.5 space-y-1">
                         <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="text-xs font-black">${user.name}</span>
+                            <span class="text-xs font-black">${userName(user)}</span>
                             ${user.gender && user.gender !== 'Belirtilmedi' ? `<span class="text-[11px] px-2 py-0.2 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 font-bold">${user.gender}</span>` : ''}
                             <span class="text-[11px] font-bold ${online ? 'text-emerald-500' : 'text-zinc-400'}">• ${online ? 'Çevrimiçi' : 'Çevrimdışı'}</span>
                         </div>
@@ -3584,7 +4046,7 @@
                             <p class="text-xs text-zinc-500">Fotoğraflarını ve Reels videolarını görmek için bu hesabı takip et.</p>
                         </div>
                     ` : `
-                        <div class="mt-3 border-t border-zinc-200 dark:border-zinc-800 grid ${isMe ? 'grid-cols-4' : 'grid-cols-3'}">
+                        <div class="mt-3 border-t border-zinc-200 dark:border-zinc-800 grid ${isMe ? 'grid-cols-5' : 'grid-cols-3'}">
                             <button onclick="state.profileSubTab='posts'; renderApp()" class="py-2.5 flex items-center justify-center border-b-2 ${activeSub === 'posts' ? 'border-zinc-900 dark:border-white text-zinc-900 dark:text-white' : 'border-transparent text-zinc-400'}" title="Gönderiler">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                     <path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/>
@@ -3602,6 +4064,7 @@
                                 </svg>
                             </button>
                             ${isMe ? `
+                                <button onclick="state.profileSubTab='saved'; renderApp()" class="py-2.5 flex items-center justify-center border-b-2 text-xs font-black ${activeSub === 'saved' ? 'border-sky-500 text-sky-500' : 'border-transparent text-zinc-400'}" title="Kaydedilenler">Kayıtlı</button>
                                 <button onclick="state.profileSubTab='archived'; renderApp()" class="py-2.5 flex items-center justify-center gap-1 border-b-2 ${activeSub === 'archived' ? 'border-amber-500 text-amber-500' : 'border-transparent text-zinc-400'}" title="Arşivlenen Gönderiler">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
@@ -3616,7 +4079,7 @@
                                 <div onclick="${p.archived ? '' : `switchTab('${p.type === 'reel' ? 'reels' : 'feed'}', '${p.id}')`}" class="relative aspect-square bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center cursor-pointer">
                                     ${p.videoUrl ? `<video src="${p.videoUrl}" muted playsinline class="w-full h-full object-cover"></video>` : (p.imageUrl ? `<img src="${p.imageUrl}" referrerpolicy="no-referrer" class="w-full h-full object-cover">` : `<span class="p-2 text-xs font-bold text-center line-clamp-3">${p.overlayText || p.caption}</span>`)}
                                     ${p.type === 'reel' && !p.archived ? `<span class="absolute top-1.5 right-1.5 text-[10px] px-1.5 py-0.5 rounded bg-black/75 text-white font-black">▶ Reels</span>` : ''}
-                                    ${isMe && !p.archived ? `
+                                    ${isMe && p.userId === uid && !p.archived ? `
                                         <div class="absolute bottom-1 inset-x-1 flex items-center justify-between gap-1">
                                             <button type="button" onclick="event.stopPropagation(); toggleArchivePost('${p.id}')" class="px-1.5 py-0.5 rounded bg-black/75 text-amber-300 text-[9.5px] font-black">Arşivle</button>
                                             <button type="button" onclick="event.stopPropagation(); confirmDeletePost('${p.id}')" class="px-1.5 py-0.5 rounded bg-rose-600/90 text-white text-[9.5px] font-black">Sil</button>
@@ -3636,7 +4099,7 @@
             `;
         }
 
-        function renderApp() {
+        function drawApp() {
             const nav = document.getElementById('bottomNav');
             const createBtn = document.getElementById('headerCreateBtn');
             const notifBtn = document.getElementById('headerNotifBtn');
@@ -3726,14 +4189,17 @@
             if (state.currentUser) updateCurrentUserPresence(true, false);
             renderApp();
             initYoutubeMusicApi();
-            handleRinaOAuthCallback();
-            if (rinaAuth.accessToken && !state.currentUser) {
-                fetchRinaUserAndCharacters();
-            }
-            pullWorldState();
+            pullWorldState().then(async () => {
+                if (state.currentUser) await migrateLegacySecrets(state.currentUser.id);
+                await handleRinaOAuthCallback();
+                if (rinaAuth.accessToken && !state.currentUser) await fetchRinaUserAndCharacters();
+            });
             setInterval(pullWorldState, 2000);
             setInterval(() => {
-                if (state.currentUser) updateCurrentUserPresence(true, true);
+                if (state.currentUser) {
+                    updateCurrentUserPresence(true, true);
+                    migrateLegacySecrets(state.currentUser.id);
+                }
             }, 10000);
         }
 
