@@ -3502,7 +3502,7 @@
                                             <img src="${post.imageUrl}" referrerpolicy="no-referrer" onerror="handleImgFallback(this, '${post.imageUrl.replace(/'/g, "\\'")}')" class="w-full max-h-[440px] object-cover">
                                             <div style="display:none" class="py-16 px-4 text-center text-sm font-bold text-zinc-400">${post.caption}</div>
                                         ` : `
-                                            <div class="w-full py-14 px-6 text-center text-sm font-black tracking-tight ${post.bgClass || ''}">${post.caption}</div>
+                                            <div class="w-full py-14 px-6 text-center text-sm font-black tracking-tight ${post.bgClass || ''}">${post.overlayText ? '&nbsp;' : post.caption}</div>
                                         `)}
 
                                         ${post.overlayText ? `
