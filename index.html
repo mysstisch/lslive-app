@@ -46,6 +46,9 @@
             background: #52525b;
             padding: 2px;
         }
+        .nav-btn.nav-active svg { stroke-width: 2.8; }
+        .nav-btn.nav-active[data-tab="feed"] svg { fill: currentColor; }
+        .nav-btn.nav-active .nav-avatar { box-shadow: 0 0 0 2px currentColor; }
         @keyframes doubleTapHeart {
             0% { transform: scale(0.2); opacity: 0; }
             25% { transform: scale(1.25); opacity: 1; }
@@ -208,12 +211,6 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/>
                 </svg>
             </button>
-            <button onclick="switchTab('explore')" data-tab="explore" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-400" title="Kişi Ara & Keşfet">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <circle cx="11" cy="11" r="7"></circle>
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 20l-3.5-3.5"></path>
-                </svg>
-            </button>
             <button onclick="switchTab('reels')" data-tab="reels" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-400" title="Reels">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <rect x="3" y="3" width="18" height="18" rx="4"></rect>
@@ -226,10 +223,14 @@
                 </svg>
                 <span id="dmUnreadBadge" class="hidden absolute top-1 right-4 w-2 h-2 rounded-full bg-rose-500"></span>
             </button>
-            <button onclick="switchTab('profile')" data-tab="profile" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-400" title="Profil">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/>
+            <button onclick="switchTab('explore')" data-tab="explore" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-400" title="Ara">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 20l-3.5-3.5"></path>
                 </svg>
+            </button>
+            <button onclick="switchTab('profile')" data-tab="profile" class="nav-btn flex flex-col items-center justify-center py-1 text-zinc-400" title="Profil">
+                <span id="navAvatar" class="nav-avatar w-6 h-6 rounded-full overflow-hidden flex items-center justify-center bg-zinc-300 dark:bg-zinc-700 text-[10px] font-black"></span>
             </button>
         </nav>
 
@@ -2544,19 +2545,7 @@
             showToast(`${getUser(targetUserId).name} kişisine gönderildi.`);
         }
 
-        /* KAYDET / AÇIKLAMA DÜZENLE / YORUM BEĞEN-YANITLA */
-        function isSaved(postId) { return (state.saved[state.currentUser.id] || []).includes(postId); }
-
-        function toggleSave(postId) {
-            const uid = state.currentUser.id;
-            const list = state.saved[uid] || [];
-            const had = list.includes(postId);
-            state.saved[uid] = had ? list.filter(x => x !== postId) : [postId, ...list];
-            syncWorldState();
-            showToast(had ? 'Kaydedilenlerden çıkarıldı.' : 'Kaydedildi.');
-            renderApp();
-        }
-
+        /* AÇIKLAMA DÜZENLE / YORUM BEĞEN-YANITLA */
         function openEditCaptionModal(postId) {
             const p = state.posts.find(x => x.id === postId);
             if (!p || p.userId !== state.currentUser.id) return;
@@ -2606,11 +2595,6 @@
             return `<span class="inline-flex gap-2 ml-2 text-[10.5px] font-bold text-zinc-400">
                 <button type="button" onclick="toggleCommentLike('${post.id}','${c.id}',${inModal})" class="${liked ? 'text-rose-500' : ''}">♥${n ? ' ' + n : ''}</button>
                 <button type="button" onclick="replyComment('${c.userId}','${inp}')">Yanıtla</button></span>`;
-        }
-
-        function saveButton(postId) {
-            return `<button type="button" onclick="event.stopPropagation(); toggleSave('${postId}')" class="p-1" title="Kaydet">
-                <svg class="w-6 h-6" fill="${isSaved(postId) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>`;
         }
 
         /* BEĞENİ BUTONLARI */
@@ -3556,7 +3540,6 @@
                                                     </svg>
                                                 </button>
                                             </div>
-                                            ${saveButton(post.id)}
                                         </div>
 
                                         <div class="flex items-center justify-between text-xs font-black">
@@ -3755,8 +3738,6 @@
                                                 </svg>
                                             </button>
 
-                                            <div class="text-white">${saveButton(r.id)}</div>
-
                                             ${canDelete ? `
                                                 <button type="button" onclick="event.stopPropagation(); confirmDeletePost('${r.id}')" class="p-2 rounded-full bg-rose-600/80 hover:bg-rose-600 text-white cursor-pointer" title="Reels'i Sil">
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -3953,24 +3934,12 @@
             const isFol = (state.following[state.currentUser.id] || []).includes(uid);
             const isReq = (state.followRequests[uid] || []).includes(state.currentUser.id);
 
-            const activeSub = (!isMe && ['archived', 'saved'].includes(state.profileSubTab)) ? 'posts' : state.profileSubTab;
+            const activeSub = (!['posts', 'reels', 'archived'].includes(state.profileSubTab) || (!isMe && state.profileSubTab === 'archived')) ? 'posts' : state.profileSubTab;
 
             let tabItems = [];
             if (activeSub === 'posts') tabItems = allUserPosts;
             else if (activeSub === 'reels') tabItems = allUserPosts.filter(p => p.type === 'reel');
             else if (activeSub === 'archived' && isMe) tabItems = archivedUserPosts;
-            else if (activeSub === 'saved' && isMe) tabItems = state.posts.filter(p => isSaved(p.id) && !p.archived && canViewUserContent(getUser(p.userId)));
-            else {
-                const tagStr = `@${user.username.toLowerCase()}`;
-                const tagNameStr = `@${user.name.toLowerCase()}`;
-                tabItems = state.posts.filter(p => {
-                    if (p.archived) return false;
-                    const cap = (p.caption || '').toLowerCase();
-                    const taggedArr = Array.isArray(p.taggedUsers) ? p.taggedUsers.map(x => x.toLowerCase()) : [];
-                    const isTagged = cap.includes(tagStr) || cap.includes(tagNameStr) || taggedArr.includes(user.username.toLowerCase());
-                    return isTagged && canViewUserContent(getUser(p.userId));
-                });
-            }
 
             return `
                 <div class="max-w-lg mx-auto pb-8">
@@ -4046,7 +4015,7 @@
                             <p class="text-xs text-zinc-500">Fotoğraflarını ve Reels videolarını görmek için bu hesabı takip et.</p>
                         </div>
                     ` : `
-                        <div class="mt-3 border-t border-zinc-200 dark:border-zinc-800 grid ${isMe ? 'grid-cols-5' : 'grid-cols-3'}">
+                        <div class="mt-3 border-t border-zinc-200 dark:border-zinc-800 grid ${isMe ? 'grid-cols-3' : 'grid-cols-2'}">
                             <button onclick="state.profileSubTab='posts'; renderApp()" class="py-2.5 flex items-center justify-center border-b-2 ${activeSub === 'posts' ? 'border-zinc-900 dark:border-white text-zinc-900 dark:text-white' : 'border-transparent text-zinc-400'}" title="Gönderiler">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                     <path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/>
@@ -4058,13 +4027,7 @@
                                     <path d="M10 9.5l5 2.5-5 2.5v-5z"/>
                                 </svg>
                             </button>
-                            <button onclick="state.profileSubTab='tagged'; renderApp()" class="py-2.5 flex items-center justify-center border-b-2 ${activeSub === 'tagged' ? 'border-zinc-900 dark:border-white text-zinc-900 dark:text-white' : 'border-transparent text-zinc-400'}" title="Etiketlenenler">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0"/>
-                                </svg>
-                            </button>
-                            ${isMe ? `
-                                <button onclick="state.profileSubTab='saved'; renderApp()" class="py-2.5 flex items-center justify-center border-b-2 text-xs font-black ${activeSub === 'saved' ? 'border-sky-500 text-sky-500' : 'border-transparent text-zinc-400'}" title="Kaydedilenler">Kayıtlı</button>
+${isMe ? `
                                 <button onclick="state.profileSubTab='archived'; renderApp()" class="py-2.5 flex items-center justify-center gap-1 border-b-2 ${activeSub === 'archived' ? 'border-amber-500 text-amber-500' : 'border-transparent text-zinc-400'}" title="Arşivlenen Gönderiler">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
@@ -4136,7 +4099,16 @@
                 btn.classList.toggle('text-zinc-900', active && state.theme === 'light');
                 btn.classList.toggle('dark:text-white', active && state.theme === 'dark');
                 btn.classList.toggle('text-zinc-400', !active);
+                btn.classList.toggle('nav-active', active);
             });
+            // Seçili olmayan ikonlar da Instagram'daki gibi net görünsün
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-zinc-400', 'text-zinc-900', 'dark:text-white');
+                btn.classList.add(state.theme === 'light' ? 'text-zinc-900' : 'text-white');
+                if (state.theme === 'light') btn.classList.remove('text-white');
+            });
+            const navAv = document.getElementById('navAvatar');
+            if (navAv) navAv.innerHTML = renderAvatar(me, 'w-6 h-6 text-[10px]');
 
             if (state.activeTab === 'reels' && !state.viewedProfileId) {
                 main.classList.remove('overflow-y-auto', 'pb-2');
