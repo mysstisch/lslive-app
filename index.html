@@ -264,7 +264,7 @@
         const RINA_TOKEN_KEY = 'lslive_rina_tokens';
         const RINA_STATE_KEY = 'lslive_rina_oauth_state';
         const RINA_VERIFIER_KEY = 'lslive_rina_pkce_verifier';
-        const PRESENCE_TIMEOUT_MS = 45 * 1000;
+        const PRESENCE_TIMEOUT_MS = 150 * 1000;
         const DEFAULT_CLIP_DURATION_SEC = 60;
         const ALLOWED_CLIP_DURATIONS = [15, 30, 60];
 
@@ -1113,6 +1113,7 @@
         const MERGE_KEYS = [...SYNC_KEYS, 'deletedPostIds', 'deletedStoryIds'];
         const LIST_KEYS = ['users', 'posts', 'stories', 'deletedPostIds', 'deletedStoryIds'];
         let syncBase = null;
+        let seenStamp = null; // en son okunan verinin zaman damgası
         let syncChain = Promise.resolve();
         let syncWarned = false;
 
@@ -1287,6 +1288,7 @@
             const data = await res.json();
             const remote = prune(data && typeof data === 'object' ? cleanDeep(data) : {}) || {};
             delete remote.updatedAt;
+            const stamp = data && data.updatedAt;
 
             const first = syncBase === null;
             const before = snapshotState();
@@ -1296,6 +1298,7 @@
             const dmsBefore = state.dmThreads;
             applySnapshot(merged);
             syncBase = remote;
+            seenStamp = stamp || null;
             remoteReady = true;
             if (!first) notifyNewDms(dmsBefore);
             saveLocal();
@@ -1306,8 +1309,9 @@
             if (same(next, remote)) return;
             const headers = { 'Content-Type': 'application/json' };
             if (etag) headers['if-match'] = etag;
-            const put = await fetch(url, { method: 'PUT', headers, body: JSON.stringify({ ...next, updatedAt: Date.now() }) });
-            if (put.ok) { syncBase = next; syncWarned = false; return; }
+            const writtenAt = Date.now();
+            const put = await fetch(url, { method: 'PUT', headers, body: JSON.stringify({ ...next, updatedAt: writtenAt }) });
+            if (put.ok) { syncBase = next; seenStamp = writtenAt; syncWarned = false; return; }
             if (put.status === 412 && attempt < 5) return syncOnce(attempt + 1);
             if (!syncWarned) { syncWarned = true; showToast('Sunucuya kaydedilemedi. Büyük video eklediyseniz silin.'); }
         }
@@ -1360,7 +1364,18 @@
             fbWriteTimer = setTimeout(runSync, 60);
         }
 
-        function pullWorldState() {
+        // İndirme kotasını korumak için: önce yalnızca zaman damgasına bak, veri değiştiyse tamamını indir
+        async function isUpToDate() {
+            if (!remoteReady || !seenStamp || !same(snapshotState(), syncBase)) return false;
+            try {
+                const token = await getDbToken();
+                const res = await fetch(`${FIREBASE_RTDB_URL}/lslive_ig_v9/updatedAt.json` + (token ? `?auth=${encodeURIComponent(token)}` : ''), { cache: 'no-store' });
+                return res.ok && (await res.json()) === seenStamp;
+            } catch (_) { return false; }
+        }
+
+        async function pullWorldState() {
+            if (await isUpToDate()) return;
             return runSync();
         }
 
@@ -4251,11 +4266,11 @@ ${isMe ? `
             });
             setInterval(pullWorldState, 2000);
             setInterval(() => {
-                if (state.currentUser) {
+                if (state.currentUser && !document.hidden) {
                     updateCurrentUserPresence(true, true);
                     migrateLegacySecrets(state.currentUser.id);
                 }
-            }, 10000);
+            }, 60000);
         }
 
         if (document.readyState === 'loading') {
