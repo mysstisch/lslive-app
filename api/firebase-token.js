@@ -53,7 +53,13 @@ export default async function handler(req, res) {
         if (!meRes.ok || !accountId) {
             return res.status(401).json({ error: 'invalid_rina_session' });
         }
-        return res.status(200).json({ token: createCustomToken(`rina_${accountId}`) });
+        let token;
+        try {
+            token = createCustomToken(`rina_${accountId}`);
+        } catch {
+            return res.status(500).json({ error: 'anahtar_hatali' });
+        }
+        return res.status(200).json({ token });
     } catch {
         return res.status(500).json({ error: 'token_error' });
     }

@@ -1206,6 +1206,7 @@
         const FIREBASE_API_KEY = 'AIzaSyBFOjnRXxXWH2DTm1yNH_ZZsDr1OynfzUQ'; // herkese açık web anahtarı
         const FIREBASE_AUTH_KEY = 'lslive_fb_auth';
         let dbAuthFail = { token: '', at: 0 };
+        let dbProblem = ''; // ekranda gösterilen hata kodu
 
         function readDbAuth() {
             try { return JSON.parse(localStorage.getItem(FIREBASE_AUTH_KEY) || 'null'); } catch (_) { return null; }
@@ -1236,23 +1237,25 @@
                     if (res.status === 400) clearDbAuth();
                 } catch (_) { return null; }
             }
-            if (!rinaAuth.accessToken) return null;
+            if (!rinaAuth.accessToken) { dbProblem = 'rina-oturumu-yok'; return null; }
             // Başarısız denemeyi her 2 saniyede bir tekrarlama
             if (dbAuthFail.token === rinaAuth.accessToken && Date.now() - dbAuthFail.at < 30000) return null;
             try {
                 if (rinaAuth.expiresAt && Date.now() > rinaAuth.expiresAt - 60000) await refreshRinaAccessToken();
                 const mint = await fetch('/api/firebase-token', { method: 'POST', headers: { 'Authorization': `Bearer ${rinaAuth.accessToken}` } });
-                const { token } = await mint.json();
-                if (!mint.ok || !token) throw new Error('mint');
+                const minted = await mint.json().catch(() => ({}));
+                if (!mint.ok || !minted.token) throw new Error(`sunucu-${mint.status}-${minted.error || 'yok'}`);
+                const token = minted.token;
                 const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${FIREBASE_API_KEY}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ token, returnSecureToken: true })
                 });
                 const j = await res.json();
-                if (!res.ok || !j.idToken) throw new Error('signin');
+                if (!res.ok || !j.idToken) throw new Error(`firebase-${j.error?.message || res.status}`);
                 return storeDbAuth(j.idToken, j.refreshToken, j.expiresIn).idToken;
-            } catch (_) {
+            } catch (e) {
+                dbProblem = String(e.message).slice(0, 80);
                 dbAuthFail = { token: rinaAuth.accessToken, at: Date.now() };
                 return null;
             }
@@ -1268,6 +1271,7 @@
                 res = await fetch(`${url}${dbToken ? '&' : '?'}t=${Date.now()}`, { cache: 'no-store' });
             }
             if (res.status === 401) {
+                if (dbToken) dbProblem = 'kurallar-reddetti';
                 if (dbToken) clearDbAuth();
                 // Hiçbir giriş bilgisi kalmadıysa Rina ile yeniden giriş istenir
                 else if (state.currentUser && !rinaAuth.accessToken && !readDbAuth()) {
@@ -1278,7 +1282,7 @@
                 }
                 return;
             }
-            if (!res.ok) return;
+            if (!res.ok) { dbProblem = `veritabani-${res.status}`; return; }
             const etag = res.headers.get('ETag');
             const data = await res.json();
             const remote = prune(data && typeof data === 'object' ? cleanDeep(data) : {}) || {};
@@ -1739,8 +1743,9 @@
 
         async function fetchRinaUserAndCharacters() {
             if (!rinaAuth.accessToken) return;
+            dbAuthFail = { token: '', at: 0 };
             if (!remoteReady) await pullWorldState();
-            if (!remoteReady) { showToast('Sunucuya ulaşılamadı, tekrar deneyin.'); return; }
+            if (!remoteReady) { showToast(`Sunucuya ulaşılamadı. Kod: ${dbProblem || 'baglanti'}`); return; }
             try {
                 if (rinaAuth.expiresAt && Date.now() > rinaAuth.expiresAt - 60000) {
                     await refreshRinaAccessToken();
