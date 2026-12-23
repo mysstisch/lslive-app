@@ -1202,13 +1202,81 @@
             });
         }
 
+        /* Firebase girişi: Rina oturumu doğrulanınca veritabanı için kimlik alınır */
+        const FIREBASE_API_KEY = 'AIzaSyBFOjnRXxXWH2DTm1yNH_ZZsDr1OynfzUQ'; // herkese açık web anahtarı
+        const FIREBASE_AUTH_KEY = 'lslive_fb_auth';
+        let dbAuthFail = { token: '', at: 0 };
+
+        function readDbAuth() {
+            try { return JSON.parse(localStorage.getItem(FIREBASE_AUTH_KEY) || 'null'); } catch (_) { return null; }
+        }
+
+        function storeDbAuth(idToken, refreshToken, expiresIn) {
+            const auth = { idToken, refreshToken, expiresAt: Date.now() + (Number(expiresIn) || 3600) * 1000 };
+            try { localStorage.setItem(FIREBASE_AUTH_KEY, JSON.stringify(auth)); } catch (_) {}
+            return auth;
+        }
+
+        function clearDbAuth() {
+            try { localStorage.removeItem(FIREBASE_AUTH_KEY); } catch (_) {}
+        }
+
+        async function getDbToken() {
+            const auth = readDbAuth();
+            if (auth && Date.now() < auth.expiresAt - 60000) return auth.idToken;
+            if (auth && auth.refreshToken) {
+                try {
+                    const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_API_KEY}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: auth.refreshToken }).toString()
+                    });
+                    const j = await res.json();
+                    if (res.ok && j.id_token) return storeDbAuth(j.id_token, j.refresh_token, j.expires_in).idToken;
+                    if (res.status === 400) clearDbAuth();
+                } catch (_) { return null; }
+            }
+            if (!rinaAuth.accessToken) return null;
+            // Başarısız denemeyi her 2 saniyede bir tekrarlama
+            if (dbAuthFail.token === rinaAuth.accessToken && Date.now() - dbAuthFail.at < 30000) return null;
+            try {
+                if (rinaAuth.expiresAt && Date.now() > rinaAuth.expiresAt - 60000) await refreshRinaAccessToken();
+                const mint = await fetch('/api/firebase-token', { method: 'POST', headers: { 'Authorization': `Bearer ${rinaAuth.accessToken}` } });
+                const { token } = await mint.json();
+                if (!mint.ok || !token) throw new Error('mint');
+                const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${FIREBASE_API_KEY}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token, returnSecureToken: true })
+                });
+                const j = await res.json();
+                if (!res.ok || !j.idToken) throw new Error('signin');
+                return storeDbAuth(j.idToken, j.refreshToken, j.expiresIn).idToken;
+            } catch (_) {
+                dbAuthFail = { token: rinaAuth.accessToken, at: Date.now() };
+                return null;
+            }
+        }
+
         async function syncOnce(attempt = 0) {
-            const url = `${FIREBASE_RTDB_URL}/lslive_ig_v9.json`;
+            const dbToken = await getDbToken();
+            const url = `${FIREBASE_RTDB_URL}/lslive_ig_v9.json` + (dbToken ? `?auth=${encodeURIComponent(dbToken)}` : '');
             let res;
             try {
                 res = await fetch(url, { cache: 'no-store', headers: { 'X-Firebase-ETag': 'true' } });
             } catch (_) {
-                res = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store' });
+                res = await fetch(`${url}${dbToken ? '&' : '?'}t=${Date.now()}`, { cache: 'no-store' });
+            }
+            if (res.status === 401) {
+                if (dbToken) clearDbAuth();
+                // Hiçbir giriş bilgisi kalmadıysa Rina ile yeniden giriş istenir
+                else if (state.currentUser && !rinaAuth.accessToken && !readDbAuth()) {
+                    state.currentUser = null;
+                    saveLocal();
+                    renderApp();
+                    showToast('Lütfen Rina Club ile tekrar giriş yapın.');
+                }
+                return;
             }
             if (!res.ok) return;
             const etag = res.headers.get('ETag');
@@ -2113,6 +2181,8 @@
             state.unreadDmByUser = {};
             saveLocal();
             renderApp();
+            // Çevrimdışı durumu sunucuya yazıldıktan sonra Firebase oturumunu kapat
+            runSync().finally(clearDbAuth);
         }
 
         function canViewUserContent(targetUser) {
