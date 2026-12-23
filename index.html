@@ -1718,6 +1718,7 @@
             };
             if (codeVerifier) tokenParams.code_verifier = codeVerifier;
 
+            setLoginPending(true);
             try {
                 const tok = await rinaGatewayApiCall('/oauth/token', {
                     method: 'POST',
@@ -1738,11 +1739,18 @@
             } catch (e) {
                 postToRinaPhone({ rinaPhone: 'oauth_code', code, state: st, code_verifier: codeVerifier });
                 showToast(`Token alınamadı: ${e.message}`);
+            } finally {
+                setLoginPending(false);
             }
         }
 
         async function fetchRinaUserAndCharacters() {
             if (!rinaAuth.accessToken) return;
+            setLoginPending(true);
+            try { await loadRinaSession(); } finally { setLoginPending(false); }
+        }
+
+        async function loadRinaSession() {
             dbAuthFail = { token: '', at: 0 };
             if (!remoteReady) await pullWorldState();
             if (!remoteReady) { showToast(`Sunucuya ulaşılamadı. Kod: ${dbProblem || 'baglanti'}`); return; }
@@ -1751,23 +1759,18 @@
                     await refreshRinaAccessToken();
                 }
 
-                const srvJson = await rinaGatewayApiCall('/servers?platform=gtav').catch(() => null);
+                const [srvJson, meJson] = await Promise.all([
+                    rinaGatewayApiCall('/servers?platform=gtav').catch(() => null),
+                    rinaGatewayApiCall('/me')
+                ]);
                 if (srvJson && Array.isArray(srvJson.servers)) {
                     rinaAuth.serverInfo = srvJson.servers.find(s => Number(s.ServerID) === RINA_SERVER_ID) || srvJson.servers[0];
                 }
-
-                const meJson = await rinaGatewayApiCall('/me');
                 const clubUser = (meJson && (meJson.user || meJson.data || (meJson.AccountID ? meJson : null)));
                 if (clubUser) {
-                    const charJson = await rinaGatewayApiCall('/characters', {
-                        method: 'POST',
-                        params: { serverId: RINA_SERVER_ID }
-                    }).catch(() => ({}));
-
-                    const activeCharJson = await rinaGatewayApiCall('/me/active-character', {
-                        method: 'POST',
-                        params: { serverId: RINA_SERVER_ID }
-                    }).catch(() => ({}));
+                    const [charJson, activeCharJson] = await Promise.all(['/characters', '/me/active-character'].map(path =>
+                        rinaGatewayApiCall(path, { method: 'POST', params: { serverId: RINA_SERVER_ID } }).catch(() => ({}))
+                    ));
 
                     const charsList = Array.isArray(charJson.characters)
                         ? charJson.characters
@@ -1783,6 +1786,8 @@
                         showToast(`Rina Club girişi başarılı: ${boundUser.name}`);
                         renderApp();
                     }
+                } else {
+                    showToast('Rina hesap bilgisi alınamadı, tekrar deneyin.');
                 }
             } catch (err) {
                 showToast(`Rina oturum hatası: ${err.message}`);
@@ -3436,6 +3441,13 @@
         // Acil durum için kurucu girişi: adresin sonuna ?kurucu eklenir
         const FOUNDER_LOGIN = new URLSearchParams(window.location.search).has('kurucu');
 
+        let loginPending = false;
+        function setLoginPending(on) {
+            if (loginPending === on) return;
+            loginPending = on;
+            if (!state.currentUser) renderApp();
+        }
+
         function renderAuthScreen() {
             return `
                 <div class="p-5 flex flex-col justify-center min-h-full max-w-md mx-auto space-y-5">
@@ -3444,9 +3456,9 @@
                     </div>
 
                     <div class="space-y-2">
-                        <button type="button" onclick="startRinaOAuth()" class="w-full py-3.5 rounded-2xl bg-sky-500 text-white font-black text-xs shadow-sm flex items-center justify-center gap-2 hover:opacity-90 transition">
+                        <button type="button" onclick="startRinaOAuth()" ${loginPending ? 'disabled' : ''} class="w-full py-3.5 rounded-2xl bg-sky-500 text-white font-black text-xs shadow-sm flex items-center justify-center gap-2 hover:opacity-90 transition">
                             <span class="px-1.5 py-0.5 rounded bg-white text-sky-600 text-[11px] font-black">R</span>
-                            <span>Rina Club ile Giriş Yap</span>
+                            <span>${loginPending ? 'Giriş yapılıyor, bekleyin...' : 'Rina Club ile Giriş Yap'}</span>
                         </button>
                     </div>
 
